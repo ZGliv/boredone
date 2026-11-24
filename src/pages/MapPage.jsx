@@ -3,17 +3,25 @@
 // Contract: takes no props; reads everything from useApp() (src/app/AppContext.js).
 // Owner's rules here: the map opens with nothing selected; no numbered
 // clusters; no carousels; sheets dismiss by swiping down; no +/- buttons or
-// permanent info icon. Tonight's Three (src/decide.js) is docked at the bottom.
+// permanent info icon.
+// Layout: the map is full-bleed under everything. Floating on top: a row of
+// filter, search (the city, or the selected place) and Tonight; round glass
+// controls bottom-left; the one gold action (save to your pile) bottom-right;
+// and a sheet whose closed line is the count, opening to the places in view.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../app/AppContext";
 import { directions } from "../app/routes";
 import { validArticleUrl } from "../city/worldImagery";
 import useHashTarget from "../app/useHashTarget";
-import CitySwitcher from "../city/CitySwitcher";
+import { CitySearch } from "../city/CitySwitcher";
 import CityCoverage from "../city/CityCoverage";
 import { photoCredit } from "../city/placePhotos";
-import { count, distanceText, placeLine } from "../city/placeText";
+import { distanceText, placeLine } from "../city/placeText";
 import WorldMap from "../map/WorldMap";
+import MapFilterSheet from "../map/MapFilterSheet";
+import MapList from "../map/MapList";
+import { NO_FILTER, countLine, filterPlaces, isFiltered, placesInView } from "../map/mapFilter.js";
+import usePileFlow from "../pile/usePileFlow";
 import { distance } from "../recommendations.js";
 import { makeSave } from "../saves";
 import TonightPanel from "../tonight/TonightPanel";
@@ -26,42 +34,48 @@ import useTonightEvents from "../tonight/useTonightEvents";
 import { Button, Icon, Sheet, kindIcon } from "../ui";
 import "./MapPage.css";
 
+// Rough heights (px) the map keeps a focused place clear of: the place sheet
+// (with or without a photo) and the closed list, each over the tab bar.
+const SHEET_PAD = { photo: 540, plain: 370, list: 150 };
+
 export default function MapPage() {
   const app = useApp();
   const { places, placeById, states, city, cityId, cities, setCityId, cityStatus, cityError, retryCity, progress, board, saves, outings, ready, actions, canEdit, toast } = app;
   const [selected, setSelected] = useState(null);
   const [pendingPick, setPendingPick] = useState(null), saving = useRef(false);
   const [viewport,setViewport]=useState(null);
-  const headerRef=useRef(null), [headerHeight,setHeaderHeight]=useState(0);
-  useEffect(()=>{
-    const header=headerRef.current;
-    const measure=()=>setHeaderHeight(header.getBoundingClientRect().height);
-    const observer=new ResizeObserver(measure);observer.observe(header);measure();
-    return ()=>observer.disconnect();
-  },[]);
   useEffect(()=>setSelected(current=>current?(placeById.get(current.id)||current):null),[placeById]);
   const {searchArea,areaStatus,areaMessage,photoStatus,retryPhotos}=app;
   const [follow, setFollow] = useState(0), [warmTo, setWarmTo] = useState(null);
   const [mode, setMode] = useState("peek"), [openId, setOpenId] = useState(null), [panelHeight, setPanelHeight] = useState(0);
+  const [filter, setFilter] = useState(NO_FILTER), [panel, setPanel] = useState(null), [listOpen, setListOpen] = useState(false);
   const { here, status: hereStatus, locate } = useHere();
   const [target, clearTarget] = useHashTarget("map");
   // "#map/<place id>" (from the Board) opens that place.
   useEffect(() => {
     if (!target || !placeById.size) return;
     const place = placeById.get(target);
-    if (place) { setSelected(place); setOpenId(null); }
+    if (place) { setSelected(place); setOpenId(null); setMode("peek"); setListOpen(false); }
     clearTarget();
   }, [target, placeById]);
   const center = city.center || { lat: 40.4406, lng: -79.9959 };
   const inCity = here && distance(here, center) <= (city.radiusKm || 10) + 15 ? here : null;
+  const pile = usePileFlow(here);
   const events = useTonightEvents({ center: inCity || center, radiusKm: inCity ? 8 : city.radiusKm || 10, places });
   const tonight = useTonight({ cityId, places, placeById, saves, outings, ready, here: inCity, events, center, radiusKm: city.radiusKm || 10 });
   const doneIds = useMemo(() => doneIdsFrom(states), [states]);
   const planOf = (pick) => planFor(pick, outings, { places, placeById });
   // What doing a pick would add to the board, for a pick with no other fact.
   const factOf = (pick) => (pick.place ? pickFact(doneEffect({ board, doneIds, place: pick.place, visitDate: tonightDate() })) : "");
+  const tonightOpen = mode !== "peek" && !selected && places.length > 0;
   const openPick = mode === "open" ? tonight.picks.find((p) => p.id === openId) : null;
-  // A place sheet covers roughly the lower 300 px of the map, 470 with a photo.
+
+  // The filter decides what the map, the count and the list show.
+  const shown = useMemo(() => filterPlaces(places, states, filter), [places, states, filter]);
+  const line = countLine({ shown: shown.length, total: progress?.total ?? places.length, done: progress?.done ?? doneIds.size, filter });
+  const view = useMemo(() => (listOpen ? placesInView(shown, viewport?.bounds, viewport) : null), [listOpen, shown, viewport]);
+
+  const padBottom = selected ? (selected.mapPhoto ? SHEET_PAD.photo : SHEET_PAD.plain) : tonightOpen ? panelHeight : SHEET_PAD.list;
   const focus = selected ? { lat: selected.lat, lng: selected.lng, key: `place-${selected.id}` }
     : openPick?.spot ? { lat: openPick.spot.lat, lng: openPick.spot.lng, key: `${openPick.id}@${Math.round(panelHeight / 40)}` }
     : follow && inCity ? { lat: inCity.lat, lng: inCity.lng, key: `here-${follow}` } : null;
@@ -72,6 +86,20 @@ export default function MapPage() {
     const timer = setTimeout(() => setFollow(0), 100);
     return () => clearTimeout(timer);
   }, [follow, inCity]);
+
+  // Escape closes Tonight or the list (a sheet of its own closes first).
+  useEffect(() => {
+    const key = (event) => {
+      if (event.key !== "Escape" || document.querySelector(".sheet-layer")) return;
+      if (tonightOpen) setMode("peek"); else if (listOpen) setListOpen(false);
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [tonightOpen, listOpen]);
+
+  const pickPlace = (place) => { setSelected(place); if (place) { setOpenId(null); setMode("peek"); setListOpen(false); } };
+  const chooseCity = (id) => { setSelected(null); setOpenId(null); setMode("peek"); setListOpen(false); setFilter(NO_FILTER); setCityId(id); };
+  const toggleTonight = () => { setSelected(null); setListOpen(false); setMode(tonightOpen ? "peek" : "dock"); };
 
   // Tonight's picks are a snapshot; planFromPick re-reads the save, so one
   // done or deleted elsewhere since is never overwritten.
@@ -96,36 +124,61 @@ export default function MapPage() {
     finally { saving.current = false; setPendingPick(null); }
   }
 
+  const cityReady = cityStatus === "ready";
+  const areaButton = city.nearby && viewport && viewport.zoom >= 12 && (areaStatus === 'loading' || !(city.areas || []).some((area) => distance(area.center, viewport) < 1));
+  const filtered = isFiltered(filter);
   return (
-    <div className="map-page" style={{'--map-head-height':`${headerHeight}px`}}>
-      <WorldMap places={places} states={states} loading={cityStatus === "loading"} cityId={cityId} center={center} here={inCity} onViewport={setViewport} warmTo={warmTo} focus={focus} padBottom={selected ? (selected.mapPhoto ? 470 : 300) : panelHeight}
+    <div className={`map-page${listOpen ? " map-page-list" : ""}${selected || tonightOpen ? " map-page-sheet" : ""}`}>
+      <WorldMap places={shown} states={states} loading={cityStatus === "loading"} cityId={cityId} center={center} here={inCity} onViewport={setViewport} warmTo={warmTo} focus={focus} padBottom={padBottom}
         selectedId={selected?.id || openPick?.place?.id || null}
-        onSelect={(place) => { setSelected(place); if (place) setOpenId(null); }} />
-      <header className="map-head" ref={headerRef}>
-        <div className="map-head-row">
-          <CitySwitcher cities={cities} cityId={cityId} onOpen={() => setWarmTo(cities.filter((c) => c.id !== cityId && !c.nearby).map((c) => c.center))} onChange={(id) => { setSelected(null); setOpenId(null); setMode("peek"); setCityId(id); }} />
-          {progress && cityStatus === "ready" && (
-            <p className="map-count t-tab" aria-label={`${count(progress.done)} of ${count(progress.total)} done`}>
-              <span className="map-count-done">{count(progress.done)}</span> of {count(progress.total)}
-            </p>
-          )}
-          <button type="button" className={`map-locate${hereStatus === "on" ? " map-locate-on" : ""}`} onClick={() => { locate(); setFollow((n) => n + 1); }}
+        onSelect={pickPlace} />
+
+      <div className="map-top">
+        <div className="map-top-row">
+          <button type="button" className={`map-round map-filter${filtered ? " map-filter-on" : ""}`} aria-haspopup="dialog" onClick={() => setPanel("filter")}
+            aria-label={filtered ? `Filter, ${line}` : "Filter"}>
+            <Icon name="filter" size={20} />
+          </button>
+          <div className="map-search">
+            <button type="button" className="map-search-field" aria-haspopup="dialog"
+              onClick={() => { setPanel("search"); setWarmTo(cities.filter((c) => c.id !== cityId && !c.nearby).map((c) => c.center)); }}
+              aria-label={`Search places and cities, ${selected ? selected.name : city.name || "city"}`}>
+              <Icon name="search" size={18} />
+              <span className="map-search-text">{selected ? selected.name : city.name}</span>
+            </button>
+            {selected && <button type="button" className="map-search-clear" aria-label="Clear" onClick={() => setSelected(null)}><Icon name="close" size={14} /></button>}
+          </div>
+          <button type="button" className="map-round map-tonight" aria-label="Tonight" aria-expanded={tonightOpen} disabled={!places.length} onClick={toggleTonight}>
+            <Icon name="moon" size={21} />
+          </button>
+        </div>
+        <div className="map-notes">
+          <CityCoverage city={city} status={cityStatus} error={cityError} retry={retryCity} />
+          {city.nearby && areaMessage && <p role={areaStatus==='error'?'alert':'status'}>{areaMessage}</p>}
+          {city.nearby && photoStatus==='loading' && <p role="status">Finding photos…</p>}
+          {city.nearby && (photoStatus==='unavailable'||photoStatus==='partial') && <button className="map-photo-retry" type="button" onClick={retryPhotos}>Retry photos</button>}
+          {cityReady && places.length === 0 && <p className="map-empty" role="status">No mapped outing places found here. Choose another city to explore.</p>}
+        </div>
+      </div>
+
+      <div className="map-float">
+        <div className="map-float-left">
+          <button type="button" className={`map-glass map-locate${hereStatus === "on" ? " map-locate-on" : ""}`} onClick={() => { locate(); setFollow((n) => n + 1); }}
             aria-label={hereStatus === "denied" ? "Location blocked" : "Use my location"} aria-pressed={hereStatus === "on"} disabled={hereStatus === "denied"}>
             <Icon name="locate" size={20} />
           </button>
+          {areaButton && <button type="button" className="map-glass map-area" disabled={areaStatus === 'loading' || !cityReady} onClick={() => searchArea({ lat: viewport.lat, lng: viewport.lng })}>
+            <Icon name="download" size={18} /><span>{areaStatus === 'loading' ? 'Downloading…' : 'Search this area'}</span>
+          </button>}
         </div>
-        <CityCoverage city={city} status={cityStatus} error={cityError} retry={retryCity} />
-      </header>
+        <button type="button" className="map-add" disabled={!canEdit} onClick={() => pile.open({ type: "add" })}>
+          <Icon name="add" size={18} /><span>Save to pile</span>
+        </button>
+      </div>
 
-      {city.nearby && !selected && <div className="map-area-tools">
-        {viewport && viewport.zoom>=12 && (areaStatus==='loading' || !(city.areas||[]).some(area=>distance(area.center,viewport)<1)) && <button className="btn btn-primary" type="button" disabled={areaStatus==='loading'||cityStatus!=='ready'} onClick={()=>searchArea({lat:viewport.lat,lng:viewport.lng})}>{areaStatus==='loading'?'Downloading area…':'Search this area'}</button>}
-        {areaMessage && <p role={areaStatus==='error'?'alert':'status'}>{areaMessage}</p>}
-        {photoStatus==='loading' && <p role="status">Finding photos…</p>}
-        {(photoStatus==='unavailable'||photoStatus==='partial') && <button className="map-photo-retry" type="button" onClick={retryPhotos}>Retry photos</button>}
-      </div>}
-      {cityStatus === "ready" && places.length === 0 && <p className="map-empty" role="status">No mapped outing places found here. Choose another city to explore.</p>}
+      {!selected && !tonightOpen && <MapList line={line} open={listOpen} setOpen={setListOpen} view={view} states={states} onPick={pickPlace} />}
 
-      {!selected && places.length > 0 && (
+      {tonightOpen && (
         <TonightPanel key={cityId} tonight={tonight} mode={mode} setMode={setMode} openId={openId} setOpenId={setOpenId}
           planOf={planOf} factOf={factOf} canEdit={canEdit} states={states} pendingPick={pendingPick} onSave={savePick} onHeight={setPanelHeight}
           onGo={go} onDone={(plan) => actions.visit(plan)} />
@@ -134,6 +187,10 @@ export default function MapPage() {
       {selected && (
         <PlaceSheet place={selected} here={inCity} onClose={() => setSelected(null)} />
       )}
+      {panel === "search" && <CitySearch cities={cities} cityId={cityId} onChange={chooseCity} onClose={() => setPanel(null)}
+        places={places} states={states} onPlace={pickPlace} />}
+      {panel === "filter" && <MapFilterSheet places={places} states={states} filter={filter} onChange={setFilter} onClose={() => setPanel(null)} />}
+      {pile.element}
     </div>
   );
 }

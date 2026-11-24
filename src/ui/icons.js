@@ -25,6 +25,13 @@ export const ICONS = {
   note: "M6 3.8h8.6l3.4 3.4v13H6Z M14.4 3.8v3.6H18 M9 11.6h6 M9 14.8h6 M9 18h3.4",
   place: "M12 20.4s6-5.5 6-10.4a6 6 0 0 0-12 0c0 4.9 6 10.4 6 10.4Z M12 10h.01",
   locate: "M4.4 11.4 19.4 4.6l-6.8 15-1.6-6.2Z",
+  search: "M17.2 10.6a6.6 6.6 0 1 1-13.2 0 6.6 6.6 0 0 1 13.2 0Z M15.4 15.4l4.6 4.6",
+  // A funnel: what the map shows.
+  filter: "M4.4 5.4h15.2l-5.9 7.1v5.4l-3.4 1.8v-7.2Z",
+  // A crescent and a small star: Tonight.
+  moon: "M18.6 14.8A7.4 7.4 0 0 1 9.2 5.4a7.4 7.4 0 1 0 9.4 9.4Z M17 3.8v3.4 M15.3 5.5h3.4",
+  // An arrow into a tray: bring this area's places onto the device.
+  download: "M12 4v10.4 M7.8 10.4 12 14.6l4.2-4.2 M4.6 15.4v3.2c0 .8.6 1.4 1.4 1.4h12c.8 0 1.4-.6 1.4-1.4v-3.2",
 
   // Kinds of place
   tree: "M12 3.6 6.8 10h2.4L5.4 15h13.2l-3.8-5h2.4Z M12 15v5.4 M8.4 20.4h7.2",

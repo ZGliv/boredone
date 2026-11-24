@@ -6,10 +6,10 @@ import { shortDay } from "../done/boardView";
 import { COMPANY, ENERGY, OUTING_TYPES, pickDay, sessionDate } from "./tonightModel.js";
 import "./tonight.css";
 
-// Tonight's three, docked under the map. Three heights: "peek" (one slim row:
-// the title and the top pick's name, the default so the map gets the screen),
-// "dock" (the three names) and "open" (dials, reasons, actions). Swipe the top
-// edge up or down to move between them; tap it to show or hide the three.
+// Tonight's three, over the bottom of the map, opened from the Map's round
+// Tonight button. "peek" is closed (the Map shows the button only), "dock"
+// shows the three names and "open" the dials, reasons and actions. Swipe the
+// top edge up or down to move between them; tap it to close the three.
 //   tonight: useTonight(); mode/setMode; openId/setOpenId (the pick shown as a card)
 //   planOf(pick): the plan standing for the pick's venue, or null
 //   factOf(pick): a board fact for a pick decide gave no reason for
@@ -61,13 +61,11 @@ export default function TonightPanel({ tonight, mode, setMode, openId, setOpenId
       <header className="tn-head" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <span className="tn-handle" aria-hidden="true" />
         <div className="tn-title-row">
-          <button type="button" className="tn-grip" aria-expanded={mode !== "peek"} onClick={(e) => { if (e.detail === 0) setMode(TAP[mode]); }}>
+          <button type="button" className="tn-grip" aria-expanded={mode === "open"} onClick={(e) => { if (e.detail === 0) setMode(TAP[mode]); }}>
             <h2 className="tn-title">Tonight</h2>
-            {mode === "peek" && <span className="tn-peek-hint">{picks[0]?.title || "No matching ideas"}</span>}
           </button>
           {mode === "open"
             ? <button type="button" className="tn-more" disabled={!tonight.pool} onClick={tonight.more}><Icon name="shuffle" size={18} /><span>{picks.length < 3 ? "More ideas" : "Three more"}</span></button>
-            : mode === "peek" ? <Icon name="down" size={18} className="tn-peek-up" />
             : <span className="tn-when t-tab">{when(tonight.now)}</span>}
         </div>
       </header>

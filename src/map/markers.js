@@ -73,6 +73,39 @@ export function parsePhotoName(name) {
   return { cell: Number(cell), tone, selected: kind === "pickphoto" };
 }
 
+// Name pills, drawn per place (badges.js) when the map is close enough:
+//   label:<id>:<tone>    a pill: kind icon and short name
+//   plabel:<id>:<tone>   the place's photo as a card, the pill beneath it
+//   slabel / splabel     the same, larger, for the selected place
+// Place ids may contain ":", so the id is everything between the first and
+// last colon.
+const LABEL_KINDS = ["label", "plabel", "slabel", "splabel"];
+export const labelName = (id, tone, { photo = false, selected = false } = {}) => `${selected ? "s" : ""}${photo ? "p" : ""}label:${id}:${tone}`;
+export function parseLabelName(name) {
+  const text = String(name), first = text.indexOf(":"), last = text.lastIndexOf(":");
+  if (first < 0 || last <= first + 1) return null;
+  const kind = text.slice(0, first), id = text.slice(first + 1, last), tone = text.slice(last + 1);
+  if (!LABEL_KINDS.includes(kind) || !TONES.includes(tone)) return null;
+  return { id, tone, photo: kind.includes("p"), selected: kind.startsWith("s") };
+}
+
+// The longest start of `text` that fits `max` px by `measure` (a canvas
+// measureText width), cut at a word where that keeps most of it, with "…".
+export function fitText(text, max, measure) {
+  const full = String(text || "").replace(/\s+/g, " ").trim();
+  if (!full || measure(full) <= max) return full;
+  let lo = 0, hi = full.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (measure(`${full.slice(0, mid).trimEnd()}…`) <= max) lo = mid; else hi = mid - 1;
+  }
+  let cut = full.slice(0, lo);
+  const space = cut.lastIndexOf(" ");
+  if (space >= cut.length * 0.6) cut = cut.slice(0, space);
+  cut = cut.replace(/[\s,.:;–—-]+$/, "");
+  return cut ? `${cut}…` : "…";
+}
+
 // District names for the map, from the places' own neighbourhoods (the tiles
 // carry almost none for these cities). One point per neighbourhood with at
 // least `min` places, at the median of its places so a stray outlier cannot

@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Icon, Row, Sheet } from "../ui";
+import { Icon, PlaceThumb, Row, Sheet } from "../ui";
+import { searchPlaces } from "../map/mapFilter.js";
+import { placeLine } from "./placeText.js";
 import { photoCredit } from './placePhotos.js';
 import { validArticleUrl } from './worldImagery.js';
 import { loadDirectory, loadTowns, availableTowns, searchCityDirectories, nearbyCities, surpriseCities, cityLocationLabel, SMALL_TOWN_DOWNLOAD_MB } from './worldCities.js';
@@ -16,7 +18,9 @@ export default function CitySwitcher({ cities, cityId, onChange, onOpen, classNa
   </>;
 }
 
-function CitySearch({ cities, cityId, onChange, onClose }) {
+// The city sheet. Given `places` (the Map's search), it also finds places in
+// the current city by name: onPlace(place) picks one; states colours their thumbs.
+export function CitySearch({ cities, cityId, onChange, onClose, places = null, states = null, onPlace }) {
   const [query, setQuery] = useState(''), [rows, setRows] = useState(null), [error, setError] = useState(''), [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
@@ -45,10 +49,16 @@ function CitySearch({ cities, cityId, onChange, onClose }) {
   const searching = query.trim().length >= 2;
   const nearby=useMemo(()=>around?nearbyCities([rows,towns],current?.center):[],[around,rows,towns,current?.center]);
   const results = useMemo(() => searching && (rows || towns) ? searchCityDirectories([rows, towns], query) : [], [rows, towns, query, searching]);
+  const found = useMemo(() => places && searching ? searchPlaces(places, query, 6) : [], [places, query, searching]);
   const choose = city => { onChange(city); onClose(); };
-  return <Sheet title="Explore a city" onClose={onClose} className="city-search">
-    <label className="city-search-label" htmlFor="city-search">Find a city worldwide</label>
-    <input id="city-search" type="search" value={query} maxLength={100} placeholder="City, state, region or country" onChange={event => { setQuery(event.target.value); setAround(false); setSomewhere(false); }} autoComplete="off" />
+  return <Sheet title={places ? "Search" : "Explore a city"} onClose={onClose} className="city-search">
+    <label className="city-search-label" htmlFor="city-search">{places ? `Find a place in ${current?.name || "this city"}, or a city` : "Find a city worldwide"}</label>
+    <input id="city-search" type="search" value={query} maxLength={100} placeholder={places ? "Place or city" : "City, state, region or country"} data-autofocus={places ? true : undefined} onChange={event => { setQuery(event.target.value); setAround(false); setSomewhere(false); }} autoComplete="off" />
+    {found.length > 0 && <section className="city-search-places" aria-label={`Places in ${current?.name || "this city"}`}>
+      <h3 className="t-caps">In {current?.name}</h3>
+      {found.map(place => <Row key={place.id} lead={<PlaceThumb place={place} state={states?.get(place.id)} size={40} />} title={place.name} detail={placeLine(place)} onClick={() => { onPlace?.(place); onClose(); }} />)}
+      <h3 className="t-caps">Cities</h3>
+    </section>}
     <p className="city-search-note">Choose a new city to download a nearby guide for offline use. Up to 360 places per area; pan the map to find more. Coverage varies.</p>
     {error && <p className="page-status" role="alert">{error}<button onClick={() => setAttempt(n => n + 1)}>Retry</button></p>}
     {!searching && <div className="town-search-option city-browse-options">

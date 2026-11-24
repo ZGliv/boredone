@@ -1,9 +1,11 @@
-/* Tonight panel, docked under the map. Hairlines, no shadows. */
+/* Tonight panel, over the bottom of the map; the floating tab bar sits over
+   its foot. Hairlines, no shadows. */
 .tn {
-  position: absolute; z-index: 3; left: 0; right: 0; bottom: 0;
+  position: absolute; z-index: 6; left: 0; right: 0; bottom: 0;
   display: flex; flex-direction: column;
-  max-height: calc(100% - 180px);
-  background: var(--paper); border-top: var(--hair); border-radius: var(--r-lg) var(--r-lg) 0 0;
+  max-height: calc(100% - var(--safe-top) - 72px);
+  padding-bottom: var(--tabbar-space);
+  background: var(--paper); border-top: var(--hair); border-radius: 20px 20px 0 0;
   transition: transform var(--t-med) var(--ease);
   animation: tn-in var(--t-slow) var(--ease);
 }
@@ -16,14 +18,6 @@
 .tn-when { color: var(--muted); font-size: var(--text-sm); }
 .tn-more { display: inline-flex; align-items: center; gap: 6px; min-height: var(--touch); margin-right: calc(var(--s2) * -1); padding: 0 var(--s2); border: 0; background: none; color: var(--ink); font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
 .tn-more .icon { color: var(--muted); }
-/* Peek: one slim row above the tab bar. */
-.tn-peek .tn-head { padding: 0 var(--gutter); }
-.tn-peek .tn-handle { display: none; }
-.tn-peek .tn-title-row { min-height: 48px; }
-.tn-peek .tn-grip { gap: var(--s3); min-width: 0; }
-.tn-peek .tn-title { flex: none; font-size: var(--text-xl); }
-.tn-peek-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-sm); }
-.tn-peek-up { flex: none; color: var(--muted); transform: rotate(180deg); }
 
 /* Dock: three names */
 .tn-dock-list { list-style: none; margin: 0; padding: 0 var(--gutter) var(--s2); }
@@ -79,7 +73,7 @@
 .tn-skip:hover { color: var(--ink); }
 
 @media (min-width: 900px) {
-  .tn { left: var(--s4); right: auto; bottom: var(--s4); width: 400px; max-height: calc(100% - 200px); border: var(--hair); border-radius: var(--r-lg); }
+  .tn { left: auto; right: var(--s4); bottom: var(--s4); width: 400px; max-height: calc(100% - 100px); padding-bottom: 0; border: var(--hair); border-radius: var(--r-lg); }
 }
 @media (prefers-reduced-motion: reduce) { .tn { animation: none; } }
 

@@ -70,8 +70,17 @@
   --t-slow: 320ms;
 
   /* Shell */
+  /* The tab bar floats: a capsule --tabbar-h tall, --tabbar-bottom off the
+     bottom edge. --tabbar-space is what content keeps clear beneath it. */
   --tabbar-h: 60px;
+  --tabbar-bottom: max(10px, calc(var(--safe-bottom) - 12px));
+  --tabbar-space: calc(var(--tabbar-h) + var(--tabbar-bottom) + 10px);
   --rail-w: 88px;
+  /* Floating controls over the map: dark glass with a hairline. */
+  --glass: rgb(20 20 21 / 0.74);
+  --glass-strong: rgb(16 16 17 / 0.88);
+  --glass-line: rgb(245 243 234 / 0.11);
+  --glass-blur: blur(18px) saturate(1.4);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --content-max: 640px;

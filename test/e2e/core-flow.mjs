@@ -173,9 +173,9 @@ async function run(chromium, [width, height], out, full) {
   await page.keyboard.press("Escape");
   await page.locator(".place-sheet").waitFor({ state: "detached" });
 
-  // 5. It is one of tonight's three.
+  // 5. It is one of tonight's three (the round Tonight button opens them).
+  await page.getByRole("button", { name: "Tonight", exact: true }).click();
   await page.locator(".tn").waitFor();
-  if (!(await page.locator(".tn-dock-row").count())) await page.locator(".tn-grip").click();
   await page.locator(".tn-dock-row", { hasText: placeName }).waitFor();
   await record("tonight");
   await page.locator(".tn-dock-row", { hasText: placeName }).click();

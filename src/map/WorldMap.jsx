@@ -4,21 +4,22 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { worldStyle, MAP_COLORS, LABEL_FONT, DISTRICT_FONT } from "../worldStyle.js";
 import { loadRemotePhoto } from "./remotePhotos.js";
-import { drawBadge, drawPhotoPin } from "./badges.js";
+import { drawBadge, drawLabel, drawPhotoPin } from "./badges.js";
 import { distanceKm, flightMs, flightTiles, tilesBetween } from "./flight.js";
-import { DISTRICT_BANDS, districtFeatures, placeFeatures } from "./markers.js";
+import { DISTRICT_BANDS, districtFeatures, parseLabelName, photoCell, placeFeatures } from "./markers.js";
 import "./worldMap.css";
 setWorkerUrl(workerUrl);
 
-// The city as round photo pins and kind badges, drawn by the GPU so a
-// 5,000-place pack stays smooth. A place with a photo (place.mapPhoto) is a
-// round photo pin: cream ring, gold when done, blue when on your pile. The rest
-// are cream kind badges, gold and blue the same way. The pins that matter most
-// win collisions (markers.js); photo pins may touch a little, never pile up,
-// and the rest show as small dots until you zoom in. Badges paint at once;
-// photo pins replace them when the one photo atlas has decoded (the service
-// worker precaches it). Opens with nothing selected; no zoom buttons, no info
-// icon (credits live in Settings).
+// The city as markers drawn by the GPU so a 5,000-place pack stays smooth.
+// Far out, a place with a photo (place.mapPhoto) is a small photo card with a
+// pointer: cream frame, gold when done, blue when on your pile; the rest are
+// round kind badges, coloured the same way. Close in (street zoom; yours a
+// zoom sooner) every place becomes a name pill, kind icon and short name, with
+// its photo card above the pill when it has one. The markers that matter most
+// win collisions (markers.js: done, saved, photo, the rest); losers stay as
+// small dots. Badges paint at once; photos replace them when the one photo
+// atlas has decoded (the service worker precaches it). Opens with nothing
+// selected; no zoom buttons, no info icon (credits live in Settings).
 //   places:     the city's places (useApp().places); [] while a city loads
 //   states:     Map id -> "done" | "saved" | "planned"
 //   cityId:     a new id flies the camera to `center`
@@ -32,7 +33,6 @@ setWorkerUrl(workerUrl);
 //               the flight starts, so it never crosses an empty map
 const CITY_ZOOM = 13.2;
 const MIN_ZOOM = 9;
-const EDGE = 64;
 const DOT = "#8f8d86";
 const tone = (done, saved, none) => ["match", ["get", "tone"], "done", done, "saved", saved, none];
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -42,46 +42,41 @@ const hasRemotePhoto = ["!=", ["get", "remote"], ""];
 const withPhoto = ["any",hasAtlasPhoto,hasRemotePhoto];
 const badgeImage = (kind) => ["concat", `${kind}:`, ["get", "icon"], ":", ["get", "tone"]];
 const photoImage = (kind) => ["concat", `${kind}:`, ["to-string", ["get", "photo"]], ":", ["get", "tone"]];
-// Photo pins once the atlas is ready, kind badges until then (and for places without one).
-const iconImage = (ready, selected = false) => ["case",hasRemotePhoto,
-  ["coalesce",["image",["concat",selected?"pickremote:":"remote:",["get","remote"],":",["get","tone"]]],["image",badgeImage(selected?"pick":"badge")]],
-  ready ? ["case",hasAtlasPhoto,photoImage(selected?"pickphoto":"photo"),badgeImage(selected?"pick":"badge")] : badgeImage(selected?"pick":"badge")];
-// At street zoom only the pins that matter most (done, saved, photo: rank < 3)
-// get a name; every pin does once you are right in close.
-const pinLabel = ["step", ["zoom"], "", 15.6, ["case", ["<", ["get", "rank"], 3], ["get", "name"], ""], 17.4, ["get", "name"]];
+// Far out: photo cards once the atlas is ready, kind badges until then (and
+// for places without one).
+const farImage = (ready) => ["case",hasRemotePhoto,
+  ["coalesce",["image",["concat","remote:",["get","remote"],":",["get","tone"]]],["image",badgeImage("badge")]],
+  ready ? ["case",hasAtlasPhoto,photoImage("photo"),badgeImage("badge")] : badgeImage("badge")];
+// Close in: a name pill, under the place's photo card when its photo is ready.
+const labelImage = (selected = false) => {
+  const named = (kind) => ["image", ["concat", `${selected ? "s" : ""}${kind}:`, ["get", "id"], ":", ["get", "tone"]]];
+  return ["case", withPhoto, ["coalesce", named("plabel"), named("label")], named("label")];
+};
+// Layout zoom steps fall on whole zooms (symbols are laid out per tile).
+// Yours (rank < 2: done, saved) get their pill a zoom before the rest.
+const LABEL_ZOOM = 15;
+const byZoom = (far, near) => ["step", ["zoom"], far, LABEL_ZOOM - 1, ["case", ["<", ["get", "rank"], 2], near, far], LABEL_ZOOM, near];
+const iconImage = (ready) => byZoom(farImage(ready), labelImage());
+const iconAnchor = byZoom(["case", withPhoto, "bottom", "center"], "bottom");
 
 // An opacity that drops to 0 for a feature marked as cut off by the screen edge.
 const unlessEdge = (opacity) => ["case", ["boolean", ["feature-state", "edge"], false], 0, opacity];
 const PIN_LAYERS = [["places-badges", ["==", ["get", "tone"], "none"]], ["places-mine", ["!=", ["get", "tone"], "none"]]];
-// A layer of photo pins and kind badges; "places-mine" holds done and saved.
-// Photo pins may overlap each other a little at city zoom (negative collision
-// padding), so more of the city's photos show without piling into a blob;
-// plain badges keep more room, so the photos lead. Collision is shared across
-// both pin layers.
+// A layer of photo cards, kind badges and name pills; "places-mine" holds
+// done and saved. Far out, photo cards may overlap each other a little
+// (negative collision padding), so more of the city's photos show without
+// piling into a blob; plain badges keep more room, so the photos lead. Pills
+// keep a little room. Collision is shared across both pin layers.
 function pinLayer(id, filter, ready) {
   const mine = id === "places-mine";
   return { id, type: "symbol", source: "places", minzoom: 10, filter, layout: {
     "icon-image": iconImage(ready),
-    "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 12.5, ["case", withPhoto, 0.84, 0.82], 14.5, ["case", withPhoto, 0.94, 1], 17, ["case", withPhoto, 1, 1.12]],
-    "icon-padding": ["interpolate", ["linear"], ["zoom"], 11, ["case", withPhoto, -10, 12], 13.5, ["case", withPhoto, -9, 8], 15, ["case", withPhoto, -3, 4], 16, ["case", withPhoto, 0, 2]],
+    "icon-anchor": iconAnchor,
+    "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 12.5, 0.84, LABEL_ZOOM - 1, 1],
+    "icon-padding": ["interpolate", ["linear"], ["zoom"], 11, ["case", withPhoto, -6, 12], 13.5, ["case", withPhoto, -4, 8], LABEL_ZOOM - 1, 2],
     // Yours always show, even touching each other, done drawn over saved;
     // the rest give way by rank (markers.js).
     ...(mine ? { "icon-allow-overlap": true, "symbol-sort-key": ["-", 0, ["get", "rank"]] } : { "symbol-sort-key": ["get", "rank"] }),
-    "text-field": pinLabel,
-    "text-font": LABEL_FONT,
-    "text-size": 11.5,
-    "text-max-width": 7.5,
-    "text-line-height": 1.15,
-    "text-optional": true,
-    "text-variable-anchor": ["left", "right"],
-    "text-radial-offset": ["case", withPhoto, 2.35, 1.35],
-    "text-justify": "auto",
-    "text-padding": 2,
-  }, paint: {
-    "text-color": tone("#ffd866", "#9dceff", "#c9c6bc"),
-    // A name whose pin sits at the screen edge would be cut off: hidden (see the idle pass).
-    "text-opacity": unlessEdge(1),
-    "text-halo-color": MAP_COLORS.night, "text-halo-width": 1.4, "text-halo-blur": 0.4,
   } };
 }
 
@@ -105,7 +100,7 @@ export default function WorldMap({ places, states, loading = false, cityId = "",
   const root = useRef(null), map = useRef(null), byId = useRef(new Map()), select = useRef(onSelect);
   const [status, setStatus] = useState("loading"), [attempt, setAttempt] = useState(0);
   const hereRef = useRef(here), viewportRef=useRef(onViewport);
-  const remotePhotos=useRef(new Map()), pendingPhotos=useRef(new Set());
+  const remotePhotos=useRef(new Map()), pendingPhotos=useRef(new Map());
   viewportRef.current=onViewport;
   // What the map shows: the current city's places, plus the last city's while
   // the camera is still flying away from it.
@@ -141,8 +136,9 @@ export default function WorldMap({ places, states, loading = false, cityId = "",
       atlas.current = { ...atlas.current, image };
       const instance = map.current;
       if (!instance?.getLayer("places-badges")) return;
+      // Re-asking for the images draws the photo cards and the photo pills.
       for (const [id] of PIN_LAYERS) instance.setLayoutProperty(id, "icon-image", iconImage(true));
-      instance.setLayoutProperty("places-pick", "icon-image", iconImage(true, true));
+      instance.setLayoutProperty("places-pick", "icon-image", labelImage(true));
     }, () => { /* No photos: the kind badges stay, which is a complete map. */ });
   }
 
@@ -184,35 +180,53 @@ export default function WorldMap({ places, states, loading = false, cityId = "",
     } catch { setStatus("error"); return; }
     map.current = instance;
     pendingPhotos.current.clear();
+    if (document.fonts?.load) document.fonts.load(`600 12px "${LABEL_FONT[0]}"`).catch(() => {});
     cameraCity.current = cityId;
     instance.touchZoomRotate.disableRotation();
     timer = setTimeout(() => setStatus((s) => (s === "ready" ? s : "error")), 18000);
     instance.on("sourcedata", (event) => { if (event.sourceId === "world" && event.tile) { clearTimeout(timer); setStatus("ready"); } });
-    // Badge and photo pin images are drawn the first time a layer asks for one.
+    // Marker images are drawn the first time a layer asks for one.
+    const add = (name, drawn) => { if (drawn && !instance.hasImage(name)) instance.addImage(name, drawn.image, { pixelRatio: drawn.pixelRatio }); };
+    // A place's own photo (not in the atlas): fetched once, then its card and
+    // any photo pills already asked for are drawn. Until then the badge or the
+    // plain pill stands in.
+    const remotePhoto = (key, wanted) => {
+      const photo = remotePhotos.current.get(key);
+      if (!photo) return;
+      const asked = pendingPhotos.current.get(key);
+      if (asked) { if (wanted) asked.add(wanted); return; }
+      pendingPhotos.current.set(key, new Set(wanted ? [wanted] : []));
+      loadRemotePhoto(photo.card).then((image) => {
+        if (map.current !== instance) return;
+        const ratio = PIXEL_RATIO();
+        for (const tone of ["none", "saved", "done"]) add(`remote:${key}:${tone}`, drawPhotoPin(`photo:0:${tone}`, ratio, { image, crop: true }));
+        for (const name of pendingPhotos.current.get(key) || []) {
+          const spec = parseLabelName(name);
+          add(name, drawLabel(name, ratio, byId.current.get(spec.id), { image, crop: true }));
+        }
+      }, () => { /* Leave the badge and plain pill if this photograph cannot load. */ });
+    };
     instance.setMissingStyleImageResolver((id) => {
       if (instance.hasImage(id)) return;
       const ratio = PIXEL_RATIO();
-      const remote=/^(pickremote|remote):([a-z0-9]+):(done|saved|none)$/.exec(id);
-      if(remote) {
-        const key=remote[2],photo=remotePhotos.current.get(key);
-        if(photo&&!pendingPhotos.current.has(key)) {
-          pendingPhotos.current.add(key);
-          loadRemotePhoto(photo.card).then(image=>{
-            if(map.current!==instance)return;
-            for(const kind of ['remote','pickremote'])for(const tone of ['none','saved','done']) {
-              const name=`${kind}:${key}:${tone}`;
-              if(instance.hasImage(name))continue;
-              const pin=drawPhotoPin(`${kind==='remote'?'photo':'pickphoto'}:0:${tone}`,ratio,{image,columns:1,rows:1,crop:true});
-              if(pin)instance.addImage(name,pin.image,{pixelRatio:pin.pixelRatio});
-            }
-          },()=>{ /* Leave the kind badge if this photograph cannot load. */ });
-        }
+      const remote = /^remote:([a-z0-9]+):(done|saved|none)$/.exec(id);
+      if (remote) { remotePhoto(remote[1]); return; }
+      const label = parseLabelName(id);
+      if (label) {
+        const place = byId.current.get(label.id);
+        if (!place) return;
+        if (!label.photo) { add(id, drawLabel(id, ratio, place)); return; }
+        const cell = photoCell(place);
+        if (cell >= 0 && atlas.current?.image) add(id, drawLabel(id, ratio, place, { image: atlas.current.image, cell, columns: atlas.current.columns, rows: atlas.current.rows }));
+        else if (place.mapPhoto?.remoteKey) remotePhoto(place.mapPhoto.remoteKey, id);
         return;
       }
-      const drawn = drawBadge(id, ratio) || drawPhotoPin(id, ratio, atlas.current);
-      if (drawn) instance.addImage(id, drawn.image, { pixelRatio: drawn.pixelRatio });
+      add(id, drawBadge(id, ratio) || drawPhotoPin(id, ratio, atlas.current));
     });
-    const reportViewport=()=>{const center=instance.getCenter();viewportRef.current?.({lat:center.lat,lng:center.lng,zoom:instance.getZoom()});};
+    const reportViewport=()=>{
+      const center=instance.getCenter(),b=instance.getBounds();
+      viewportRef.current?.({lat:center.lat,lng:center.lng,zoom:instance.getZoom(),bounds:{west:b.getWest(),south:b.getSouth(),east:b.getEast(),north:b.getNorth()}});
+    };
     instance.on("moveend",reportViewport);
     instance.on("load", () => {
       reportViewport();
@@ -239,57 +253,39 @@ export default function WorldMap({ places, states, loading = false, cityId = "",
       instance.addSource("here", { type: "geojson", data: hereData(hereRef.current) });
       instance.addLayer({ id: "here-halo", type: "circle", source: "here", paint: { "circle-color": "#f5f3ea", "circle-opacity": 0.14, "circle-radius": 16 } });
       instance.addLayer({ id: "here-dot", type: "circle", source: "here", paint: { "circle-color": "#f5f3ea", "circle-radius": 5, "circle-stroke-color": MAP_COLORS.night, "circle-stroke-width": 2 } });
-      // The selected place: a larger badge with a cream ring and its name,
-      // always drawn, pushing neighbouring badges out of its way.
+      // The selected place: its larger pill (and photo card), at any zoom,
+      // always drawn, pushing neighbouring markers out of its way.
       instance.addLayer({ id: "places-pick", type: "symbol", source: "places", filter: ["==", ["get", "id"], ""], layout: {
-        "icon-image": iconImage(ready, true),
+        "icon-image": labelImage(true),
+        "icon-anchor": "bottom",
         "icon-allow-overlap": true,
-        "text-field": ["get", "name"],
-        "text-font": LABEL_FONT,
-        "text-size": 14,
-        "text-max-width": 9,
-        "text-line-height": 1.15,
-        "text-variable-anchor": ["left", "right"],
-        "text-radial-offset": ["case", withPhoto, 2.95, 1.95],
-        "text-justify": "auto",
-        "text-allow-overlap": true,
-      }, paint: { "text-color": "#f5f3ea", "text-halo-color": MAP_COLORS.night, "text-halo-width": 1.8 } });
+      } });
       paint();
       instance.fire("boredone:places");
     });
     instance.on("click", (event) => {
       if (!instance.getLayer("places-badges")) return;
-      // The badge you can see is the target; its tap area is larger than it is.
-      const hit = (layers, r) => instance.queryRenderedFeatures([[event.point.x - r, event.point.y - r], [event.point.x + r, event.point.y + r]], { layers })
+      const pins = ["places-pick", "places-mine", "places-badges"];
+      // The marker under the finger, topmost first; else the nearest one
+      // (its tap area is larger than it is), else the nearest dot.
+      const box = (r) => [[event.point.x - r, event.point.y - r], [event.point.x + r, event.point.y + r]];
+      const under = instance.queryRenderedFeatures(box(1), { layers: pins }).map((f) => byId.current.get(f.properties.id)).find(Boolean);
+      const hit = (layers, r) => instance.queryRenderedFeatures(box(r), { layers })
         .map((f) => byId.current.get(f.properties.id)).filter(Boolean)
         .sort((a, b) => dist(instance, event.point, a) - dist(instance, event.point, b))[0];
-      select.current?.(hit(["places-pick", "places-mine", "places-badges"], 22) || hit(["places-dots"], 12) || null);
+      select.current?.(under || hit(pins, 22) || hit(["places-dots"], 12) || null);
     });
     for (const layer of ["places-badges", "places-mine", "places-pick"]) {
       instance.on("mousemove", layer, () => { instance.getCanvas().style.cursor = "pointer"; });
       instance.on("mouseleave", layer, () => { instance.getCanvas().style.cursor = ""; });
     }
-    // Names are drawn only at street zoom. A pin within EDGE px of the left or
-    // right edge (or past it) would show a name cut off by the screen, so its
-    // name is hidden until the map moves it inward. MapLibre's placement does
-    // not know the screen edge, hence this pass after each render settles.
-    let edged = new Set(), cutDistricts = new Set();
+    // A district name at the screen edge would be cut off, so it is hidden
+    // until the map moves it inward. MapLibre's placement does not know the
+    // screen edge, hence this pass after each render settles, by an estimate
+    // of each name's width (caps, wrapped at about 12 letters).
+    let cutDistricts = new Set();
     instance.on("idle", () => {
       if (!instance.getLayer("places-badges")) return;
-      const next = new Set();
-      if (instance.getZoom() >= 15.5) {
-        const width = instance.getContainer().clientWidth;
-        for (const f of instance.queryRenderedFeatures({ layers: ["places-badges", "places-mine"] })) {
-          const place = byId.current.get(f.properties.id);
-          if (!place) continue;
-          const { x } = instance.project([place.lng, place.lat]);
-          if (x < EDGE || x > width - EDGE) next.add(place.id);
-        }
-      }
-      for (const id of edged) if (!next.has(id)) instance.setFeatureState({ source: "places", id }, { edge: false });
-      for (const id of next) if (!edged.has(id)) instance.setFeatureState({ source: "places", id }, { edge: true });
-      edged = next;
-      // District names likewise, by an estimate of their width (caps, wrapped at about 12 letters).
       const width = instance.getContainer().clientWidth, size = 13 + (Math.min(Math.max(instance.getZoom(), 12), 15) - 12) * (4 / 3);
       const cut = new Set();
       for (const f of instance.querySourceFeatures("districts")) {

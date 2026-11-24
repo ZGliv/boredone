@@ -9,7 +9,6 @@
 .city-switcher { min-width: 0; }
 .city-switcher span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .city-switcher .icon, .map-locate { flex-shrink: 0; }
-.map-head .page-status { font-size: 14px; flex-wrap: wrap; }
 
 .city-cover-thumb { width:32px; height:26px; object-fit:cover; border-radius:var(--r-sm); }
 .city-overview { margin:var(--s5) 0 0; }
@@ -22,3 +21,8 @@
 .town-search-option .city-search-note { margin:var(--s2) 0 0; }
 
 .city-browse-options { display:flex; flex-wrap:wrap; gap:var(--s2); }
+
+.city-search-places { margin-top: var(--s3); }
+.city-search-places h3 { margin: var(--s4) 0 0; }
+.city-search-places .row { min-height: 56px; padding: var(--s2) 0; }
+.city-search-places .row-title { font-size: var(--text-md); }
