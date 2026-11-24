@@ -1,25 +1,96 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Icon, Row, Sheet } from "../ui";
+import { photoCredit } from './placePhotos.js';
+import { validArticleUrl } from './worldImagery.js';
+import { loadDirectory, loadTowns, availableTowns, searchCityDirectories, nearbyCities, surpriseCities, cityLocationLabel, SMALL_TOWN_DOWNLOAD_MB } from './worldCities.js';
+import './citySearch.css';
 
-// "Pittsburgh ⌄". Lists the city packs that exist; picking one switches the
-// Map, Board and picks together.
 export default function CitySwitcher({ cities, cityId, onChange, onOpen, className = "" }) {
   const [open, setOpen] = useState(false);
   const current = cities.find((city) => city.id === cityId);
-  return (
-    <>
-      <button type="button" className={`city-switcher ${className}`} aria-haspopup="dialog" onClick={() => { setOpen(true); onOpen?.(); }}>
-        <span>{current?.name}</span><Icon name="down" size={18} />
-      </button>
-      {open && (
-        <Sheet title="City" onClose={() => setOpen(false)}>
-          {cities.map((city) => (
-            <Row key={city.id} title={city.name} aria-current={city.id === cityId || undefined}
-              trail={city.id === cityId ? <Icon name="check" size={20} className="city-current" label="Current city" /> : null}
-              onClick={() => { onChange(city.id); setOpen(false); }} />
-          ))}
-        </Sheet>
-      )}
-    </>
-  );
+  return <>
+    <button type="button" className={`city-switcher ${className}`} aria-haspopup="dialog" onClick={() => { setOpen(true); onOpen?.(); }}>
+      <span>{current?.name}</span>{current?.cityPhoto && <img className="city-cover-thumb" src={current.cityPhoto.url} crossOrigin="anonymous" alt="" />}<Icon name="down" size={18} />
+    </button>
+    {open && <CitySearch cities={cities} cityId={cityId} onChange={onChange} onClose={() => setOpen(false)} />}
+  </>;
+}
+
+function CitySearch({ cities, cityId, onChange, onClose }) {
+  const [query, setQuery] = useState(''), [rows, setRows] = useState(null), [error, setError] = useState(''), [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setError('');
+    loadDirectory().then(data => { if (active) setRows(data); }, () => { if (active) setError('City search is unavailable. Available guides still work; other cities need a connection.'); });
+    return () => { active = false; };
+  }, [attempt]);
+  const [towns, setTowns] = useState(availableTowns), [townAttempt, setTownAttempt] = useState(0);
+  const [townLoading, setTownLoading] = useState(false), [townError, setTownError] = useState('');
+  useEffect(() => {
+    if (!townAttempt) return;
+    let active = true;
+    setTownLoading(true); setTownError('');
+    loadTowns().then(data => { if (active) setTowns(data); }, () => {
+      if (active) setTownError('Smaller towns could not load. Standard city search still works. Connect and try again.');
+    }).finally(() => { if (active) setTownLoading(false); });
+    return () => { active = false; };
+  }, [townAttempt]);
+  const [around,setAround]=useState(false);
+  const [somewhere,setSomewhere]=useState(false), [suggestions,setSuggestions]=useState([]);
+  const suggest = () => {
+    setSuggestions(surpriseCities(rows, [cityId, ...cities.map(city=>city.id), ...suggestions.map(city=>city.id)]));
+    setSomewhere(true); setAround(false);
+  };
+  const current=cities.find(city=>city.id===cityId);
+  const searching = query.trim().length >= 2;
+  const nearby=useMemo(()=>around?nearbyCities([rows,towns],current?.center):[],[around,rows,towns,current?.center]);
+  const results = useMemo(() => searching && (rows || towns) ? searchCityDirectories([rows, towns], query) : [], [rows, towns, query, searching]);
+  const choose = city => { onChange(city); onClose(); };
+  return <Sheet title="Explore a city" onClose={onClose} className="city-search">
+    <label className="city-search-label" htmlFor="city-search">Find a city worldwide</label>
+    <input id="city-search" type="search" value={query} maxLength={100} placeholder="City, state, region or country" onChange={event => { setQuery(event.target.value); setAround(false); setSomewhere(false); }} autoComplete="off" />
+    <p className="city-search-note">Choose a new city to download a nearby guide for offline use. Up to 360 places per area; pan the map to find more. Coverage varies.</p>
+    {error && <p className="page-status" role="alert">{error}<button onClick={() => setAttempt(n => n + 1)}>Retry</button></p>}
+    {!searching && <div className="town-search-option city-browse-options">
+      {current && <button type="button" disabled={!rows && !towns} aria-expanded={around} aria-controls="nearby-city-results" onClick={()=>{setAround(value=>!value);setSomewhere(false);}}>{around ? 'Show recent cities' : `Explore around ${current.name}`}</button>}
+      <button type="button" disabled={!rows} aria-expanded={somewhere} aria-controls="new-city-results" onClick={suggest}>{somewhere ? suggestions.length === 3 ? 'Try another three' : 'Try other places' : 'Somewhere new'}</button>
+    </div>}
+    {!searching && !around && !somewhere && current?.cityPhoto && <CityPhoto city={current} />}
+    {searching ? <div aria-live="polite">
+      {!rows && !error && <p className="page-status">Loading city search…</p>}
+      {rows && !results.length && <p className="page-status">{towns ? 'No matches found. Try another spelling, region or nearby town.' : 'No matching cities in the standard search.'}</p>}
+      {results.map(city => <Row key={city.id} title={city.name} detail={`${city.detail}${city.nearby ? ' · Download nearby guide' : ' · Included guide'}`} onClick={() => choose(city)} />)}
+      {!towns && rows && <div className="town-search-option">
+        <button type="button" disabled={townLoading} onClick={() => setTownAttempt(n => n + 1)}>{townLoading ? 'Loading smaller towns…' : townError ? 'Retry smaller towns' : 'Search smaller towns'}</button>
+        <p className="city-search-note">About {SMALL_TOWN_DOWNLOAD_MB} MB to download. Adds smaller towns worldwide; coverage varies.</p>
+        {townError && <p className="page-status" role="alert">{townError}</p>}
+      </div>}
+      {towns && <p className="city-search-note">Smaller towns included.</p>}
+    </div> : somewhere ? <div id="new-city-results" aria-live="polite">
+      <p className="city-search-note">{suggestions.length ? <>{suggestions.length === 3 ? 'Three places to explore' : `${suggestions.length} ${suggestions.length === 1 ? 'place' : 'places'} to explore`}. Pick a location to download its nearby guide; coverage varies.</> : 'No other places found in the loaded directory.'}</p>
+      {suggestions.map(city=><Row key={city.id} title={city.name} detail={`${cityLocationLabel(city)} · ${city.nearby ? 'Download nearby guide' : 'Included guide'}`} onClick={()=>choose(city)} />)}
+      {!suggestions.length && <p className="page-status">Try searching a city or country instead.</p>}
+      <div className="town-search-option"><button type="button" onClick={()=>setSomewhere(false)}>Show recent cities</button></div>
+    </div> : around ? <div id="nearby-city-results" aria-live="polite">
+      <p className="city-search-note">Around {current?.name} · 5–50 km in a straight line. Select a location to explore its guide; coverage varies.</p>
+      {nearby.map(({city,distanceKm})=><Row key={city.id} title={city.name} detail={`${city.detail} · ${distanceKm.toFixed(1)} km away`} onClick={()=>choose(city)} />)}
+      {!nearby.length && <p className="page-status">No locations found 5–50 km from here in the loaded directory. Try searching a region or another city.</p>}
+    </div> : <>
+      {cities.map(city => <Row key={city.id} title={city.name} detail={city.nearby ? `${city.detail} · ${city.guideAvailability === 'downloaded' ? 'Downloaded guide' : city.guideAvailability === 'session' ? 'This session only' : 'Download again'}` : 'Included guide'} aria-current={city.id === cityId || undefined}
+        trail={city.id === cityId ? <Icon name="check" size={20} className="city-current" label="Current city" /> : null} onClick={() => choose(city)} />)}
+      {cities.some(city=>city.nearby) && <p className="city-search-note">Up to 8 downloaded guides are kept on this device; larger guides may reduce that number. Saved places stay in your journal.</p>}
+      <p className="city-search-note">{towns ? "Search includes cities and smaller towns." : `Search covers ${rows ? rows.length.toLocaleString() : "70,000+"} cities and towns. Search smaller towns for more locations.`} Some settlements may be missing. City names: <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a>.</p>
+    </>}
+  </Sheet>;
+}
+
+function CityPhoto({city}) {
+  const photo=city.cityPhoto,credit=photoCredit({kind:'licensed',credit:photo}),articleUrl=validArticleUrl(photo.articleUrl);
+  const [failed,setFailed]=useState(null);
+  if(failed===photo.url)return null;
+  return <figure className="city-overview"><img src={photo.url} crossOrigin="anonymous" alt={`${city.name} city view`} onError={()=>setFailed(photo.url)} />
+    <figcaption>{city.name} · city view (cropped). <a href={credit.href} target="_blank" rel="noreferrer">{credit.text}</a>{credit.licence && <> · {credit.licenceHref ? <a href={credit.licenceHref} target="_blank" rel="noreferrer">{credit.licence}</a> : credit.licence}</>}
+      {articleUrl && <p className="city-search-note"><a href={articleUrl} target="_blank" rel="noreferrer">Read about {city.name} on Wikipedia</a></p>}
+    </figcaption>
+  </figure>;
 }

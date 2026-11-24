@@ -46,3 +46,6 @@
   .tab[aria-current="page"]::before { top: 50%; left: auto; right: -1px; width: 2px; height: 28px; margin: -14px 0 0; border-radius: 2px 0 0 2px; }
   .shell:not(.shell-map) .page { padding-top: var(--s7); }
 }
+/* Recovery labels stay fully visible on narrow screens. */
+.import-sheet .confirm-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.import-sheet .confirm-actions .btn { min-width: 0; padding-inline: var(--s2); white-space: normal; }

@@ -4,11 +4,13 @@
 // Owner's rules here: the map opens with nothing selected; no numbered
 // clusters; no carousels; sheets dismiss by swiping down; no +/- buttons or
 // permanent info icon. Tonight's Three (src/decide.js) is docked at the bottom.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../app/AppContext";
 import { directions } from "../app/routes";
+import { validArticleUrl } from "../city/worldImagery";
 import useHashTarget from "../app/useHashTarget";
 import CitySwitcher from "../city/CitySwitcher";
+import CityCoverage from "../city/CityCoverage";
 import { photoCredit } from "../city/placePhotos";
 import { count, distanceText, placeLine } from "../city/placeText";
 import WorldMap from "../map/WorldMap";
@@ -17,7 +19,7 @@ import { makeSave } from "../saves";
 import TonightPanel from "../tonight/TonightPanel";
 import { doneEffect, doneIdsFrom, pickFact, shortDay } from "../done/boardView";
 import { fromLine, tonightDate } from "../pile/pile";
-import { planFor, planFromPick, saveForPlace } from "../tonight/tonightModel";
+import { planFor, planFromPick, saveForPlace, saveFromPick } from "../tonight/tonightModel";
 import useHere from "../tonight/useHere";
 import useTonight from "../tonight/useTonight";
 import useTonightEvents from "../tonight/useTonightEvents";
@@ -26,8 +28,19 @@ import "./MapPage.css";
 
 export default function MapPage() {
   const app = useApp();
-  const { places, placeById, states, city, cityId, cities, setCityId, cityStatus, retryCity, progress, board, saves, outings, ready, actions, canEdit, toast } = app;
+  const { places, placeById, states, city, cityId, cities, setCityId, cityStatus, cityError, retryCity, progress, board, saves, outings, ready, actions, canEdit, toast } = app;
   const [selected, setSelected] = useState(null);
+  const [pendingPick, setPendingPick] = useState(null), saving = useRef(false);
+  const [viewport,setViewport]=useState(null);
+  const headerRef=useRef(null), [headerHeight,setHeaderHeight]=useState(0);
+  useEffect(()=>{
+    const header=headerRef.current;
+    const measure=()=>setHeaderHeight(header.getBoundingClientRect().height);
+    const observer=new ResizeObserver(measure);observer.observe(header);measure();
+    return ()=>observer.disconnect();
+  },[]);
+  useEffect(()=>setSelected(current=>current?(placeById.get(current.id)||current):null),[placeById]);
+  const {searchArea,areaStatus,areaMessage,photoStatus,retryPhotos}=app;
   const [follow, setFollow] = useState(0), [warmTo, setWarmTo] = useState(null);
   const [mode, setMode] = useState("peek"), [openId, setOpenId] = useState(null), [panelHeight, setPanelHeight] = useState(0);
   const { here, status: hereStatus, locate } = useHere();
@@ -63,20 +76,34 @@ export default function MapPage() {
   // Tonight's picks are a snapshot; planFromPick re-reads the save, so one
   // done or deleted elsewhere since is never overwritten.
   async function go(pick) {
-    let plan;
-    try { plan = planFromPick(pick, { outings, now: new Date(), places, placeById }); } catch (e) { toast(e.message); return; }
-    if (!plan) { toast("No longer on your pile"); return; }
-    await actions.put(plan);
+    if (saving.current || !canEdit) return;
+    saving.current = true; setPendingPick({ id: pick.id, action: 'plan' });
+    try {
+      const plan = planFromPick(pick, { outings: app.journal.libraryRef.current.outings, now: new Date(), places, placeById });
+      if (!plan) { toast('No longer on your pile'); return; }
+      await actions.put(plan);
+    } catch (error) { toast(error.message); }
+    finally { saving.current = false; setPendingPick(null); }
+  }
+
+  async function savePick(pick) {
+    if (saving.current || !canEdit) return;
+    saving.current = true; setPendingPick({ id: pick.id, action: 'save' });
+    try {
+      const record = saveFromPick(pick, { outings: app.journal.libraryRef.current.outings, places, placeById });
+      if (record && await actions.put(record)) toast('Saved to Pile');
+    } catch (error) { toast(error.message); }
+    finally { saving.current = false; setPendingPick(null); }
   }
 
   return (
-    <div className="map-page">
-      <WorldMap places={places} states={states} cityId={cityId} center={center} here={inCity} warmTo={warmTo} focus={focus} padBottom={selected ? (selected.mapPhoto ? 470 : 300) : panelHeight}
+    <div className="map-page" style={{'--map-head-height':`${headerHeight}px`}}>
+      <WorldMap places={places} states={states} loading={cityStatus === "loading"} cityId={cityId} center={center} here={inCity} onViewport={setViewport} warmTo={warmTo} focus={focus} padBottom={selected ? (selected.mapPhoto ? 470 : 300) : panelHeight}
         selectedId={selected?.id || openPick?.place?.id || null}
         onSelect={(place) => { setSelected(place); if (place) setOpenId(null); }} />
-      <header className="map-head">
+      <header className="map-head" ref={headerRef}>
         <div className="map-head-row">
-          <CitySwitcher cities={cities} cityId={cityId} onOpen={() => setWarmTo(cities.filter((c) => c.id !== cityId).map((c) => c.center))} onChange={(id) => { setSelected(null); setOpenId(null); setMode("peek"); setCityId(id); }} />
+          <CitySwitcher cities={cities} cityId={cityId} onOpen={() => setWarmTo(cities.filter((c) => c.id !== cityId && !c.nearby).map((c) => c.center))} onChange={(id) => { setSelected(null); setOpenId(null); setMode("peek"); setCityId(id); }} />
           {progress && cityStatus === "ready" && (
             <p className="map-count t-tab" aria-label={`${count(progress.done)} of ${count(progress.total)} done`}>
               <span className="map-count-done">{count(progress.done)}</span> of {count(progress.total)}
@@ -87,12 +114,20 @@ export default function MapPage() {
             <Icon name="locate" size={20} />
           </button>
         </div>
-        {cityStatus === "error" && <p className="page-status" role="alert">Places didn't load<button type="button" onClick={retryCity}>Retry</button></p>}
+        <CityCoverage city={city} status={cityStatus} error={cityError} retry={retryCity} />
       </header>
 
-      {!selected && tonight.picks.length > 0 && (
+      {city.nearby && !selected && <div className="map-area-tools">
+        {viewport && viewport.zoom>=12 && (areaStatus==='loading' || !(city.areas||[]).some(area=>distance(area.center,viewport)<1)) && <button className="btn btn-primary" type="button" disabled={areaStatus==='loading'||cityStatus!=='ready'} onClick={()=>searchArea({lat:viewport.lat,lng:viewport.lng})}>{areaStatus==='loading'?'Downloading area…':'Search this area'}</button>}
+        {areaMessage && <p role={areaStatus==='error'?'alert':'status'}>{areaMessage}</p>}
+        {photoStatus==='loading' && <p role="status">Finding photos…</p>}
+        {(photoStatus==='unavailable'||photoStatus==='partial') && <button className="map-photo-retry" type="button" onClick={retryPhotos}>Retry photos</button>}
+      </div>}
+      {cityStatus === "ready" && places.length === 0 && <p className="map-empty" role="status">No mapped outing places found here. Choose another city to explore.</p>}
+
+      {!selected && places.length > 0 && (
         <TonightPanel key={cityId} tonight={tonight} mode={mode} setMode={setMode} openId={openId} setOpenId={setOpenId}
-          planOf={planOf} factOf={factOf} canEdit={canEdit} onHeight={setPanelHeight}
+          planOf={planOf} factOf={factOf} canEdit={canEdit} states={states} pendingPick={pendingPick} onSave={savePick} onHeight={setPanelHeight}
           onGo={go} onDone={(plan) => actions.visit(plan)} />
       )}
 
@@ -111,6 +146,7 @@ function PlaceSheet({ place, here, onClose }) {
   const km = here ? distance(here, place) : null;
   const facts = [placeLine(place), km != null && distanceText(km)].filter(Boolean).join(" · ");
   const source = save ? fromLine(save) : "";
+  const articleUrl = validArticleUrl(place.remotePhoto?.articleUrl);
   const planned = plan ? (plan.planDate === tonightDate() ? "On tonight's plan" : plan.planDate ? `Planned ${shortDay(plan.planDate)}` : "Planned") : "Planned";
   async function addToPile() {
     let record;
@@ -122,6 +158,8 @@ function PlaceSheet({ place, here, onClose }) {
       media={place.mapPhoto ? <PlacePhoto photo={place.mapPhoto} /> : null}
       headerExtra={<Icon name={kindIcon(place.category)} className={`map-kind map-kind-${state || "none"}`} />}>
       {facts && <p className="map-place-line t-tab">{facts}</p>}
+      {articleUrl && <Button variant="text" icon="link" className="map-place-article" href={articleUrl}>Read on Wikipedia</Button>}
+      {place.id.startsWith('ofm-') && <p className="map-place-source">Map listing; check current details before going. <a href={place.sourceUrl} target="_blank" rel="noreferrer">View source</a></p>}
       {state === "done" && <p className="map-place-state map-place-done"><Icon name="check" size={16} />Done</p>}
       {state === "planned" && <p className="map-place-state map-place-saved">{planned}</p>}
       {source && <p className="map-place-state map-place-saved">{source}</p>}
@@ -145,10 +183,10 @@ function PlacePhoto({ photo }) {
   if (failed) return null;
   return (
     <figure className="map-photo">
-      <img src={photo.card} alt="" decoding="async" onError={() => setFailed(true)} />
+      <img src={photo.card} crossOrigin={photo.remoteKey ? "anonymous" : undefined} alt="" decoding="async" onError={() => setFailed(true)} />
       {credit && (
         <figcaption>
-          Photo{" "}
+          Photo{photo.remoteKey ? " (cropped) " : " "}
           {credit.href ? <a href={credit.href} target="_blank" rel="noreferrer">{credit.text}</a> : credit.text}
           {credit.licence && <> · {credit.licenceHref ? <a href={credit.licenceHref} target="_blank" rel="noreferrer">{credit.licence}</a> : credit.licence}</>}
         </figcaption>

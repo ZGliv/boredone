@@ -4,12 +4,13 @@ export const VENUE_GROUPS = {
  food: ['restaurant','bakery','ice_cream'],
  drinks: ['bar','pub','biergarten','nightclub','brewery','winery'],
  coffee: ['cafe','coffee_shop'],
- culture: ['cinema','theatre','theater','music_venue','comedy_club','historic_house'],
+ outdoors: ['park','viewpoint'],
+ culture: ['books','museum','gallery','art_gallery','arts_centre','cinema','theatre','theater','music_venue','comedy_club','historic_house'],
  play: ['bowling_alley','miniature_golf','escape_game','amusement_arcade','art_studio','factory_tour','bicycle_rental','dance_studio','trampoline_park','obstacle_course','cat_lounge','horseback_riding','pickleball_court','axe_throwing','ice_rink','mahjong','golf_simulator','tabletop_gaming'],
 };
 export const VENUE_KINDS = new Set(Object.values(VENUE_GROUPS).flat());
 export const SPORTS_KINDS = ['bowling_alley','miniature_golf','bicycle_rental','trampoline_park','obstacle_course','horseback_riding','pickleball_court','ice_rink','golf_simulator'];
-export const VENUE_MOODS = [{category:'food',label:'Food'},{category:'drinks',label:'Bars'},{category:'coffee',label:'Coffee'},{category:'culture',label:'Entertainment'},{category:'play',label:'Games & creative'},{category:'sports',label:'Sports'}];
+export const VENUE_MOODS = [{category:'food',label:'Food'},{category:'drinks',label:'Bars'},{category:'coffee',label:'Coffee'},{category:'culture',label:'Arts & culture'},{category:'outdoors',label:'Outdoors'},{category:'play',label:'Games & creative'},{category:'sports',label:'Sports'}];
 export const normalizeKind = value => String(value || '').toLowerCase().trim().replace(/[ -]+/g,'_');
 export function venueGroup(category) {
  const kind=normalizeKind(category);
@@ -17,3 +18,12 @@ export function venueGroup(category) {
 }
 export function isVenue(place) { return !!venueGroup(place.category); }
 export function matchesVenueMood(place, mood) { return isVenue(place) && (mood==='all' || (mood==='sports' ? SPORTS_KINDS.includes(normalizeKind(place.category)) : mood==='play' ? venueGroup(place.category)==='play' && !SPORTS_KINDS.includes(normalizeKind(place.category)) : venueGroup(place.category)===mood)); }
+
+// Bike-share docks are transport infrastructure, not an activity destination.
+// Keep ordinary bike tour/rental shops; only explicit station/dock names match.
+export function isBikeShareStation(place) {
+ const kind=normalizeKind(place.category || place.kind);
+ if(kind!=='bicycle_rental')return false;
+ const name=String(place.name||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
+ return /\b(?:estacao|station|docking station|dock)\s*[-#:]?\s*\d+\b/.test(name) || /\b(?:bike share|bikeshare|bicycle sharing)\b/.test(name);
+}

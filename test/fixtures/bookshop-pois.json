@@ -1,0 +1,259 @@
+{
+  "source": "OpenFreeMap / OpenMapTiles poi layer, named Point features",
+  "dataset": "20261101_080013_pt",
+  "capturedAt": "2026-11-15T04:20:01.080Z",
+  "features": [
+    {
+      "id": 3382022842,
+      "name": "Peters Township Public Library",
+      "kind": "library",
+      "class": "library",
+      "lat": 40.280483309683746,
+      "lng": -80.08088529109955,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4547,
+        "y": 6185
+      },
+      "properties": {
+        "name_int": "Peters Township Public Library",
+        "level": 1,
+        "name_de": "Peters Township Public Library",
+        "name": "Peters Township Public Library",
+        "subclass": "library",
+        "rank": 3,
+        "class": "library",
+        "name:latin": "Peters Township Public Library",
+        "name_en": "Peters Township Public Library"
+      }
+    },
+    {
+      "id": 50887576311,
+      "name": "Biblioteca da Casa Fernando Pessoa",
+      "kind": "library",
+      "class": "library",
+      "lat": 38.716669812778406,
+      "lng": -9.162399172782898,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 7775,
+        "y": 6278
+      },
+      "properties": {
+        "name_int": "Biblioteca da Casa Fernando Pessoa",
+        "name_de": "Biblioteca da Casa Fernando Pessoa",
+        "name": "Biblioteca da Casa Fernando Pessoa",
+        "subclass": "library",
+        "rank": 15,
+        "class": "library",
+        "name:latin": "Biblioteca da Casa Fernando Pessoa",
+        "name_en": "Biblioteca da Casa Fernando Pessoa"
+      }
+    },
+    {
+      "id": 29625975411,
+      "name": "Bookshop Bivar",
+      "kind": "books",
+      "class": "library",
+      "lat": 38.73273225936609,
+      "lng": -9.138854742050171,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 7776,
+        "y": 6277
+      },
+      "properties": {
+        "name_int": "Bookshop Bivar",
+        "name_de": "Bookshop Bivar",
+        "name": "Bookshop Bivar",
+        "subclass": "books",
+        "rank": 22,
+        "class": "library",
+        "name:latin": "Bookshop Bivar",
+        "name_en": "Bookshop Bivar"
+      }
+    },
+    {
+      "id": 43985084891,
+      "name": "Livraria Bertrand - Chiado",
+      "kind": "books",
+      "class": "library",
+      "lat": 38.71066325464989,
+      "lng": -9.141156077384949,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 7776,
+        "y": 6278
+      },
+      "properties": {
+        "name_int": "Livraria Bertrand - Chiado",
+        "name:ja": "\u30ea\u30d6\u30e9\u30ea\u30a2\u30fb\u30d9\u30eb\u30c8\u30e9\u30f3",
+        "name:uk": "\u041a\u043d\u0438\u0433\u0430\u0440\u043d\u044f \u0411\u0435\u0440\u0442\u0440\u0430\u043d",
+        "name:ca": "Llibreria Bertrand",
+        "name:pt": "Livraria Bertrand",
+        "name:de": "Livraria Bertrand",
+        "name_de": "Livraria Bertrand - Chiado",
+        "name": "Livraria Bertrand - Chiado",
+        "name:it": "Livraria Bertrand",
+        "subclass": "books",
+        "rank": 31,
+        "name:en": "Livraria Bertrand",
+        "class": "library",
+        "name:es": "Librer\u00eda Bertrand",
+        "name:latin": "Livraria Bertrand - Chiado",
+        "name:zh": "\u4e16\u754c\u6700\u8001\u66f8\u5e97",
+        "name_en": "Livraria Bertrand - Chiado"
+      }
+    },
+    {
+      "id": 129788482901,
+      "name": "Livraria Lisboa Cultura",
+      "kind": "books",
+      "class": "library",
+      "lat": 38.713128725290204,
+      "lng": -9.139696955680847,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 7776,
+        "y": 6278
+      },
+      "properties": {
+        "name_int": "Livraria Lisboa Cultura",
+        "name_de": "Livraria Lisboa Cultura",
+        "name": "Livraria Lisboa Cultura",
+        "subclass": "books",
+        "rank": 35,
+        "class": "library",
+        "name:latin": "Livraria Lisboa Cultura",
+        "name_en": "Livraria Lisboa Cultura"
+      }
+    },
+    {
+      "id": 60471108151,
+      "name": "City Books",
+      "kind": "books",
+      "class": "library",
+      "lat": 40.4522988200041,
+      "lng": -80.01652836799622,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4550,
+        "y": 6175
+      },
+      "properties": {
+        "name_int": "City Books",
+        "name_de": "City Books",
+        "name": "City Books",
+        "subclass": "books",
+        "rank": 3,
+        "class": "library",
+        "name:latin": "City Books",
+        "name_en": "City Books"
+      }
+    },
+    {
+      "id": 5029239322,
+      "name": "Carnegie Library of Pittsburgh-Allegheny",
+      "kind": "library",
+      "class": "library",
+      "lat": 40.45647461160681,
+      "lng": -80.00664174556732,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4551,
+        "y": 6175
+      },
+      "properties": {
+        "name_int": "Carnegie Library of Pittsburgh-Allegheny",
+        "name:ar": "\u0645\u0643\u062a\u0628\u0629 \u0643\u0627\u0631\u0646\u064a\u062c\u064a \u0627\u0644\u062d\u0631\u0629",
+        "name_de": "Carnegie Library of Pittsburgh-Allegheny",
+        "name": "Carnegie Library of Pittsburgh-Allegheny",
+        "subclass": "library",
+        "rank": 3,
+        "name:en": "Carnegie Free Library of Allegheny",
+        "class": "library",
+        "name:latin": "Carnegie Library of Pittsburgh-Allegheny",
+        "name_en": "Carnegie Library of Pittsburgh-Allegheny"
+      }
+    },
+    {
+      "id": 126223177181,
+      "name": "Carnegie Library of Pittsburgh-Allegheny",
+      "kind": "library",
+      "class": "library",
+      "lat": 40.456429712002034,
+      "lng": -80.00669002532959,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4551,
+        "y": 6175
+      },
+      "properties": {
+        "name_int": "Carnegie Library of Pittsburgh-Allegheny",
+        "name_de": "Carnegie Library of Pittsburgh-Allegheny",
+        "name": "Carnegie Library of Pittsburgh-Allegheny",
+        "subclass": "library",
+        "rank": 4,
+        "class": "library",
+        "name:latin": "Carnegie Library of Pittsburgh-Allegheny",
+        "name_en": "Carnegie Library of Pittsburgh-Allegheny"
+      }
+    },
+    {
+      "id": 54552566621,
+      "name": "Pittsburgh News",
+      "kind": "gift",
+      "class": "shop",
+      "lat": 40.44333407421078,
+      "lng": -80.00257015228271,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4551,
+        "y": 6176
+      },
+      "properties": {
+        "name_int": "Pittsburgh News",
+        "name_de": "Pittsburgh News",
+        "name": "Pittsburgh News",
+        "subclass": "gift",
+        "rank": 3,
+        "class": "shop",
+        "name:latin": "Pittsburgh News",
+        "name_en": "Pittsburgh News"
+      }
+    },
+    {
+      "id": 111594649201,
+      "name": "Posman Books",
+      "kind": "books",
+      "class": "library",
+      "lat": 40.450000595246536,
+      "lng": -79.98781263828278,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4551,
+        "y": 6176
+      },
+      "properties": {
+        "name_int": "Posman Books",
+        "name_de": "Posman Books",
+        "name": "Posman Books",
+        "subclass": "books",
+        "rank": 2,
+        "class": "library",
+        "name:latin": "Posman Books",
+        "name_en": "Posman Books"
+      }
+    }
+  ]
+}

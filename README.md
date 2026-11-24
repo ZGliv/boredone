@@ -4,6 +4,10 @@
 
 This working web implementation continues the original concept preserved at `/Users/Test/Documents/Code Archive/Archive/Bordone`. The original Expo source and shared recovery site are unchanged. This directory is the maintained web source; it does not claim to fix the old native build.
 
+## Current city exploration (released November 15)
+
+The current city picker includes Pittsburgh, Pittsburgh metro and Columbus plus worldwide city search. Choosing a new city downloads a bounded nearby guide using the existing free map-place service: up to 360 places per 3 km area (1.5 km in far-northern/southern cities). Pan and choose **Search this area** to grow a guide to 1,200 places across up to eight areas near the selected city; eight guides are kept on this device. Real Commons city views and conservatively matched venue photos load progressively with attribution; missing photos remain ordinary icons. Existing rich city packs stay intact. Search starts with the unchanged 70,036-place GeoNames directory. **Search smaller towns** optionally downloads about 3 MB for 101,871 additional locations (171,907 combined), including McMurray, Pennsylvania. It adds no automatic initial download and works offline after caching. Neither directory promises every settlement, every venue or current opening hours. Saved outing snapshots survive guide-cache eviction. See [the discovery handoff](docs/DISCOVERY_ENGINE.md) for current behavior and verification; older walkthroughs below describe previous interfaces. The reviewed worldwide-guide snapshot is live at https://boredone.vercel.app. Later improvements—nearby-town suggestions, category name search, guest-journal recovery, and Tonight filters/Save—are verified locally and remain unreleased. The discovery handoff separates the live release from those follow-ups.
+
 ## Run and check
 
 Requires Node 22+.
@@ -39,7 +43,7 @@ Vite's development middleware and the Vercel `/api/discover` function call the s
 
 No new accounts, paid keys or subscriptions are required.
 
-- **Cities:** 34,165 records from GeoNames `cities15000.zip` with `admin1CodesASCII.txt`, downloaded October 15, 2026 (Eastern). The app retains ID, city/ascii name, region, country code, coordinates and population. GeoNames data is CC BY 4.0; attribution and license links are shown in Journal settings. This is city search, not exact address lookup. The public Nominatim API is deliberately not used.
+- **Cities and towns:** 70,036 records from GeoNames `cities5000.zip` with `admin1CodesASCII.txt`, downloaded November 14, 2026 (Eastern). The app retains ID, city/ascii name, region, country code, coordinates and population. GeoNames data is CC BY 4.0; attribution and license links are shown in Journal settings. An optional cities1000 supplement adds 101,871 nonduplicate records on explicit request, with its own versioned offline cache; regenerate it with `python3 scripts/update-cities.py --smaller-towns` after refreshing the default. This is city search, not exact address lookup. The public Nominatim API is deliberately not used.
 - **Venues:** OpenStreetMap data, ODbL attribution shown in map and results. Server queries prefer the most recently successful provider (initially VK Maps), with Private.coffee as the other candidate; the actual provider is named in each response and result footer. Both are documented public Overpass instances allowing this use. Their availability is not guaranteed. On October 15 the primary returned HTTP 500 while the fallback returned 36 real Pittsburgh culture venues.
 - **Map:** OpenFreeMap vector tiles, OpenMapTiles schema and OpenStreetMap geography. Provider/data attribution remains visible on the map. The custom palette, paths, building shadows and original illustrated landmarks change presentation, not geography. See `public/world/PROVENANCE.txt` for the generated artwork provenance.
 - Queries are user-triggered, category/radius bounded, capped at 180 source elements / 120 displayed results, with a 12s upstream query budget and 16 MB query memory bound. The second provider starts after 1.5s if the first is slow, or immediately if it fails. One absolute 22s deadline bounds the whole search; the successful provider cancels its loser. Identical requests share work, with up to three distinct searches per process. Disconnecting the last consumer cancels the upstream work. Ordinary failures back off for 30s; HTTP 429 honors a bounded 2–5 minute Retry-After cooldown. These are personal-pilot safeguards, not distributed account-wide throttling.
@@ -55,7 +59,7 @@ Policies checked: https://overpass.private.coffee/ · https://wiki.openstreetmap
 
 - No live events/tickets, reservations, notifications, social sharing, account sync or video uploads.
 - OpenStreetMap coverage/hours vary. Always confirm with the venue. Distance is straight-line from the approximate search center, not a route.
-- City directory covers settlements around 15k people and above. Use a nearby city or approximate location for smaller places.
+- City directory uses GeoNames cities5000: places above 5,000 population plus selected administrative seats. An explicit optional cities1000 download adds smaller towns, but still does not cover every settlement. It adds about 55 MB of parsed/indexed memory only after loading; see the measured tradeoffs in the discovery handoff.
 - Public Overpass providers may fail or take tens of seconds. Failures remain explicit and do not block local planning/memories.
 - A user trial should validate whether venue discovery plus personal memories supports a repeat habit before adding more providers or social features.
 

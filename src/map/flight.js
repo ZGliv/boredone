@@ -33,3 +33,10 @@ export function tilesBetween(a, b, zooms, pad = 0) {
   }
   return tiles;
 }
+
+// Long-haul trips never prefetch a rectangle across continents. Only the
+// endpoint view needs warming; MapLibre requests the actual flight views.
+export function flightTiles(a, b) {
+  const nearby = distanceKm(a, b) < 1000 && Math.abs(a.lng - b.lng) <= 180;
+  return [...tilesBetween(b, b, [12, 13], 1), ...(nearby ? tilesBetween(a, b, [5, 6, 7, 8]) : tilesBetween(b, b, [5, 6]))].slice(0, 48);
+}

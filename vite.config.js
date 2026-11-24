@@ -6,6 +6,7 @@ import { offlineAreaHandler } from "./server/offline-area.js";
 import { editorialHandler } from "./server/editorial.js";
 import { discoveryHandler } from "./server/discovery.js";
 import { resolveSaveHandler } from "./server/resolve-save.js";
+import { placeImagesHandler } from "./server/place-images.js";
 import { eventsHandler } from "./server/events/index.js";
 const deploymentHeaders = JSON.parse(readFileSync(new URL("./vercel.json", import.meta.url))).headers[0].headers;
 export default defineConfig(({ mode }) => {
@@ -27,6 +28,7 @@ export default defineConfig(({ mode }) => {
       name: "discovery-api",
       configurePreviewServer(server) {
         server.middlewares.use("/api/account-removal", (req,res)=>accountRemovalHandler(req,res));
+        server.middlewares.use("/api/place-images", (req, res) => placeImagesHandler(req, res));
         server.middlewares.use("/api/editorial", (req, res) => editorialHandler(req, res));
         server.middlewares.use("/api/offline-area", (req, res) => offlineAreaHandler(req, res));
         server.middlewares.use("/api/discover", (req, res) => discoveryHandler(req, res));
@@ -35,6 +37,7 @@ export default defineConfig(({ mode }) => {
       },
       configureServer(server) {
         server.middlewares.use("/api/account-removal", (req,res)=>accountRemovalHandler(req,res));
+        server.middlewares.use("/api/place-images", (req, res) => placeImagesHandler(req, res));
         server.middlewares.use("/api/editorial", (req, res) => editorialHandler(req, res));
         server.middlewares.use("/api/offline-area", (req, res) => offlineAreaHandler(req, res));
         server.middlewares.use("/api/discover", (req, res) =>

@@ -35,7 +35,7 @@ export function parseListings(text, page, input, fetchedAt) {
 export function normalizePhoto(page) {
  const info=page.imageinfo?.[0], meta=info?.extmetadata;if(!info||!meta)return null;
  const license=plain(meta.LicenseShortName?.value),licenseUrl=safeUrl(meta.LicenseUrl?.value),author=plain(meta.Artist?.value||meta.Credit?.value);
- if(!/^(CC BY|CC0|Public domain)/i.test(license)||!author)return null;
+ if(!/^(CC BY(?:-SA)?(?: \d\.\d)?|CC0(?: \d\.\d)?|Public domain)$/i.test(license)||!author)return null;
  const url=safeUrl(info.thumburl||info.url);if(!url||!['upload.wikimedia.org','thumb.wikimedia.org'].includes(new URL(url).hostname))return null;
  return {url,sourceUrl:safeUrl(info.descriptionurl),author:author.slice(0,300),license,licenseUrl:licenseUrl||'https://commons.wikimedia.org/wiki/Commons:Copyright_tags',title:plain(page.title).replace(/^File:/,''),cropped:true};
 }

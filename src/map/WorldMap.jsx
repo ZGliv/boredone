@@ -3,8 +3,9 @@ import { Map as LibreMap, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { worldStyle, MAP_COLORS, LABEL_FONT, DISTRICT_FONT } from "../worldStyle.js";
+import { loadRemotePhoto } from "./remotePhotos.js";
 import { drawBadge, drawPhotoPin } from "./badges.js";
-import { distanceKm, flightMs, tilesBetween } from "./flight.js";
+import { distanceKm, flightMs, flightTiles, tilesBetween } from "./flight.js";
 import { DISTRICT_BANDS, districtFeatures, placeFeatures } from "./markers.js";
 import "./worldMap.css";
 setWorkerUrl(workerUrl);
@@ -36,13 +37,15 @@ const DOT = "#8f8d86";
 const tone = (done, saved, none) => ["match", ["get", "tone"], "done", done, "saved", saved, none];
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const PIXEL_RATIO = () => Math.max(2, Math.ceil(devicePixelRatio || 1));
-const withPhoto = [">=", ["get", "photo"], 0];
+const hasAtlasPhoto = [">=", ["get", "photo"], 0];
+const hasRemotePhoto = ["!=", ["get", "remote"], ""];
+const withPhoto = ["any",hasAtlasPhoto,hasRemotePhoto];
 const badgeImage = (kind) => ["concat", `${kind}:`, ["get", "icon"], ":", ["get", "tone"]];
 const photoImage = (kind) => ["concat", `${kind}:`, ["to-string", ["get", "photo"]], ":", ["get", "tone"]];
 // Photo pins once the atlas is ready, kind badges until then (and for places without one).
-const iconImage = (ready, selected = false) => (ready
-  ? ["case", withPhoto, photoImage(selected ? "pickphoto" : "photo"), badgeImage(selected ? "pick" : "badge")]
-  : badgeImage(selected ? "pick" : "badge"));
+const iconImage = (ready, selected = false) => ["case",hasRemotePhoto,
+  ["coalesce",["image",["concat",selected?"pickremote:":"remote:",["get","remote"],":",["get","tone"]]],["image",badgeImage(selected?"pick":"badge")]],
+  ready ? ["case",hasAtlasPhoto,photoImage(selected?"pickphoto":"photo"),badgeImage(selected?"pick":"badge")] : badgeImage(selected?"pick":"badge")];
 // At street zoom only the pins that matter most (done, saved, photo: rank < 3)
 // get a name; every pin does once you are right in close.
 const pinLabel = ["step", ["zoom"], "", 15.6, ["case", ["<", ["get", "rank"], 3], ["get", "name"], ""], 17.4, ["get", "name"]];
@@ -98,14 +101,17 @@ function loadAtlas(url) {
 
 const hereData = (here) => ({ type: "FeatureCollection", features: here ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [here.lng, here.lat] } }] : [] });
 
-export default function WorldMap({ places, states, cityId = "", center, selectedId = null, onSelect, here = null, focus = null, warmTo = null, padTop = 72, padBottom = 0, className = "" }) {
+export default function WorldMap({ places, states, loading = false, cityId = "", center, selectedId = null, onSelect, onViewport, here = null, focus = null, warmTo = null, padTop = 72, padBottom = 0, className = "" }) {
   const root = useRef(null), map = useRef(null), byId = useRef(new Map()), select = useRef(onSelect);
   const [status, setStatus] = useState("loading"), [attempt, setAttempt] = useState(0);
-  const hereRef = useRef(here);
+  const hereRef = useRef(here), viewportRef=useRef(onViewport);
+  const remotePhotos=useRef(new Map()), pendingPhotos=useRef(new Set());
+  viewportRef.current=onViewport;
   // What the map shows: the current city's places, plus the last city's while
   // the camera is still flying away from it.
   const shown = useRef({ cityId, places: [], states: new Map(), leaving: null });
   const flight = useRef(null), cameraCity = useRef(cityId), warmed = useRef(new Set());
+  const warmQueue = useRef([]), warmWorkers = useRef(0);
   // The decoded photo atlas: {url, image, columns, rows}; image is null until ready.
   const atlas = useRef(null);
   hereRef.current = here;
@@ -117,6 +123,7 @@ export default function WorldMap({ places, states, cityId = "", center, selected
     const { places: now, states: marks, leaving } = shown.current;
     const all = leaving ? [...leaving.places, ...now] : now;
     byId.current = new Map(all.map((place) => [place.id, place]));
+    remotePhotos.current=new Map(all.filter(place=>place.mapPhoto?.remoteKey).map(place=>[place.mapPhoto.remoteKey,place.mapPhoto]));
     const features = placeFeatures(now, marks);
     if (leaving) features.features.unshift(...placeFeatures(leaving.places, leaving.states).features);
     source.setData(features);
@@ -144,11 +151,28 @@ export default function WorldMap({ places, states, cityId = "", center, selected
   function warm(tiles) {
     const template = map.current?.getSource("world")?.tiles?.[0];
     if (!template || !navigator.onLine) return;
-    for (const { z, x, y } of tiles) {
+    const pending = [];
+    for (const { z, x, y } of tiles.slice(0, 48)) {
       const url = template.replace("{z}", z).replace("{x}", x).replace("{y}", y);
       if (warmed.current.has(url)) continue;
       warmed.current.add(url);
-      fetch(url, { cache: "force-cache" }).catch(() => warmed.current.delete(url));
+      pending.push(url);
+    }
+    // Four workers keep optional map warming from flooding the network.
+    warmQueue.current.push(...pending);
+    while (warmWorkers.current < 4 && warmQueue.current.length) {
+      warmWorkers.current++;
+      (async () => {
+        try {
+          while (warmQueue.current.length && map.current) {
+            const url = warmQueue.current.shift();
+            await fetch(url, { cache: "force-cache" }).then(response => {
+              if (!response.ok) throw new Error("Tile unavailable");
+              return response.arrayBuffer();
+            }).catch(() => warmed.current.delete(url));
+          }
+        } finally { warmWorkers.current--; }
+      })();
     }
   }
 
@@ -159,6 +183,7 @@ export default function WorldMap({ places, states, cityId = "", center, selected
       instance = new LibreMap({ container: root.current, style: worldStyle(), center: [center.lng, center.lat], zoom: CITY_ZOOM, minZoom: MIN_ZOOM, maxZoom: 18.5, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, fadeDuration: 160 });
     } catch { setStatus("error"); return; }
     map.current = instance;
+    pendingPhotos.current.clear();
     cameraCity.current = cityId;
     instance.touchZoomRotate.disableRotation();
     timer = setTimeout(() => setStatus((s) => (s === "ready" ? s : "error")), 18000);
@@ -167,10 +192,30 @@ export default function WorldMap({ places, states, cityId = "", center, selected
     instance.setMissingStyleImageResolver((id) => {
       if (instance.hasImage(id)) return;
       const ratio = PIXEL_RATIO();
+      const remote=/^(pickremote|remote):([a-z0-9]+):(done|saved|none)$/.exec(id);
+      if(remote) {
+        const key=remote[2],photo=remotePhotos.current.get(key);
+        if(photo&&!pendingPhotos.current.has(key)) {
+          pendingPhotos.current.add(key);
+          loadRemotePhoto(photo.card).then(image=>{
+            if(map.current!==instance)return;
+            for(const kind of ['remote','pickremote'])for(const tone of ['none','saved','done']) {
+              const name=`${kind}:${key}:${tone}`;
+              if(instance.hasImage(name))continue;
+              const pin=drawPhotoPin(`${kind==='remote'?'photo':'pickphoto'}:0:${tone}`,ratio,{image,columns:1,rows:1,crop:true});
+              if(pin)instance.addImage(name,pin.image,{pixelRatio:pin.pixelRatio});
+            }
+          },()=>{ /* Leave the kind badge if this photograph cannot load. */ });
+        }
+        return;
+      }
       const drawn = drawBadge(id, ratio) || drawPhotoPin(id, ratio, atlas.current);
       if (drawn) instance.addImage(id, drawn.image, { pixelRatio: drawn.pixelRatio });
     });
+    const reportViewport=()=>{const center=instance.getCenter();viewportRef.current?.({lat:center.lat,lng:center.lng,zoom:instance.getZoom()});};
+    instance.on("moveend",reportViewport);
     instance.on("load", () => {
+      reportViewport();
       instance.addSource("places", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "id" });
       // Every place as a quiet dot; a badge, where one fits, sits on top.
       instance.addLayer({ id: "places-dots", type: "circle", source: "places", paint: {
@@ -265,7 +310,10 @@ export default function WorldMap({ places, states, cityId = "", center, selected
   // last city stays on the map; while the camera flies away from it, both do.
   useEffect(() => {
     const current = shown.current;
-    if (!places.length && current.places.length) return;
+    // An explicit metadata retry publishes a new places list. Permit failed
+    // image downloads to retry then, never in an automatic render loop.
+    if(current.places!==places)pendingPhotos.current.clear();
+    if (loading && !places.length && current.places.length) return;
     if (current.cityId !== cityId && current.places.length && flight.current) {
       shown.current = { cityId, places, states, leaving: { places: current.places, states: current.states } };
     } else {
@@ -273,7 +321,7 @@ export default function WorldMap({ places, states, cityId = "", center, selected
     }
     const instance = map.current;
     if (instance?.getSource("places")) paint();
-  }, [places, states, cityId]);
+  }, [places, states, cityId, loading]);
 
   // A new city: fly out of the old one and into it (or jump, for reduced motion).
   useEffect(() => {
@@ -294,7 +342,7 @@ export default function WorldMap({ places, states, cityId = "", center, selected
     };
     if (reducedMotion()) { instance.jumpTo({ center: to, zoom: CITY_ZOOM }); land(); return; }
     const here = instance.getCenter(), km = distanceKm(here, center);
-    warm([...tilesBetween(here, center, [5, 6]), ...tilesBetween(here, center, [7, 8], 1), ...tilesBetween(center, center, [12, 13], 1)]);
+    warm(flightTiles(here, center));
     const token = {};
     flight.current = token;
     instance.setMinZoom(3);
@@ -306,7 +354,7 @@ export default function WorldMap({ places, states, cityId = "", center, selected
     const instance = map.current;
     if (!instance || !warmTo?.length) return;
     const here = instance.getCenter();
-    warm(warmTo.flatMap((to) => tilesBetween(here, to, [5, 6])));
+    warm(warmTo.filter(to => distanceKm(here, to) < 1000).flatMap((to) => tilesBetween(here, to, [5, 6])));
   }, [warmTo]);
 
   useEffect(() => {

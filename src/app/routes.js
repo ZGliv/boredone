@@ -20,7 +20,7 @@ export function hashTarget(hash = location.hash) {
   try { return decodeURIComponent(id); } catch { return ""; }
 }
 export const targetHash = (page, id) => `${page}/${encodeURIComponent(id)}`;
-export function download(data,limit=MAX_BACKUP_BYTES) {
+export function download(data,limit=MAX_BACKUP_BYTES,filename=`boredone-backup-${localDate()}.json`) {
   const blob = new Blob([JSON.stringify(data, null, 2)], {
     type: "application/json",
   });
@@ -31,7 +31,7 @@ export function download(data,limit=MAX_BACKUP_BYTES) {
   const url = URL.createObjectURL(blob),
     a = document.createElement("a");
   a.href = url;
-  a.download = `boredone-backup-${localDate()}.json`;
+  a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }

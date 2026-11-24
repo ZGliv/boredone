@@ -1,0 +1,355 @@
+{
+  "source": "OpenFreeMap / OpenMapTiles poi layer, named Point features",
+  "dataset": "20261101_080013_pt",
+  "capturedAt": "2026-11-15T04:20:01.080Z",
+  "features": [
+    {
+      "id": 902557872,
+      "name": "Rolling Hills Park",
+      "kind": "park",
+      "class": "park",
+      "lat": 40.278031885673045,
+      "lng": -80.09942471981049,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4546,
+        "y": 6185
+      },
+      "properties": {
+        "name_int": "Rolling Hills Park",
+        "name_de": "Rolling Hills Park",
+        "name": "Rolling Hills Park",
+        "subclass": "park",
+        "rank": 1,
+        "class": "park",
+        "name:latin": "Rolling Hills Park",
+        "name_en": "Rolling Hills Park"
+      }
+    },
+    {
+      "id": 5675809142,
+      "name": "Elm Grove Park",
+      "kind": "park",
+      "class": "park",
+      "lat": 40.294195730004986,
+      "lng": -80.09316444396973,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4547,
+        "y": 6185
+      },
+      "properties": {
+        "name_int": "Elm Grove Park",
+        "name_de": "Elm Grove Park",
+        "name": "Elm Grove Park",
+        "subclass": "park",
+        "rank": 1,
+        "class": "park",
+        "name:latin": "Elm Grove Park",
+        "name_en": "Elm Grove Park"
+      }
+    },
+    {
+      "id": 5207797782,
+      "name": "Hays Park",
+      "kind": "park",
+      "class": "park",
+      "lat": 40.30367126490012,
+      "lng": -80.07694780826569,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4547,
+        "y": 6184
+      },
+      "properties": {
+        "name_int": "Hays Park",
+        "name_de": "Hays Park",
+        "name": "Hays Park",
+        "subclass": "park",
+        "rank": 1,
+        "class": "park",
+        "name:latin": "Hays Park",
+        "name_en": "Hays Park"
+      }
+    },
+    {
+      "id": 3613492872,
+      "name": "Peterswood Park",
+      "kind": "park",
+      "class": "park",
+      "lat": 40.27870716159083,
+      "lng": -80.06602585315704,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4548,
+        "y": 6185
+      },
+      "properties": {
+        "name_int": "Peterswood Park",
+        "name_de": "Peterswood Park",
+        "name": "Peterswood Park",
+        "subclass": "park",
+        "rank": 1,
+        "class": "park",
+        "name:latin": "Peterswood Park",
+        "name_en": "Peterswood Park"
+      }
+    },
+    {
+      "id": 102701695431,
+      "name": "Moonshot Museum",
+      "kind": "museum",
+      "class": "museum",
+      "lat": 40.450257771727024,
+      "lng": -80.02020835876465,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4550,
+        "y": 6176
+      },
+      "properties": {
+        "name_int": "Moonshot Museum",
+        "name_de": "Moonshot Museum",
+        "name": "Moonshot Museum",
+        "subclass": "museum",
+        "rank": 9,
+        "class": "museum",
+        "name:latin": "Moonshot Museum",
+        "name_en": "Moonshot Museum"
+      }
+    },
+    {
+      "id": 2226241912,
+      "name": "Kamin Science Center",
+      "kind": "museum",
+      "class": "museum",
+      "lat": 40.44562844450053,
+      "lng": -80.01793384552002,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4550,
+        "y": 6176
+      },
+      "properties": {
+        "name_int": "Kamin Science Center",
+        "name:ja": "カーネギー・サイエンス・センター",
+        "name:id": "Carnegie Science Center",
+        "name:ca": "Centre Científic Carnegie",
+        "name:nl": "Carnegie Science Center",
+        "name:de": "Carnegie Science Center",
+        "name_de": "Kamin Science Center",
+        "name": "Kamin Science Center",
+        "subclass": "museum",
+        "name:fr": "Carnegie Science Center",
+        "rank": 4,
+        "name:en": "Kamin Science Center",
+        "class": "museum",
+        "name:es": "Carnegie Science Center",
+        "name:latin": "Kamin Science Center",
+        "name:zh": "卡內基科學中心",
+        "name_en": "Kamin Science Center"
+      }
+    },
+    {
+      "id": 5335020222,
+      "name": "Randyland",
+      "kind": "museum",
+      "class": "museum",
+      "lat": 40.45793179158133,
+      "lng": -80.00974774360657,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4550,
+        "y": 6175
+      },
+      "properties": {
+        "name_int": "Randyland",
+        "name_de": "Randyland",
+        "name": "Randyland",
+        "subclass": "museum",
+        "rank": 4,
+        "name:en": "Randyland",
+        "class": "museum",
+        "name:da": "Randyland",
+        "name:latin": "Randyland",
+        "name_en": "Randyland"
+      }
+    },
+    {
+      "id": 45155735901,
+      "name": "Mattress Factory",
+      "kind": "museum",
+      "class": "museum",
+      "lat": 40.4569276877576,
+      "lng": -80.0122743844986,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4550,
+        "y": 6175
+      },
+      "properties": {
+        "name_int": "Mattress Factory",
+        "name_de": "Mattress Factory",
+        "name": "Mattress Factory",
+        "subclass": "museum",
+        "rank": 5,
+        "name:en": "Mattress Factory",
+        "class": "museum",
+        "name:latin": "Mattress Factory",
+        "name_en": "Mattress Factory"
+      }
+    },
+    {
+      "id": 2026745732,
+      "name": "Trust Oasis",
+      "kind": "gallery",
+      "class": "art_gallery",
+      "lat": 40.4436933402105,
+      "lng": -80.00016689300537,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4551,
+        "y": 6176
+      },
+      "properties": {
+        "name_int": "Trust Oasis",
+        "name_de": "Trust Oasis",
+        "name": "Trust Oasis",
+        "subclass": "gallery",
+        "rank": 27,
+        "class": "art_gallery",
+        "name:latin": "Trust Oasis",
+        "name_en": "Trust Oasis"
+      }
+    },
+    {
+      "id": 63023088561,
+      "name": "707 Penn Gallery",
+      "kind": "gallery",
+      "class": "art_gallery",
+      "lat": 40.443419808316975,
+      "lng": -79.9999737739563,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 4551,
+        "y": 6176
+      },
+      "properties": {
+        "name_int": "707 Penn Gallery",
+        "name_de": "707 Penn Gallery",
+        "name": "707 Penn Gallery",
+        "subclass": "gallery",
+        "rank": 41,
+        "class": "art_gallery",
+        "name:latin": "707 Penn Gallery",
+        "name_en": "707 Penn Gallery"
+      }
+    },
+    {
+      "id": 118935274951,
+      "name": "Atelier RR",
+      "kind": "arts_centre",
+      "class": "art_gallery",
+      "lat": 38.71899695677669,
+      "lng": -9.157716035842896,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 7775,
+        "y": 6278
+      },
+      "properties": {
+        "name_int": "Atelier RR",
+        "name_de": "Atelier RR",
+        "name": "Atelier RR",
+        "subclass": "arts_centre",
+        "rank": 51,
+        "class": "art_gallery",
+        "name:latin": "Atelier RR",
+        "name_en": "Atelier RR"
+      }
+    },
+    {
+      "id": 154696753,
+      "name": "Jardim do Museu Nacional de Arte Antiga",
+      "kind": "garden",
+      "class": "garden",
+      "lat": 38.70474828996015,
+      "lng": -9.160956144332886,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 7775,
+        "y": 6278
+      },
+      "properties": {
+        "name_int": "Jardim do Museu Nacional de Arte Antiga",
+        "name_de": "Jardim do Museu Nacional de Arte Antiga",
+        "name": "Jardim do Museu Nacional de Arte Antiga",
+        "subclass": "garden",
+        "rank": 33,
+        "class": "garden",
+        "name:latin": "Jardim do Museu Nacional de Arte Antiga",
+        "name_en": "Jardim do Museu Nacional de Arte Antiga"
+      }
+    },
+    {
+      "id": 63557332511,
+      "name": "Bicicletas Gira Estação 308",
+      "kind": "bicycle_rental",
+      "class": "bicycle_rental",
+      "lat": 38.72458430428205,
+      "lng": -9.149760603904724,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 7775,
+        "y": 6277
+      },
+      "properties": {
+        "name_int": "Bicicletas Gira Estação 308",
+        "name_de": "Bicicletas Gira Estação 308",
+        "name": "Bicicletas Gira Estação 308",
+        "subclass": "bicycle_rental",
+        "rank": 116,
+        "class": "bicycle_rental",
+        "name:latin": "Bicicletas Gira Estação 308",
+        "name_en": "Bicicletas Gira Estação 308"
+      }
+    },
+    {
+      "id": 24148102201,
+      "name": "Loja CTT",
+      "kind": "post_office",
+      "class": "post",
+      "lat": 38.72693630043227,
+      "lng": -9.164147973060608,
+      "geometry": "Point",
+      "tile": {
+        "z": 14,
+        "x": 7775,
+        "y": 6277
+      },
+      "properties": {
+        "name_int": "Loja CTT",
+        "name_de": "Loja CTT",
+        "name": "Loja CTT",
+        "subclass": "post_office",
+        "rank": 16,
+        "class": "post",
+        "name:latin": "Loja CTT",
+        "name_en": "Loja CTT"
+      }
+    }
+  ]
+}

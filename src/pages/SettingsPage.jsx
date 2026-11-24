@@ -30,12 +30,22 @@ export default function SettingsPage() {
   const tally = parts.map(([n, word]) => `${count(n)} ${word}`).join(" · ");
 
   async function eraseDevice() {
-    if (!(await confirm(tally ? `Delete ${tally}?` : "Delete drafts?", { action: "Delete all" }))) return;
     setErasing(true);
     try {
-      await journal.commit([]);
-      for (const draft of drafts) await store.deleteDraft(draft.id, draft.savedAt);
-      await journal.refreshDrafts();
+      if (store.prepareErase && store.erase) {
+        const snapshot = await store.prepareErase();
+        const retained = snapshot.entries.filter(([key]) => key.startsWith('recovery:')).length;
+        const pending = snapshot.entries.filter(([key]) => key.startsWith('draft:')).length;
+        const records = snapshot.entries.find(([key]) => key === 'current')?.[1]?.outings?.length || 0;
+        const label = `${records} outing${records === 1 ? '' : 's'}, ${pending} draft${pending === 1 ? '' : 's'} and ${retained} retained original${retained === 1 ? '' : 's'}`;
+        if (!(await confirm(`Delete ${label} from this device?`, { action: 'Delete all' }))) return;
+        await journal.erase(snapshot);
+      } else {
+        if (!(await confirm(tally ? `Delete ${tally}?` : 'Delete drafts?', { action: 'Delete all' }))) return;
+        await journal.commit([]);
+        for (const draft of drafts) await store.deleteDraft(draft.id, draft.savedAt);
+        await journal.refreshDrafts();
+      }
       toast("Deleted");
     } catch (e) {
       journal.setStorageError(e.message);
@@ -55,19 +65,25 @@ export default function SettingsPage() {
           <React.Fragment key={word}>{i > 0 && " · "}<span className={word === "done" ? "tally-done" : "tally-pile"}>{count(n)} {word}</span></React.Fragment>
         ))}</dd></div>
       </dl>
+      {journal.recovery && <p className="settings-recovery" role="status">This device’s journal could not be read. Download its original data, or choose a Boredone backup to restore.</p>}
       <div className="settings-actions">
-        <Button variant="quiet" disabled={!ready || !outings.length} onClick={backup.exportJournal}>Export backup</Button>
-        <label className={`btn btn-quiet${canEdit ? "" : " is-disabled"}`}>
-          Import backup
-          <input className="sr-only" type="file" accept="application/json,.json" onChange={backup.importFile} disabled={!canEdit} />
+        {journal.recovery ? <Button variant="quiet" onClick={backup.exportOriginal}>Download original</Button> : <Button variant="quiet" disabled={!ready || !outings.length} onClick={backup.exportJournal}>Export backup</Button>}
+        <label className={`btn ${journal.recovery ? "btn-primary" : "btn-quiet"}${canEdit || journal.recovery ? "" : " is-disabled"}`}>
+          {journal.recovery ? "Choose backup" : "Import backup"}
+          <input className="sr-only" type="file" accept="application/json,.json" onChange={backup.importFile} disabled={!canEdit && !journal.recovery} />
         </label>
       </div>
+
+      {!journal.recovery && journal.retainedOriginal && <div className="settings-retained">
+        <p>Original data from the most recent recovery is retained on this device. This copy is for safekeeping, not a restorable backup.</p>
+        <Button variant="text" onClick={backup.exportOriginal}>Download retained original</Button>
+      </div>}
 
       {account && <AccountPanel account={account} library={journal.library} onChanged={journal.load} onExport={backup.exportJournal} />}
 
       {!owner && (
         <div className="settings-actions">
-          <Button variant="quiet" className="settings-erase" disabled={!canEdit || erasing || (!outings.length && !drafts.length)} onClick={eraseDevice}>
+          <Button variant="quiet" className="settings-erase" disabled={!canEdit || erasing || (!outings.length && !drafts.length && !journal.retainedOriginal)} onClick={eraseDevice}>
             {erasing ? "Deleting" : "Delete everything"}
           </Button>
         </div>

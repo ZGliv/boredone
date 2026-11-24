@@ -8,6 +8,7 @@
 // grouped by month. Every plan and memory in local storage shows here.
 import React, { useState } from "react";
 import { useApp } from "../app/AppContext";
+import { directions } from "../app/routes";
 import DraftRecovery from "../app/DraftRecovery";
 import { placeForOuting } from "../city/cityPlaces";
 import { placeLine } from "../city/placeText";
@@ -49,7 +50,10 @@ export default function JournalPage() {
                     <span className="plan-detail">{[when, placeLine(plan.place)].filter(Boolean).join(" · ")}</span>
                   </span>
                 </button>
-                <Button variant="quiet" icon="check" className="plan-done" disabled={!canEdit} onClick={() => actions.visit(plan)}>Done</Button>
+                <div className="plan-actions">
+                  <Button variant="text" className="plan-maps" href={directions(plan.place)} aria-label={`Open ${plan.place.name} in Maps`}>Maps</Button>
+                  <Button variant="quiet" icon="check" className="plan-done" disabled={!canEdit} onClick={() => actions.visit(plan)}>Done</Button>
+                </div>
               </div>
             );
           })}

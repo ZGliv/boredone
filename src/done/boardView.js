@@ -89,6 +89,16 @@ export function gridLayout(count, width, height = 360, { min = 5, max = 11 } = {
   return { cols, rows, pitch, cell: pitch - gap, width: cols * pitch - gap, height: rows * pitch - gap };
 }
 
+// Presentation-only name filtering; never used to match identities or change saves.
+// Keep native scripts, tolerate Latin accents and punctuation, and require every term.
+const filterName = value => String(value || '').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/['’‘]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+export function filterPlaceNames(places, query = '') {
+  if(!query.trim())return places;
+  const terms=filterName(query).split(/\s+/).filter(Boolean);
+  if(!terms.length)return [];
+  return places.filter(place=>{const name=filterName(place.name);return terms.every(term=>name.includes(term));});
+}
+
 // Places in a group, split by where you stand with them.
 export function splitPlaces(places, states) {
   const out = { done: [], pile: [], rest: [] };

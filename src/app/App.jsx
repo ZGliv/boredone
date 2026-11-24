@@ -52,6 +52,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
     page, navigate,
     cities: city.cities, cityId: city.cityId, setCityId: city.setCityId, city: city.city,
     cityStatus: city.status, cityError: city.error, retryCity: city.retry,
+    searchArea:city.searchArea,areaStatus:city.areaStatus,areaMessage:city.areaMessage,photoStatus:city.photoStatus,retryPhotos:city.retryPhotos,
     places: city.places, placeById: city.placeById, states: city.states, board: city.board, progress: city.progress,
     outings, saves, plans, done, ready, canEdit, drafts,
     actions: { put: actions.put, remove: actions.remove, addPlan: actions.addPlan, saveVisit: actions.saveVisit, visit: actions.visit, edit: actions.edit, manual: actions.manual, openEditor: setEditor },
@@ -64,6 +65,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
         {(accountError || storageError) && (
           <div className="shell-alert" role="alert">
             <span>{accountError || storageError}</span>
+            {journal.recovery && page !== 'settings' && <button type="button" onClick={() => navigate('settings')}>Recover</button>}
             {storageError && <button type="button" onClick={() => { setStorageError(""); load(); }}>Reload</button>}
           </div>
         )}
@@ -75,7 +77,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
           {...editor} onClose={() => setEditor(null)} onSave={actions.saveOuting} draftsEnabled onDraftsChanged={journal.refreshDrafts}
           people={memoryOptions(outings).people} />
       )}
-      {backup.importing && <ImportDialog account={account} importing={backup.importing} importBusy={backup.importBusy} storageError={storageError} onClose={() => !backup.importBusy && backup.setImporting(null)} onExport={backup.exportJournal} onRestore={backup.restore} />}
+      {backup.importing && <ImportDialog account={account} importing={backup.importing} importBusy={backup.importBusy} storageError={storageError} onClose={() => !backup.importBusy && backup.setImporting(null)} onExport={backup.exportJournal} onExportOriginal={backup.exportOriginal} onRestore={backup.restore} />}
     </AppContext.Provider>
   );
 }

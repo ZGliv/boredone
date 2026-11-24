@@ -73,3 +73,15 @@
 }
 .board .board-more { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--touch); color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
 .board .board-more:hover { color: var(--ink); }
+
+.place-list-search { margin-bottom:var(--s4); }
+.place-list-search > label { display:block; margin-bottom:var(--s2); font-size:14px; color:var(--muted); }
+.place-list-search-field { display:flex; align-items:center; min-height:48px; padding:0 var(--s3); border:var(--hair); border-radius:var(--r-md); background:var(--night); }
+.place-list-search-field:focus-within { border-color:var(--ink); }
+.place-list-search-field input { flex:1; min-width:0; min-height:46px; border:0; background:none; color:var(--ink); font-size:16px; }
+.place-list-search-field input:focus { outline:none; }
+.place-list-search-field input::placeholder { color:var(--muted); }
+.place-list-search-field input::-webkit-search-cancel-button { -webkit-appearance:none; appearance:none; }
+.place-list-search-field button { display:grid; place-items:center; width:var(--touch); height:var(--touch); margin-right:calc(var(--s3) * -1); border:0; background:none; color:var(--muted); cursor:pointer; }
+.place-list-search-field button:hover { color:var(--ink); }
+.place-list-search p { margin:var(--s2) 0 0; color:var(--muted); font-size:14px; line-height:1.4; }

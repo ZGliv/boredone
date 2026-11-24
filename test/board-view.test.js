@@ -5,7 +5,7 @@ import { setProgress, boardProgress, ELSEWHERE } from "../src/cityBoard.js";
 import { cityFromPack, placeStates } from "../src/city/cityPlaces.js";
 import {
   boardSets, doneIdsFrom, setStanding, almostFinished, leftText, gridCells, gridLayout, CELL,
-  splitPlaces, doneEffect, effectLines, verdictLabel, VERDICTS, byMonth, monthName, toggleName, hasName, factDate, shortDay, longDay, pickFact,
+  filterPlaceNames, splitPlaces, doneEffect, effectLines, verdictLabel, VERDICTS, byMonth, monthName, toggleName, hasName, factDate, shortDay, longDay, pickFact,
 } from "../src/done/boardView.js";
 
 const { board, places } = cityFromPack(pack, Date.parse("2026-11-12"));
@@ -165,4 +165,22 @@ test("toggleName adds and removes companions in the stored text", () => {
   assert.equal(toggleName("Sam, Alex", "sam"), "Alex");
   assert.equal(hasName("Sam, Alex", "alex"), true);
   assert.equal(hasName("", "Sam"), false);
+});
+
+
+test('place-name filtering keeps native scripts, accents and partial names without identity matching',()=>{
+ const source=[{id:'1',name:'Café São Bento'},{id:'2',name:'東京国立博物館'},{id:'3',name:'Музей истории'},{id:'4',name:'المتحف الوطني'},{id:'5',name:'국립중앙박물관'},{id:'6',name:"Olive Oil’s Pizzeria & More"}];
+ for(const [query,id] of [['sao cafe','1'],['博物館','2'],['музей','3'],['المتحف','4'],['박물관','5'],['oils pizz','6']])assert.deepEqual(filterPlaceNames(source,query).map(p=>p.id),[id],query);
+ assert.equal(filterPlaceNames(source,'  '),source,'clearing returns the original set');
+ assert.deepEqual(filterPlaceNames(source,'not present'),[]);assert.deepEqual(filterPlaceNames(source,'!!!'),[]);
+ assert.equal(filterPlaceNames(source,'bento')[0],source[0],'original IDs/objects are retained');
+ assert.deepEqual(filterPlaceNames(source,'tokyo'),[],'no invented transliteration');
+});
+
+test('filtered place groups preserve saved/planned/done status and category progress',()=>{
+ const source=[{id:'a',name:'Park North'},{id:'b',name:'Park East'},{id:'c',name:'Park South'},{id:'d',name:'Park West'},{id:'e',name:'Cafe'}],status=new Map([['a','done'],['b','saved'],['c','planned']]);
+ const found=filterPlaceNames(source,'park'),split=splitPlaces(found,status);
+ assert.deepEqual(split.done.map(p=>p.id),['a']);assert.deepEqual(split.pile.map(p=>p.id),['b','c']);assert.deepEqual(split.rest.map(p=>p.id),['d']);
+ assert.equal(source.length,5);assert.equal(status.get('c'),'planned');
+ const real=filterPlaceNames(places,'primanti');assert.ok(real.length>1);assert.ok(real.every(p=>places.includes(p)));
 });

@@ -5,9 +5,9 @@ import {selectAreaPlaces} from '../server/offline-area.js';
 import {normalizePlaces,buildQuery} from '../server/discovery.js';
 import {preloadedDiscovery,DEFAULT_AREA} from '../src/preloaded.js';
 const input={lat:40.44,lng:-80,radius:3000,category:'all'};
-test('going-out policy includes real nightlife and excludes civic POIs, parks and gyms',()=>{
- for(const category of ['restaurant','bar','pub','nightclub','cafe','cinema','miniature golf']) assert.ok(isVenue({category}));
- for(const category of ['park','post office','bank','school','sports centre','attraction','museum','artwork','unknown']) assert.equal(isVenue({category}),false,category);
+test('outing policy includes named parks and cultural venues while excluding routine amenities',()=>{
+ for(const category of ['restaurant','bar','pub','nightclub','cafe','cinema','miniature golf','park','museum','gallery','art gallery','arts centre']) assert.ok(isVenue({category}));
+ for(const category of ['post office','bank','school','sports centre','attraction','artwork','garden','playground','unknown']) assert.equal(isVenue({category}),false,category);
  assert.ok(matchesVenueMood({category:'pub'},'drinks'));
  assert.ok(matchesVenueMood({category:'art_studio'},'play'));
  assert.ok(matchesVenueMood({category:'tabletop_gaming'},'play'));

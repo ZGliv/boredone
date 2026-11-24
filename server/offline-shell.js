@@ -18,11 +18,16 @@ export function offlineShellPlugin() {
       const assets = ["/index.html", ...Object.keys(bundle).filter(name => /\.(js|css|woff2)$/.test(name) && !later.includes(name)).map(name => "/" + name), ...publicFiles];
       const hash = createHash("sha256").update(JSON.stringify(assets)).update(readFileSync(new URL("../index.html", import.meta.url)));
       for (const file of publicFiles) hash.update(readFileSync(new URL("../public" + file, import.meta.url)));
+      // A worker also inherits response security policy; rebuild its identity
+      // when that policy changes so an older worker cannot retain it.
+      hash.update(readFileSync(new URL("../vercel.json", import.meta.url)));
       const cache = "boredone-shell-v" + hash.digest("hex").slice(0,16);
       this.emitFile({type:"asset", fileName:"sw.js", source: `
 const CACHE = ${JSON.stringify(cache)};
-const PACKS = new Set(${JSON.stringify(later.map(name => "/" + name))});
+const PACKS = new Set(${JSON.stringify([...later.map(name => "/" + name), "/cities.json", "/towns.json"])});
 const PACK_CACHE = 'boredone-city-packs-v1';
+const REMOTE_PHOTO_CACHE = 'boredone-commons-photos-v1';
+let remotePhotoWrite=Promise.resolve();
 const ASSETS = ${JSON.stringify(assets)};
 const PHOTO_CACHE = 'boredone-photo-previews-v1';
 const PHOTO_PATHS = new Set(${JSON.stringify([...new Set(Object.values(photos.photos).map(p=>p.card))])});
@@ -89,7 +94,28 @@ self.addEventListener('activate', event => {
 });
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  if (event.request.method !== 'GET') return;
+  // Only user-viewed, openly licensed Commons photos. Never APIs, private
+  // uploads or arbitrary image hosts. Attribution stays with the saved guide.
+  if (event.request.destination === 'image' && ['upload.wikimedia.org','thumb.wikimedia.org'].includes(url.hostname)) {
+    let finish; const written = new Promise(resolve => { finish=resolve; });
+    event.waitUntil(written);
+    event.respondWith((async()=>{ try {
+      let cache;try{cache=await caches.open(REMOTE_PHOTO_CACHE);const hit=await cache.match(event.request);if(hit)return hit;}catch{}
+      const response=await fetch(event.request);
+      if(cache&&response.ok&&response.type!=='opaque'&&response.headers.get('Content-Type')?.startsWith('image/')) {
+        const copy=response.clone();
+        const write=remotePhotoWrite.then(async()=>{
+          const bytes=await copy.arrayBuffer();if(bytes.byteLength>2000000)return;
+          await cache.put(event.request,new Response(bytes,{status:200,headers:response.headers}));
+          const keys=await cache.keys();for(const key of keys.slice(0,Math.max(0,keys.length-48)))await cache.delete(key);
+        }).catch(()=>{});
+        remotePhotoWrite=write;await write;
+      }
+      return response;
+    } finally { finish(); } })());return;
+  }
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   if (GUIDE_PHOTOS.includes(url.pathname)) {
     let finish; const written = new Promise(resolve => { finish=resolve; });
     event.waitUntil(written);
@@ -119,14 +145,31 @@ self.addEventListener('fetch', event => {
       } finally {if(finishWrite)finishWrite();}
     })());
   } else if (PACKS.has(url.pathname)) {
-    // Content-hashed city pack: cache first, kept until a release drops it.
-    event.respondWith((async () => {
-      let cache;
-      try { cache = await caches.open(PACK_CACHE); const hit = await cache.match(url.pathname); if (hit) return hit; } catch {}
-      const response = await fetch(event.request);
-      if (cache && response.ok) event.waitUntil(cache.put(url.pathname, response.clone()).catch(() => {}));
+    // Packs and the directory use content versions. Keep older city search
+    // usable offline until the replacement has downloaded successfully.
+    let finish;const written=new Promise(resolve=>{finish=resolve;});event.waitUntil(written);
+    event.respondWith((async()=>{try{
+      const key=url.pathname+url.search,isDirectory=['/cities.json','/towns.json'].includes(url.pathname);
+      const validDirectory=async response=>{
+        try{const rows=await response.clone().json();return Array.isArray(rows)&&rows.length>0&&rows.every(row=>Array.isArray(row)&&/^\\d+$/.test(String(row[0]))&&typeof row[1]==='string'&&Number.isFinite(row[5])&&Math.abs(row[5])<=85&&Number.isFinite(row[6])&&Math.abs(row[6])<=180);}catch{return false;}
+      };
+      let cache;try{cache=await caches.open(PACK_CACHE);const hit=await cache.match(key);if(hit){if(!isDirectory||await validDirectory(hit))return hit;await cache.delete(key);}}catch{}
+      const fallback=async()=>{
+        if(!isDirectory||!cache)return null;
+        for(const prior of (await cache.keys()).filter(request=>new URL(request.url).pathname===url.pathname).reverse()){
+          const hit=await cache.match(prior);if(hit&&await validDirectory(hit))return hit;await cache.delete(prior);
+        }
+        return null;
+      };
+      let response;try{response=await fetch(event.request);}catch(error){const prior=await fallback();if(prior)return prior;throw error;}
+      if(!response.ok){const prior=await fallback();return prior||response;}
+      if(isDirectory&&!await validDirectory(response)){const prior=await fallback();return prior||new Response('City search is unavailable.',{status:502});}
+      if(cache)try{
+        await cache.put(key,response.clone());
+        if(isDirectory)for(const prior of await cache.keys()){const previous=new URL(prior.url);if(previous.pathname===url.pathname&&previous.pathname+previous.search!==key)await cache.delete(prior);}
+      }catch{}
       return response;
-    })());
+    }finally{finish();}})());
   } else if (event.request.mode === 'navigate') {
     const fallback = () => caches.open(CACHE).then(cache => cache.match('/index.html'));
     event.respondWith(fetch(event.request).then(response => response.status >= 500 ? fallback() : response).catch(fallback));

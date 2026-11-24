@@ -28,8 +28,8 @@ export function markerTier(place, state) {
 }
 
 // The atlas cell a place's pin photo sits in, or -1 for none.
-export const photoCell = (place) => (hasPhoto(place) ? place.mapPhoto.index : -1);
-const hasPhoto = (place) => Number.isInteger(place.mapPhoto?.index) && place.mapPhoto.index >= 0;
+export const photoCell = (place) => (Number.isInteger(place.mapPhoto?.index) && place.mapPhoto.index >= 0 ? place.mapPhoto.index : -1);
+const hasPhoto = (place) => photoCell(place)>=0 || !!place.mapPhoto?.remoteKey;
 
 // Map of place id -> sort key.
 export function markerRanks(places, states = new Map()) {
@@ -50,7 +50,7 @@ export function placeFeatures(places, states = new Map()) {
     type: "FeatureCollection",
     features: places.map((place) => ({
       type: "Feature",
-      properties: { id: place.id, name: place.name, icon: kindIcon(place.category), tone: markerTone(states.get(place.id)), rank: ranks.get(place.id), photo: photoCell(place) },
+      properties: { id: place.id, name: place.name, icon: kindIcon(place.category), tone: markerTone(states.get(place.id)), rank: ranks.get(place.id), photo: photoCell(place), remote:place.mapPhoto?.remoteKey||"" },
       geometry: { type: "Point", coordinates: [place.lng, place.lat] },
     })),
   };

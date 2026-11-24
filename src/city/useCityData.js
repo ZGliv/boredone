@@ -1,68 +1,120 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { boardProgress } from "../cityBoard.js";
 import { CITY_PACKS, DEFAULT_CITY, packById } from "./packs.js";
 import { cityFromPack, enrichPlaces, placeStates } from "./cityPlaces.js";
-
-const KEY = "boredone.city";
-const loaded = new Map();
-
+import { downloadCity, mergeArea, rememberGuide, savedCities, savedGuide, withGuideAvailability, MAX_GUIDE_PLACES, MAX_GUIDE_AREAS, withinCityArea } from "./worldCities.js";
+import { attachImagery, fetchImagery, withGuidePhotos } from './worldImagery.js';
+const KEY = "boredone.city", loaded = new Map(), EMPTY = [];
 function storedCity() {
-  try { const id = localStorage.getItem(KEY); return packById(id) ? id : DEFAULT_CITY; } catch { return DEFAULT_CITY; }
+  try { const id = localStorage.getItem(KEY); return packById(id) || savedGuide(id) ? id : DEFAULT_CITY; } catch { return DEFAULT_CITY; }
 }
-
-// Loads (once per session) and prepares a city: pack, closures removed,
-// board built, guide notes and map photos attached.
-export function loadCity(id) {
+export function prepareGuide(guide, persisted = true) {
+  const {board,places}=cityFromPack(guide);
+  return {guide,pack:{...guide,places:undefined,persisted},board,places:withGuidePhotos(places)};
+}
+export function loadCity(id, { city, signal, refresh = false } = {}) {
+  if (!packById(id)) return (async () => {
+    let guide=savedGuide(id),persisted=guide?.persisted!==false;
+    if(!guide||refresh) {
+      const fresh=await downloadCity(city,{signal});
+      guide=guide?{...mergeArea(guide,fresh),imagesAt:null}:fresh;
+      persisted=rememberGuide(guide);
+    }
+    return prepareGuide(guide,persisted);
+  })();
   if (!loaded.has(id)) {
-    const job = Promise.all([packById(id).load(), import("../data/pittsburgh-editorial.json"), import("../data/place-photos.json")])
-      .then(([pack, guide, photos]) => {
-        const data = pack.default || pack;
-        const { board, places } = cityFromPack(data);
-        return { pack: { id, name: data.shortName || data.city, center: data.center, radiusKm: data.radiusKm, builtAt: data.builtAt, source: data.source, licences: data.licences }, board, places: enrichPlaces(places, (guide.default || guide).places, photos.default || photos) };
-      });
-    loaded.set(id, job);
-    job.catch(() => loaded.delete(id));
+    const job=Promise.all([packById(id).load(),import('../data/pittsburgh-editorial.json'),import('../data/place-photos.json')]).then(([pack,guide,photos])=>{
+      const data=pack.default||pack,{board,places}=cityFromPack(data);
+      return {pack:{id,name:data.shortName||data.city,center:data.center,radiusKm:data.radiusKm,builtAt:data.builtAt,source:data.source,licences:data.licences},board,places:enrichPlaces(places,(guide.default||guide).places,photos.default||photos)};
+    });
+    loaded.set(id,job);job.catch(()=>loaded.delete(id));
   }
   return loaded.get(id);
 }
 
-// The current city, its places and the journal's standing in it.
 export default function useCityData(outings) {
-  const [cityId, setCityIdState] = useState(storedCity);
-  const [attempt, setAttempt] = useState(0);
-  const [data, setData] = useState({ id: null, status: "loading", error: "" });
-  useEffect(() => {
-    let active = true;
-    setData((previous) => ({ ...previous, status: "loading", error: "" }));
-    loadCity(cityId).then(
-      (city) => { if (active) setData({ id: cityId, status: "ready", error: "", ...city }); },
-      () => { if (active) setData({ id: cityId, status: "error", error: "Places didn't load" }); },
-    );
-    return () => { active = false; };
-  }, [cityId, attempt]);
-  function setCityId(id) {
-    if (!packById(id)) return;
-    try { localStorage.setItem(KEY, id); } catch { /* Remembering the city is a convenience. */ }
+  const [cityId,setCityIdState]=useState(storedCity),[attempt,setAttempt]=useState(0);
+  const [cachedCities,setCachedCities]=useState(savedCities);
+  const [worldCities,setWorldCities]=useState(()=>cachedCities);
+  const [data,setData]=useState({id:null,status:'loading',error:''});
+  const [areaStatus,setAreaStatus]=useState('idle'),[areaMessage,setAreaMessage]=useState('');
+  const [photoStatus,setPhotoStatus]=useState('idle');
+  const dataRef=useRef(data),idRef=useRef(cityId),areaJob=useRef(null),photoJob=useRef(null);
+  dataRef.current=data;idRef.current=cityId;
+  const selectedCity=packById(cityId)||worldCities.find(city=>city.id===cityId);
+  function publish(id,guide,persisted) {
+    if(idRef.current!==id)return;
+    const next={id,status:'ready',error:dataRef.current.error||'',...prepareGuide(guide,persisted)};
+    dataRef.current=next;setData(next);
+    setCachedCities(savedCities());
+    setWorldCities(previous=>[{...next.pack},...previous.filter(city=>city.id!==id)].slice(0,12));
+  }
+  async function images(id,area,{cover=true,retryPartial=false}={}) {
+    const current=dataRef.current;
+    if(current.id!==id||!current.guide)return;
+    photoJob.current?.abort();
+    const controller=new AbortController();photoJob.current=controller;setPhotoStatus('loading');
+    try {
+      const result=await fetchImagery(current.pack,area,{signal:controller.signal,cover,retryPartial});
+      if(controller.signal.aborted||idRef.current!==id||dataRef.current.id!==id)return;
+      const guide=attachImagery(dataRef.current.guide,result);
+      publish(id,guide,rememberGuide(guide));setPhotoStatus(result.partial?'partial':'ready');
+    }catch{if(!controller.signal.aborted&&idRef.current===id)setPhotoStatus('unavailable');}
+  }
+  useEffect(()=>{
+    let active=true;const controller=new AbortController();
+    const retained=dataRef.current.id===cityId?dataRef.current:null;
+    areaJob.current?.abort();photoJob.current?.abort();setAreaStatus('idle');setAreaMessage('');setPhotoStatus('idle');
+    setData(previous=>({...(previous.id===cityId?previous:{id:cityId}),status:'loading',error:''}));
+    loadCity(cityId,{city:selectedCity,signal:controller.signal,refresh:attempt>0}).then(city=>{
+      if(!active)return;
+      const next={id:cityId,status:'ready',error:'',...city};dataRef.current=next;setData(next);
+      setCachedCities(savedCities());
+      if(city.guide?.imagesAt)setPhotoStatus(city.guide.imagesPartial?'partial':'ready');
+      if(city.guide&&(!city.guide.imagesAt||!city.guide.coverChecked))images(cityId,city.guide.areas[0],{cover:!city.guide.cityPhoto});
+    },error=>{
+      if(!active)return;
+      const message=error.message||"Places didn't load";
+      if(retained?.guide) {
+        const next={...retained,status:'ready',error:message};dataRef.current=next;setData(next);
+        setPhotoStatus(retained.guide.imagesPartial?'partial':retained.guide.imagesAt&&retained.guide.coverChecked?'ready':'unavailable');
+      } else setData({id:cityId,status:'error',error:message});
+    });
+    return()=>{active=false;controller.abort();areaJob.current?.abort();photoJob.current?.abort();};
+  },[cityId,attempt]);
+  function setCityId(value) {
+    // Availability is a picker projection, never part of stored geographic metadata.
+    if(value&&typeof value==='object'){const {guideAvailability,...choice}=value;value=choice;}
+    const id=typeof value==='string'?value:value.id;
+    const choice=packById(id)||worldCities.find(city=>city.id===id)||(typeof value==='object'&&value);
+    if(!choice)return;
+    if(!packById(id))setWorldCities(previous=>[choice,...previous.filter(city=>city.id!==id)].slice(0,12));
+    setAttempt(0);try{localStorage.setItem(KEY,id);}catch{}
     setCityIdState(id);
   }
-  const current = data.id === cityId ? data : {};
-  const places = current.places || EMPTY;
-  const placeById = useMemo(() => new Map(places.map((place) => [place.id, place])), [places]);
-  const states = useMemo(() => placeStates(places, outings), [places, outings]);
-  const progress = useMemo(() => (current.board ? boardProgress(current.board, outings) : null), [current.board, outings]);
-  return {
-    cities: CITY_PACKS.map(({ id, name, center }) => ({ id, name, center })),
-    cityId,
-    setCityId,
-    status: data.id === cityId ? data.status : "loading",
-    error: data.id === cityId ? data.error : "",
-    retry: () => setAttempt((n) => n + 1),
-    city: current.pack || { id: cityId, name: packById(cityId).name, center: packById(cityId).center },
-    board: current.board || null,
-    places,
-    placeById,
-    states,
-    progress,
-  };
+  async function searchArea(center) {
+    const current=dataRef.current,id=idRef.current;
+    if(!current.guide||current.id!==id||areaStatus==='loading')return;
+    if(!withinCityArea(current.pack,center)){setAreaStatus('error');setAreaMessage('Choose a city near this area before adding places.');return;}
+    if(current.guide.places.length>=MAX_GUIDE_PLACES||current.guide.areas.length>=MAX_GUIDE_AREAS){setAreaMessage('This guide is full. Your saved places stay available.');return;}
+    areaJob.current?.abort();photoJob.current?.abort();setPhotoStatus(current.guide.imagesAt?(current.guide.imagesPartial?'partial':'ready'):'idle');
+    const controller=new AbortController();areaJob.current=controller;
+    setAreaStatus('loading');setAreaMessage('Downloading this area…');
+    try {
+      const addition=await downloadCity(current.pack,{center,signal:controller.signal});
+      if(controller.signal.aborted||idRef.current!==id)return;
+      const before=dataRef.current.guide,guide=mergeArea(before,addition),added=guide.places.length-before.places.length;
+      publish(id,guide,rememberGuide(guide));setAreaStatus('ready');setAreaMessage(added?`${added} more places added`:'No new mapped places here');
+      images(id,addition.areas[0],{cover:!guide.cityPhoto});
+    }catch(error){if(!controller.signal.aborted&&idRef.current===id){setAreaStatus('error');setAreaMessage(error.message||'This area could not be loaded. Your places are still available.');}}
+  }
+  const current=data.id===cityId?data:{},places=current.places||EMPTY;
+  const placeById=useMemo(()=>new Map(places.map(place=>[place.id,place])),[places]);
+  const states=useMemo(()=>placeStates(places,outings),[places,outings]);
+  const progress=useMemo(()=>current.board?boardProgress(current.board,outings):null,[current.board,outings]);
+  const choices=useMemo(()=>withGuideAvailability(worldCities,cachedCities),[worldCities,cachedCities]);
+  return {cities:[...CITY_PACKS.map(({id,name,center})=>({id,name,center})),...choices],cityId,setCityId,
+    status:data.id===cityId?data.status:'loading',error:data.id===cityId?data.error:'',retry:()=>setAttempt(n=>n+1),
+    city:current.pack||selectedCity,board:current.board||null,places,placeById,states,progress,
+    searchArea,areaStatus,areaMessage,photoStatus,retryPhotos:()=>current.guide&&images(cityId,current.guide.areas.at(-1),{cover:!current.guide.cityPhoto,retryPartial:true})};
 }
-const EMPTY = [];

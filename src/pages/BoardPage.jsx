@@ -2,13 +2,14 @@
 //
 // Contract: takes no props; reads everything from useApp() (src/app/AppContext.js):
 //   board, progress (cityBoard.boardProgress), places, states, outings, city,
-//   cities, cityId, setCityId, cityStatus, retryCity.
+//   cities, cityId, setCityId, cityStatus, cityError, retryCity.
 // The total is board.total, the same set the Map draws. Sets, milestones and
 // nextUp come from src/cityBoard.js. No XP, streaks or leaderboards.
 // Done ids come from `states`, which matches visits exactly as the board does.
 import React, { useMemo, useState } from "react";
 import { useApp } from "../app/AppContext";
 import CitySwitcher from "../city/CitySwitcher";
+import CityCoverage from "../city/CityCoverage";
 import { count } from "../city/placeText";
 import { ELSEWHERE, kindPlural, milestones, nextUp } from "../cityBoard";
 import { Icon, ProgressDots, Ring, kindIcon } from "../ui";
@@ -21,7 +22,7 @@ import "./BoardPage.css";
 const cap = (text) => text[0].toUpperCase() + text.slice(1);
 
 export default function BoardPage() {
-  const { board, progress, places, placeById, states, outings, cities, cityId, setCityId, cityStatus, retryCity, navigate } = useApp();
+  const { board, progress, places, placeById, states, outings, city, cities, cityId, setCityId, cityStatus, cityError, retryCity, navigate } = useApp();
   const openOnMap = (place) => navigate(targetHash("map", place.id));
   const [open, setOpen] = useState(null);
   const [allHoods, setAllHoods] = useState(false);
@@ -57,8 +58,7 @@ export default function BoardPage() {
   return (
     <div className="board">
       <CitySwitcher cities={cities} cityId={cityId} onChange={setCityId} />
-      {cityStatus === "loading" && !progress && <p className="page-status" role="status">Loading places</p>}
-      {cityStatus === "error" && <p className="page-status" role="alert">Places didn't load<button type="button" onClick={retryCity}>Retry</button></p>}
+      <CityCoverage city={city} status={cityStatus} error={cityError} retry={retryCity} />
       {progress && (
         <>
           <h1 className="board-total">
@@ -99,7 +99,7 @@ export default function BoardPage() {
             </section>
           )}
 
-          <section>
+          {hoods.length > 0 && <section>
             <h2 className="t-caps section-label">Neighborhoods <span className="t-tab">{hoods.length}</span></h2>
             <ul className="board-hoods">
               {(allHoods ? hoods : hoods.slice(0, Math.max(8, hoods.filter((r) => r.done).length))).map((row) => (
@@ -115,7 +115,7 @@ export default function BoardPage() {
             {!allHoods && hoods.length > Math.max(8, hoods.filter((r) => r.done).length) && (
               <button type="button" className="board-more" onClick={() => setAllHoods(true)}>All {hoods.length}<Icon name="down" size={18} /></button>
             )}
-          </section>
+          </section>}
 
           <section>
             <h2 className="t-caps section-label">Kinds</h2>
@@ -145,7 +145,7 @@ export default function BoardPage() {
           )}
         </>
       )}
-      {open && <PlaceListSheet {...open} states={states} onClose={() => setOpen(null)} onOpen={(place) => { setOpen(null); openOnMap(place); }} />}
+      {open && <PlaceListSheet key={`${cityId}:${open.title}`} {...open} states={states} onClose={() => setOpen(null)} onOpen={(place) => { setOpen(null); openOnMap(place); }} />}
     </div>
   );
 }

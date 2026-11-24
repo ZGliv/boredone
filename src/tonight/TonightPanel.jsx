@@ -3,7 +3,7 @@ import { directions } from "../app/routes";
 import { sheetDragAction } from "../sheetGesture.js";
 import { Button, Icon, PlaceThumb, SegmentedControl, kindIcon } from "../ui";
 import { shortDay } from "../done/boardView";
-import { COMPANY, ENERGY, pickDay, sessionDate } from "./tonightModel.js";
+import { COMPANY, ENERGY, OUTING_TYPES, pickDay, sessionDate } from "./tonightModel.js";
 import "./tonight.css";
 
 // Tonight's three, docked under the map. Three heights: "peek" (one slim row:
@@ -22,7 +22,7 @@ const UP = { peek: "dock", dock: "open", open: "open" };
 const DOWN = { open: "dock", dock: "peek", peek: "peek" };
 const TAP = { peek: "dock", dock: "peek", open: "dock" };
 
-export default function TonightPanel({ tonight, mode, setMode, openId, setOpenId, planOf, factOf, canEdit, onGo, onDone, onHeight }) {
+export default function TonightPanel({ tonight, mode, setMode, openId, setOpenId, planOf, factOf, canEdit, states, pendingPick, onSave, onGo, onDone, onHeight }) {
   const root = useRef(null), drag = useRef(null);
   const [offset, setOffset] = useState(0);
   const { picks } = tonight;
@@ -63,10 +63,10 @@ export default function TonightPanel({ tonight, mode, setMode, openId, setOpenId
         <div className="tn-title-row">
           <button type="button" className="tn-grip" aria-expanded={mode !== "peek"} onClick={(e) => { if (e.detail === 0) setMode(TAP[mode]); }}>
             <h2 className="tn-title">Tonight</h2>
-            {mode === "peek" && picks[0] && <span className="tn-peek-hint">{picks[0].title}</span>}
+            {mode === "peek" && <span className="tn-peek-hint">{picks[0]?.title || "No matching ideas"}</span>}
           </button>
           {mode === "open"
-            ? <button type="button" className="tn-more" onClick={tonight.more}><Icon name="shuffle" size={18} /><span>Three more</span></button>
+            ? <button type="button" className="tn-more" disabled={!tonight.pool} onClick={tonight.more}><Icon name="shuffle" size={18} /><span>{picks.length < 3 ? "More ideas" : "Three more"}</span></button>
             : mode === "peek" ? <Icon name="down" size={18} className="tn-peek-up" />
             : <span className="tn-when t-tab">{when(tonight.now)}</span>}
         </div>
@@ -74,6 +74,7 @@ export default function TonightPanel({ tonight, mode, setMode, openId, setOpenId
 
       {mode === "dock" && (
         <ol className="tn-dock-list">
+          {!picks.length && <li className="tn-summary">No matching ideas in this guide right now. <Button variant="text" onClick={() => setMode("open")}>See options</Button></li>}
           {picks.map((pick) => (
             <li key={pick.id}>
               <button type="button" className="tn-dock-row" onClick={() => { setOpenId(pick.id); setMode("open"); }}>
@@ -88,12 +89,21 @@ export default function TonightPanel({ tonight, mode, setMode, openId, setOpenId
 
       {mode === "open" && (
         <div className="tn-body">
+          <label className="tn-type">
+            <span>Outing type</span>
+            <select value={tonight.family} onChange={event => { tonight.setFamily(event.target.value); setOpenId(null); }}>
+              {tonight.types.map(type => <option key={type.value} value={type.value}>{type.label} · {type.count}</option>)}
+              {!tonight.types.some(type => type.value === tonight.family) && <option value={tonight.family} disabled>{OUTING_TYPES.find(type => type.value === tonight.family)?.label || 'This type'} · 0</option>}
+            </select>
+          </label>
           <div className="tn-dials">
             <div className="tn-dial"><span className="t-caps" aria-hidden="true">Who</span>
               <SegmentedControl label="Who" options={COMPANY} value={tonight.company} onChange={tonight.setCompany} /></div>
             <div className="tn-dial"><span className="t-caps" aria-hidden="true">Energy</span>
               <SegmentedControl label="Energy" className="tn-energy" options={ENERGY} value={tonight.energy} onChange={tonight.setEnergy} /></div>
           </div>
+          <p className="tn-summary" role="status">{tonight.pool ? tonight.explain?.summary : 'No matching ideas in this guide right now.'}</p>
+          {!tonight.pool && tonight.family !== 'all' && <Button variant="text" onClick={() => tonight.setFamily('all')}>Show all types</Button>}
           <ol className="tn-list">
             {picks.map((pick) => {
               const open = pick.id === openId, plan = planOf(pick);
@@ -101,12 +111,14 @@ export default function TonightPanel({ tonight, mode, setMode, openId, setOpenId
               const day = pickDay(pick, tonight.now), later = day !== today;
               const onDay = !!plan && plan.planDate === day;
               const planLine = plan && (onDay ? (later ? `Planned ${shortDay(day)}` : "On tonight's plan") : plan.planDate ? `Planned ${shortDay(plan.planDate)}` : "Planned");
+              const placeState = pick.place ? states?.get(pick.place.id) : null;
+              const canSave = pick.kind === 'place' && pick.place && !plan && placeState !== 'done';
               const reasons = pick.reasons.length ? pick.reasons : open && factOf(pick) ? [{ text: factOf(pick), tone: "" }] : [];
               return (
                 <li key={pick.id} className={`tn-pick${open ? " tn-pick-open" : ""}`}>
                   <button type="button" className="tn-pick-head" aria-expanded={open} onClick={() => setOpenId(open ? null : pick.id)}>
                     {pick.place
-                      ? <PlaceThumb place={pick.place} state={pick.save ? "saved" : null} size={open ? 44 : 36} />
+                      ? <PlaceThumb place={pick.place} state={pick.save || placeState === "saved" ? "saved" : null} size={open ? 44 : 36} />
                       : <span className={`tn-badge${pick.save ? " tn-badge-blue" : ""}${open ? " tn-badge-on" : ""}`}><Icon name={pickIcon(pick)} size={open ? 24 : 20} /></span>}
                     <span className="tn-main">
                       <span className="tn-name">{pick.title}</span>
@@ -125,21 +137,25 @@ export default function TonightPanel({ tonight, mode, setMode, openId, setOpenId
                       )}
                       <div className="tn-actions">
                         {onDay
-                          ? (!later && <Button variant="primary" icon="check" disabled={!canEdit} onClick={() => onDone(plan)}>Done</Button>)
-                          : <Button variant="primary" disabled={!canEdit} onClick={() => onGo(pick)}>{later ? `Go ${weekdayOf(day)}` : "Go tonight"}</Button>}
+                          ? (!later && <Button variant="primary" icon="check" disabled={!canEdit || !!pendingPick} onClick={() => onDone(plan)}>Done</Button>)
+                          : <Button variant="primary" disabled={!canEdit || !!pendingPick} onClick={() => onGo(pick)}>{pendingPick?.id === pick.id && pendingPick.action === 'plan' ? 'Planning' : later ? `Go ${weekdayOf(day)}` : "Go tonight"}</Button>}
                         {pick.spot
                           ? <Button variant="quiet" icon="directions" href={directions({ ...pick.spot, name: pick.place?.name || pick.event?.venueName || pick.title, address: pick.place?.address || "" })}>Directions</Button>
                           : pick.event?.url ? <Button variant="quiet" icon="link" href={pick.event.url}>Event page</Button>
                           : pick.save?.source?.url ? <Button variant="quiet" icon="link" href={pick.save.source.url}>Open</Button> : null}
                       </div>
                       {pick.spot && pick.event?.url && <a className="tn-source" href={pick.event.url} target="_blank" rel="noreferrer">Event page</a>}
+                      <div className="tn-secondary">
+                        {canSave && <Button variant="text" icon={placeState === 'saved' ? 'check' : 'pile'} disabled={!canEdit || placeState === 'saved' || !!pendingPick} onClick={() => onSave(pick)}>{placeState === 'saved' ? 'Saved to Pile' : pendingPick?.id === pick.id && pendingPick.action === 'save' ? 'Saving' : 'Save to Pile'}</Button>}
                       <button type="button" className="tn-skip" onClick={() => { tonight.notTonight(pick.id); setOpenId(null); }}>Not tonight</button>
+                      </div>
                     </div>
                   )}
                 </li>
               );
             })}
           </ol>
+          <p className="tn-hours">Opening hours are not checked; confirm before you go.</p>
         </div>
       )}
     </section>

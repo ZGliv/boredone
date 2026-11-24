@@ -1,0 +1,175 @@
+{
+  "source": "Captured named Point POIs from existing OpenFreeMap/OpenMapTiles 3km requests. Lisbon: outing-category-audit/before.json; Hong Kong: bounded2026-11-15 probe. No generated destination data.",
+  "features": [
+    {
+      "city": "Lisbon",
+      "id": 5859519052,
+      "name": "Chafariz do Alto do Carvalhão",
+      "kind": "attraction",
+      "class": "attraction",
+      "lat": 38.72413231038806,
+      "lng": -9.165430068969727,
+      "geometry": "Point"
+    },
+    {
+      "city": "Lisbon",
+      "id": 5872471002,
+      "name": "Chafariz de Campolide",
+      "kind": "attraction",
+      "class": "attraction",
+      "lat": 38.73022143235886,
+      "lng": -9.162425994873047,
+      "geometry": "Point"
+    },
+    {
+      "city": "Lisbon",
+      "id": 133443903011,
+      "name": "Arco Triunfal das Amoreiras",
+      "kind": "attraction",
+      "class": "attraction",
+      "lat": 38.72219037816643,
+      "lng": -9.157147407531738,
+      "geometry": "Point"
+    },
+    {
+      "city": "Lisbon",
+      "id": 142435360011,
+      "name": "Miradouro da Senhora do Monte",
+      "kind": "viewpoint",
+      "class": "attraction",
+      "lat": 38.719076480142746,
+      "lng": -9.132910966873169,
+      "geometry": "Point"
+    },
+    {
+      "city": "Lisbon",
+      "id": 19385971041,
+      "name": "Miradouro de Santa Luzia",
+      "kind": "tram_stop",
+      "class": "railway",
+      "lat": 38.71131625684967,
+      "lng": -9.130668640136719,
+      "geometry": "Point"
+    },
+    {
+      "city": "Lisbon",
+      "id": 19385971081,
+      "name": "Miradouro de Santa Luzia",
+      "kind": "tram_stop",
+      "class": "railway",
+      "lat": 38.71147950646761,
+      "lng": -9.130614995956421,
+      "geometry": "Point"
+    },
+    {
+      "city": "Lisbon",
+      "id": 43818100081,
+      "name": "Miradouro de Santa Luzia",
+      "kind": "bus_stop",
+      "class": "bus",
+      "lat": 38.71131207095712,
+      "lng": -9.130700826644897,
+      "geometry": "Point"
+    },
+    {
+      "city": "Lisbon",
+      "id": 43818100091,
+      "name": "Miradouro de Santa Luzia",
+      "kind": "bus_stop",
+      "class": "bus",
+      "lat": 38.71147113470141,
+      "lng": -9.130598902702332,
+      "geometry": "Point"
+    },
+    {
+      "city": "Lisbon",
+      "id": 5658941052,
+      "name": "Miradouro das Portas do Sol",
+      "kind": "viewpoint",
+      "class": "attraction",
+      "lat": 38.71194413795516,
+      "lng": -9.130008816719055,
+      "geometry": "Point"
+    },
+    {
+      "city": "Lisbon",
+      "id": 54467947651,
+      "name": "Miradouro das Portas do Sol",
+      "kind": "viewpoint",
+      "class": "attraction",
+      "lat": 38.7123459789685,
+      "lng": -9.13036823272705,
+      "geometry": "Point"
+    },
+    {
+      "city": "Lisbon",
+      "id": 54467947701,
+      "name": "Miradouro de Santa Luzia",
+      "kind": "viewpoint",
+      "class": "attraction",
+      "lat": 38.71173903073384,
+      "lng": -9.13012683391571,
+      "geometry": "Point"
+    },
+    {
+      "city": "Hong Kong",
+      "id": 11076458261,
+      "name": "西高山觀景台 Mt. High West Viewing Point",
+      "kind": "viewpoint",
+      "class": "attraction",
+      "lat": 22.272164557418122,
+      "lng": 114.13625478744507,
+      "geometry": "Point"
+    },
+    {
+      "city": "Hong Kong",
+      "id": 47214699911,
+      "name": "西高山西崖入口",
+      "kind": "attraction",
+      "class": "attraction",
+      "lat": 22.271792241920764,
+      "lng": 114.13338482379913,
+      "geometry": "Point"
+    },
+    {
+      "city": "Hong Kong",
+      "id": 47215813901,
+      "name": "西高崖底",
+      "kind": "attraction",
+      "class": "attraction",
+      "lat": 22.272179450017404,
+      "lng": 114.13405001163483,
+      "geometry": "Point"
+    },
+    {
+      "city": "Hong Kong",
+      "id": 124929763931,
+      "name": "Historic tram car",
+      "kind": "attraction",
+      "class": "attraction",
+      "lat": 22.270839109732407,
+      "lng": 114.14960145950317,
+      "geometry": "Point"
+    },
+    {
+      "city": "Hong Kong",
+      "id": 41401751921,
+      "name": "盧吉道觀景台 Lugard Road Lookout",
+      "kind": "viewpoint",
+      "class": "attraction",
+      "lat": 22.27816614649842,
+      "lng": 114.14681196212769,
+      "geometry": "Point"
+    },
+    {
+      "city": "Hong Kong",
+      "id": 14437534392,
+      "name": "海運觀點 Ocean Terminal Deck",
+      "kind": "viewpoint",
+      "class": "attraction",
+      "lat": 22.294630722011334,
+      "lng": 114.16516363620758,
+      "geometry": "Point"
+    }
+  ]
+}

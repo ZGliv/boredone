@@ -1,20 +1,19 @@
 // The Pile's pure logic: grouping, the short facts each row shows, reading a
 // pasted share, and turning resolver answers into "Is this the place?" picks.
 // No React, no storage, no network.
-import { localDate } from "../model.js";
+import { localDate, nightDate } from "../model.js";
 import { expiringSoon, isExpired, lastDay } from "../saves.js";
 import { matchCandidates, distanceKm, nameTokens } from "../saveMatch.js";
 import { parseSaveUrl, splitShare, TRACKING } from "../saveSource.js";
 
 const DAY = 86400000;
-const RESET_HOURS = 5;
 const hasPoint = (p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng);
 const savedAt = (save) => save?.source?.savedAt || save?.createdAt || "";
 const dayNumber = (iso) => Date.parse(`${iso}T12:00:00Z`) / DAY;
 
 // "Tonight" runs until 5 am, the same session day decide.js uses.
 export function tonightDate(now = new Date()) {
-  return localDate(new Date(now.getTime() - RESET_HOURS * 3600000));
+  return nightDate(now);
 }
 
 // One field takes a link, words, or a share-sheet blob of both.

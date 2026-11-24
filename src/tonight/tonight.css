@@ -82,3 +82,15 @@
   .tn { left: var(--s4); right: auto; bottom: var(--s4); width: 400px; max-height: calc(100% - 200px); border: var(--hair); border-radius: var(--r-lg); }
 }
 @media (prefers-reduced-motion: reduce) { .tn { animation: none; } }
+
+.tn-type { display: flex; align-items: center; gap: var(--s3); margin: 0 0 var(--s3); color: var(--muted); font-size: var(--text-sm); }
+.tn-type span { flex: none; }
+.tn-type select { flex: 1; min-width: 0; min-height: var(--touch); padding: 0 var(--s2); border: var(--hair); border-radius: var(--r-sm); background: var(--paper); color: var(--ink); font: inherit; }
+.tn-summary, .tn-hours { color: var(--muted); font-size: var(--text-xs); line-height: 1.4; }
+.tn-summary { margin: 0 0 var(--s2); }
+.tn-hours { margin: var(--s3) 0 0; }
+.tn-secondary { display: flex; gap: var(--s2); margin-top: var(--s1); }
+.tn-secondary > * { flex: 1; min-width: 0; }
+.tn-secondary .tn-skip { margin-top: 0; }
+.tn-secondary .btn { padding-inline: var(--s1); white-space: normal; font-size: var(--text-sm); }
+.tn-more:disabled { opacity: 0.4; cursor: default; }

@@ -1,0 +1,6 @@
+Optional town directory derived from GeoNames (https://www.geonames.org/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Sources: https://download.geonames.org/export/dump/cities1000.zip and https://download.geonames.org/export/dump/admin1CodesASCII.txt
+Downloaded: 2026-11-15T03:39:16+00:00
+Modified: same compact columns as cities.json; exclude IDs already in the current cities5000 directory.
+Coverage: population above 1,000 or selected administrative seats; not every settlement.
+101,871 supplemental records; SHA-256: 350a41c536c6572d1e676127b1eb51ef0ba0fc04fec22f5e4092040059f8d1a3

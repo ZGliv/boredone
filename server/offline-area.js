@@ -1,4 +1,4 @@
-import { VENUE_KINDS } from '../src/venues.js';
+import { VENUE_KINDS, isBikeShareStation } from '../src/venues.js';
 import { diversePool } from './place-pool.js';
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
@@ -13,7 +13,7 @@ const ZOOM = 14;
 const N = 2 ** ZOOM;
 const categoryKinds = {
   outdoors: new Set(["park", "garden", "nature_reserve", "viewpoint"]),
-  culture: new Set(["museum", "gallery", "art_gallery", "arts_centre", "theatre", "cinema", "attraction"]),
+  culture: new Set(["books", "museum", "gallery", "art_gallery", "arts_centre", "theatre", "cinema", "attraction"]),
   food: new Set(["cafe", "restaurant", "ice_cream", "bar", "pub", "biergarten", "nightclub", "bakery"]),
   play: new Set(["bowling_alley", "miniature_golf", "escape_game", "sports_centre"]),
 };
@@ -51,7 +51,7 @@ export function decodePlaces(bytes, { x, y, z }) {
 export function selectAreaPlaces(features, input, limit = 120) {
   const seen = new Map(), kinds = input.category === "all" ? VENUE_KINDS : categoryKinds[input.category];
   return diversePool(features.flatMap((item) => {
-    if (!kinds?.has(item.kind)) return [];
+    if (!kinds?.has(item.kind) || isBikeShareStation(item)) return [];
     if (!item.name || !Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return [];
     const distance = distanceKm(input, item);
     if (distance > input.radius / 1000) return [];
@@ -148,7 +148,7 @@ export function createOfflineAreaService({ fetcher = (...args) => fetch(...args)
   };
 }
 
-const downloadArea = createOfflineAreaService();
+const downloadArea = createOfflineAreaService({ placeLimit: 360 });
 export async function offlineAreaHandler(req, res) {
   if (req.method !== "GET") { res.statusCode = 405; res.end(); return; }
   let input;

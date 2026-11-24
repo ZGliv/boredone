@@ -513,3 +513,26 @@ test('a low rating keeps out a duplicate record of the same venue', () => {
   const r = decideTonight({places: [twin, BUTCHER], outings: [visit(WARREN, '2026-09-01', 1)], context: ctx(), seed: 1});
   assert.deepEqual(r.picks.map(p => p.place.id), [BUTCHER.id]);
 });
+
+
+test('outing family filters eligible candidates without changing All ranking or inventing event places', () => {
+  const input = { places: PLACES, saves: [save(WARREN)], events: [event(HEINZ, '2026-11-13T20:00:00-05:00')], context: ctx(), seed: 123 };
+  const all = decideTonight(input), explicit = decideTonight({ ...input, family: 'all' });
+  assert.deepEqual(explicit.picks, all.picks); assert.deepEqual(decideTonight({ ...input, family: 'unknown' }).picks, all.picks);
+  const culture = decideTonight({ ...input, family: 'culture' });
+  assert.ok(culture.pool > 0); assert.ok(culture.picks.every(p => p.kind !== 'event' && groupOf(p.place) === 'culture'));
+  assert.equal(culture.pool, all.familyCounts.culture); assert.deepEqual(culture.familyCounts, all.familyCounts);
+  const events = decideTonight({ ...input, family: 'event' });
+  assert.equal(events.pool, 1); assert.equal(events.picks[0].kind, 'event');
+});
+
+test('small outing-type pools count eligible options and explain repeats without including disliked or dock records', () => {
+  const cafe = { id: 'one-coffee', name: 'Fixture Coffee', category: 'cafe', lat: 40, lng: -80 };
+  const bad = { ...cafe, id: 'disliked-coffee', name: 'Disliked Coffee', lat: 40.01 };
+  const dock = { ...cafe, id: 'dock', name: 'Bike Station 12', category: 'bicycle_rental' };
+  const input = { places: [cafe, bad, dock], outings: [visit(bad, '2026-11-01', 1)], context: ctx(), family: 'coffee', seed: 1 };
+  const first = decideTonight(input); assert.equal(first.pool, 1); assert.equal(first.familyCounts.coffee, 1); assert.equal(first.familyCounts.play, undefined);
+  const next = decideTonight({ ...input, exclude: first.picks.map(p => p.id) });
+  assert.equal(next.explain.wrapped, true); assert.match(next.explain.summary, /seen all 1 option,/); assert.equal(next.picks[0].place.id, cafe.id);
+  assert.equal(decideTonight({ ...input, family: 'outdoors' }).pool, 0);
+});

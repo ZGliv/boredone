@@ -16,13 +16,13 @@ const open = [];
 // media: shown at the very top, under the handle (a place's photo).
 // Mark the field to focus on open with data-autofocus (not autoFocus: React
 // focuses that before the sheet can see who opened it).
-export default function Sheet({ title, label, onClose, modal = true, className = "", headerExtra, media = null, children }) {
+export default function Sheet({ title, label, onClose, modal = true, canDismiss = true, className = "", headerExtra, media = null, children }) {
   const sheet = useRef(null), drag = useRef(null);
   // Read during the first render, before any child takes focus.
   const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
   const [offset, setOffset] = useState(0), [leaving, setLeaving] = useState(false);
   const titleId = useId();
-  const close = () => setLeaving(true);
+  const close = () => { if (canDismiss) setLeaving(true); };
 
   useLayoutEffect(() => {
     if (modal) (sheet.current.querySelector("[data-autofocus]") || sheet.current).focus({ preventScroll: true });
@@ -38,7 +38,8 @@ export default function Sheet({ title, label, onClose, modal = true, className =
         const items = [...sheet.current.querySelectorAll(FOCUSABLE)].filter((el) => el.getClientRects().length);
         if (!items.length) return;
         const first = items[0], last = items[items.length - 1];
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        if (!items.includes(document.activeElement)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
+        else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       }
     };
@@ -47,20 +48,22 @@ export default function Sheet({ title, label, onClose, modal = true, className =
       document.removeEventListener("keydown", key);
       open.splice(open.indexOf(self), 1);
     };
-  }, [modal]);
+  }, [modal, canDismiss]);
   useEffect(() => {
     if (!leaving) return;
     const done = setTimeout(onClose, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200);
     return () => clearTimeout(done);
   }, [leaving]);
 
+  useEffect(() => { if (!canDismiss) { drag.current = null; setOffset(0); } }, [canDismiss]);
+
   function down(event) {
-    if (event.button > 0 || event.target.closest("button,a,input,select,textarea")) return;
+    if (!canDismiss || event.button > 0 || event.target.closest("button,a,input,select,textarea")) return;
     drag.current = { x: event.clientX, y: event.clientY, t: performance.now() };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function move(event) {
-    if (!drag.current) return;
+    if (!canDismiss || !drag.current) return;
     setOffset(Math.max(0, event.clientY - drag.current.y));
   }
   function up(event) {
@@ -68,7 +71,7 @@ export default function Sheet({ title, label, onClose, modal = true, className =
     const { x, y, t } = drag.current;
     drag.current = null;
     const action = sheetDragAction({ dx: event.clientX - x, dy: event.clientY - y, elapsed: performance.now() - t });
-    if (action === "dismiss") close();
+    if (canDismiss && action === "dismiss") close();
     else setOffset(0);
   }
 

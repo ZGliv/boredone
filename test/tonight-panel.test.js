@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { closestSet, eventsQuery, isoWithOffset, linkEvents, pickDay, pickView, planFor, planFromPick, saveForPlace, sessionDate, tonightContext, tonightEnd, tonightSaves } from "../src/tonight/tonightModel.js";
+import { saveFromPick, outingTypeOptions, closestSet, eventsQuery, isoWithOffset, linkEvents, pickDay, pickView, planFor, planFromPick, saveForPlace, sessionDate, tonightContext, tonightEnd, tonightSaves } from "../src/tonight/tonightModel.js";
 import { decideTonight } from "../src/decide.js";
 import { makeSave } from "../src/saves.js";
 
@@ -189,4 +189,36 @@ test("pickView names a placed save by the city's record", () => {
   const legacy = makeSave({ text: "x", place: { ...bar, id: "guide-1", neighborhood: "" }, now: new Date(2026, 10, 1) });
   const pick = decideTonight({ saves: [legacy], context: tonightContext({ now }) }).picks[0];
   assert.equal(pickView(pick, { placeOf: () => bar }).line, "Bar in Polish Hill");
+});
+
+
+test('Save a real discovery to Pile keeps exact place/source coordinates and no plan date; repeat save is suppressed', () => {
+  const places = [cafe], placeById = new Map([[cafe.id, cafe]]), pick = { id: `place:${cafe.id}`, kind: 'place', place: cafe };
+  const saved = saveFromPick(pick, { places, placeById });
+  assert.equal(saved.status, 'saved'); assert.equal(saved.planDate, ''); assert.equal(saved.visitDate, '');
+  assert.equal(saved.place.id, cafe.id); assert.equal(saved.place.lat, cafe.lat); assert.equal(saved.place.lng, cafe.lng);
+  assert.equal(saveFromPick(pick, { outings: [saved], places, placeById }), null);
+  const plan = planFromPick(pick, { outings: [saved], places, placeById, now: new Date(2026, 10, 13, 18) });
+  assert.equal(plan.id, saved.id); assert.equal(plan.status, 'planned'); assert.equal(plan.planDate, '2026-11-13');
+  assert.deepEqual(plan.source, saved.source);
+  const future = { ...saved, source: { ...saved.source, eventDate: '2026-11-15' } };
+  assert.equal(planFromPick(pick, { outings: [future], places, placeById, now: new Date(2026, 10, 13, 18) }).planDate, '2026-11-15');
+});
+
+test('Save never turns events or unresolved source wrappers into a place, and existing plans/visits stay unchanged', () => {
+  const places = [cafe], placeById = new Map([[cafe.id, cafe]]), pick = { kind: 'place', place: cafe };
+  assert.equal(saveFromPick({ kind: 'event', place: cafe, event: { id: 'show' } }), null);
+  assert.equal(saveFromPick({ kind: 'save', save: makeSave({ text: 'a note' }) }), null);
+  assert.equal(saveFromPick({ kind: 'place' }), null);
+  for (const status of ['planned', 'visited']) {
+    const existing = { ...makeSave({ place: cafe }), status }, before = structuredClone(existing);
+    assert.equal(saveFromPick(pick, { outings: [existing], places, placeById }), null); assert.deepEqual(existing, before);
+  }
+});
+
+test('outing choices expose only eligible families with actual counts, keeping Events separate', () => {
+  assert.deepEqual(outingTypeOptions({ totalPool: 6, familyCounts: { food: 3, outdoors: 2, event: 1, culture: 0 } }), [
+    { value: 'all', label: 'All types', count: 6 }, { value: 'food', label: 'Food', count: 3 },
+    { value: 'outdoors', label: 'Outdoors', count: 2 }, { value: 'event', label: 'Events', count: 1 },
+  ]);
 });

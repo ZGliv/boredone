@@ -1,0 +1,282 @@
+import directoryInfo from '../data/city-directory.json' with {type:'json'};
+import townInfo from '../data/town-directory.json' with {type:'json'};
+export const SMALL_TOWN_DOWNLOAD_MB = (townInfo.gzipBytes / 1000000).toFixed(1);
+import { CITY_PACKS } from './packs.js';
+import { validatePlace } from '../model.js';
+import { validPhoto } from './worldImagery.js';
+import { sameVenue } from '../cityBoard.js';
+import { venueGroup } from '../venues.js';
+import { distance } from '../recommendations.js';
+
+const SAVED_KEY = 'boredone.world-cities.v1';
+const MAX_SAVED = 8, MAX_BYTES = 1500000;
+export const MAX_GUIDE_PLACES = 1200;
+export const MAX_GUIDE_AREAS = 8;
+export const GUIDE_RADIUS = 3000;
+// Keep neighborhood discoveries attached to the selected metro, including
+// near the date line. Farther exploration starts by choosing another city.
+export function withinCityArea(city, center) {
+  return Number.isFinite(center?.lat) && Number.isFinite(center?.lng) && Math.abs(center.lat)<=85 && Math.abs(center.lng)<=180 && distance(city.center,center)<=100;
+}
+const fold = value => String(value || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
+const directories = new Map();
+let loadedTowns = null;
+export const availableTowns = () => loadedTowns;
+const session = new Map();
+const radiusFor = city => Math.abs(city.center.lat) >= 65 ? 1500 : GUIDE_RADIUS;
+
+const validRow = row => Array.isArray(row) && /^\d+$/.test(String(row[0])) && typeof row[1] === 'string' && Number.isFinite(row[5]) && Math.abs(row[5]) <= 85 && Number.isFinite(row[6]) && Math.abs(row[6]) <= 180;
+export function cityFromRow(row) {
+  if (!validRow(row)) return null;
+  return { id: `geonames-${row[0]}`, name: row[1], detail: [row[3], row[4]].filter(Boolean).join(', '), center: { lat: row[5], lng: row[6] }, radiusKm: Math.abs(row[5]) >= 65 ? 1.5 : 3, nearby: true };
+}
+
+// USPS Publication 28, Appendix B: https://pe.usps.com/text/pub28/28apb.htm
+// These aliases apply only to US regions; CA/MA/GA also retain country/name matches.
+const US_STATE_CODES = Object.fromEntries(`Alabama:AL|Alaska:AK|Arizona:AZ|Arkansas:AR|California:CA|Colorado:CO|Connecticut:CT|Delaware:DE|District of Columbia:DC|Florida:FL|Georgia:GA|Hawaii:HI|Idaho:ID|Illinois:IL|Indiana:IN|Iowa:IA|Kansas:KS|Kentucky:KY|Louisiana:LA|Maine:ME|Maryland:MD|Massachusetts:MA|Michigan:MI|Minnesota:MN|Mississippi:MS|Missouri:MO|Montana:MT|Nebraska:NE|Nevada:NV|New Hampshire:NH|New Jersey:NJ|New Mexico:NM|New York:NY|North Carolina:NC|North Dakota:ND|Ohio:OH|Oklahoma:OK|Oregon:OR|Pennsylvania:PA|Rhode Island:RI|South Carolina:SC|South Dakota:SD|Tennessee:TN|Texas:TX|Utah:UT|Vermont:VT|Virginia:VA|Washington:WA|West Virginia:WV|Wisconsin:WI|Wyoming:WY`.split('|').map(pair=>{const [name,code]=pair.split(':');return [name,code.toLowerCase()];}));
+// Shared once per country, not duplicated across 172k indexed city rows.
+// Common qualifiers only; literal names such as Usa (Japan) and Uk (Russia)
+// retain their original text and ranking. CLDR territory aliases: UK→GB, USA→US.
+const COUNTRY_QUALIFIERS = { uk: 'GB', usa: 'US' };
+const locationToken = term => /^(?:[a-z]\.){1,2}[a-z]\.?$/.test(term) ? term.replaceAll('.', '') : term;
+const countryNames=new Map();
+let countryDisplayNames;
+try { countryDisplayNames=new Intl.DisplayNames(['en'],{type:'region'}); } catch { /* Older runtimes retain country-code search. */ }
+// Presentation only: stored detail keeps its ISO suffix for image identity.
+// Curated labels can end in a state code (PA), so never reinterpret those.
+export function cityLocationLabel(city) {
+  const detail = city?.detail || '';
+  if (!/^geonames-\d+$/.test(city?.id || '')) return detail;
+  const parts = detail.split(', '), code = parts.at(-1);
+  if (!/^[A-Z]{2}$/.test(code)) return detail;
+  try {
+    const name = countryDisplayNames?.of(code);
+    return name ? [...parts.slice(0,-1), name].join(', ') : detail;
+  } catch { return detail; }
+}
+function indexCountry(code) {
+  if(countryNames.has(code))return;
+  let name=code;
+  try { name=countryDisplayNames?.of(code)||code; } catch { /* Invalid/missing code: retain existing data without guessing. */ }
+  countryNames.set(code,fold(name));
+}
+const directoryIndexes=new WeakMap();
+function directoryIndex(rows) {
+  if(!directoryIndexes.has(rows)){
+    // Normalize once when the lazy directory loads, not for every keystroke.
+    directoryIndexes.set(rows,rows.flatMap(row=>{
+      if(!cityFromRow(row))return [];
+      indexCountry(row[4]);
+      return [{row,names:[fold(row[1]),fold(row[2])],haystack:fold([row[1],row[2],row[3],row[4]].join(' '))}];
+    }));
+  }
+  return directoryIndexes.get(rows);
+}
+export function searchCities(rows, query, limit = 12) {
+  return searchCityDirectories([rows], query, limit);
+}
+
+export function searchCityDirectories(sources, query, limit = 12) {
+  const terms=fold(query).split(/[\s,]+/).filter(Boolean),text=terms.join(' ');
+  if(text.length<2)return [];
+  const indexes=sources.filter(Boolean).map(directoryIndex);
+  const parts=terms.map(term=>{
+    // A short location token can match a word prefix or an exact code, never
+    // the middle of a different region: “Springfield MO” must not find Vermont.
+    const prefix=terms.length>1&&/^[a-z]{2}$/.test(term)?new RegExp(`(^|[^\\p{L}\\p{N}])${term}`,'u'):null;
+    const location=locationToken(term);
+    const alias=terms.length>1?COUNTRY_QUALIFIERS[location]:null;
+    const countries=new Set([...countryNames].filter(([code,name])=>fold(code)===location||code===alias||(!prefix&&name.includes(term))).map(([code])=>code));
+    return {term,location,prefix,countries};
+  });
+  const locationMatch=(entry,part,region)=>part.countries.has(entry.row[4])||
+    (entry.row[4]==='US'&&US_STATE_CODES[entry.row[3]]===part.location)||
+    (part.prefix?part.prefix.test(region):region.includes(part.term));
+  const matches=[],seen=new Set();
+  // Reuse each source index; never copy and re-index a merged 172k-row array.
+  for(const index of indexes)for(const entry of index){
+    if(!parts.every(part=>(part.prefix?part.prefix.test(entry.haystack):entry.haystack.includes(part.term))||
+      part.countries.has(entry.row[4])||(entry.row[4]==='US'&&US_STATE_CODES[entry.row[3]]===part.location)))continue;
+    if(seen.has(String(entry.row[0])))continue;
+    seen.add(String(entry.row[0]));
+    const qualifiedExact=entry.names.some(name=>name&&text.startsWith(name+' ')&&parts.slice(name.split(/\s+/).length).every(part=>locationMatch(entry,part,fold(entry.row[3]))));
+    const exactLocation=countryNames.get(entry.row[4])===text||fold(entry.row[3])===text;
+    matches.push({...entry,rank:entry.names.includes(text)?0:qualifiedExact?1:exactLocation?2:entry.names.some(name=>name.startsWith(text))?3:4});
+  }
+  return matches.sort((a,b)=>a.rank-b.rank||(b.row[7]||0)-(a.row[7]||0)).slice(0,limit).map(({row})=>{
+    return preferredCity(row);
+  });
+}
+
+
+function preferredCity(row) {
+  const city=cityFromRow(row);
+  const curated=CITY_PACKS.find(pack=>fold(pack.name)===fold(city.name)&&Math.abs(pack.center.lat-city.center.lat)<0.1&&Math.abs(pack.center.lng-city.center.lng)<0.1);
+  return curated?{...city,...curated,nearby:false}:city;
+}
+
+// One reservoir candidate per country code, then three country codes at random.
+// Population is a size floor, never a quality score. This uses only the base
+// directory already in memory and never fetches guides or optional towns.
+export function surpriseCities(rows, excludedIds = [], random = Math.random) {
+  const excluded = new Set(excludedIds);
+  const excludedPacks = CITY_PACKS.filter(pack => excluded.has(pack.id));
+  const countries = new Map();
+  for (const row of rows || []) {
+    if (!validRow(row) || !row[1].trim() || !/^[A-Z]{2}$/.test(row[4]) || !Number.isFinite(row[7]) || row[7] < 25000 || excluded.has(`geonames-${row[0]}`)) continue;
+    if (excludedPacks.some(pack => fold(pack.name) === fold(row[1]) && Math.abs(pack.center.lat-row[5]) < 0.1 && Math.abs(pack.center.lng-row[6]) < 0.1)) continue;
+    const entry = countries.get(row[4]);
+    if (!entry) countries.set(row[4], { row, count: 1 });
+    else if (random() < 1 / ++entry.count) entry.row = row;
+  }
+  const chosen = [];
+  let count = 0;
+  for (const { row } of countries.values()) {
+    count++;
+    if (chosen.length < 3) chosen.push(row);
+    else {
+      const index = Math.floor(random() * count);
+      if (index < 3) chosen[index] = row;
+    }
+  }
+  return chosen.map(preferredCity);
+}
+
+// Six nearest directory locations outside the home guide. Keep only six rows,
+// not a second world index; no fetch or promise that a town has outing coverage.
+export function nearbyCities(sources, center) {
+  if(!Number.isFinite(center?.lat)||Math.abs(center.lat)>85||!Number.isFinite(center?.lng)||Math.abs(center.lng)>180)return [];
+  const closest=[];
+  for(const rows of sources)if(rows)for(const row of rows){
+    // Conservative latitude rejection avoids trig/allocation for distant rows.
+    if(Math.abs(row?.[5]-center.lat)>50/110||!validRow(row))continue;
+    const km=distance(center,{lat:row[5],lng:row[6]});
+    if(km<5||km>50||closest.some(item=>String(item.row[0])===String(row[0])))continue;
+    const at=closest.findIndex(item=>km<item.km||(km===item.km&&String(row[0])<String(item.row[0])));
+    if(at<0){if(closest.length<6)closest.push({row,km});}
+    else {closest.splice(at,0,{row,km});if(closest.length>6)closest.pop();}
+  }
+  return closest.map(({row,km})=>({city:preferredCity(row),distanceKm:km}));
+}
+
+function loadCityDirectory(path, info) {
+  if (!directories.has(path)) {
+    const pending = fetch(`${path}?v=${info.sha256}`, { signal: AbortSignal.timeout(30000) }).then(async response => {
+      if (!response.ok) throw new Error('City search is unavailable. Try again when connected.');
+      const data = await response.json();
+      if (!Array.isArray(data) || !data.length || !data.every(cityFromRow)) throw new Error('City search is unavailable.');
+      directoryIndex(data);
+      return data;
+    });
+    directories.set(path, pending);
+    pending.catch(() => { if (directories.get(path) === pending) directories.delete(path); });
+  }
+  return directories.get(path);
+}
+export const loadDirectory = () => loadCityDirectory('/cities.json', directoryInfo);
+export function loadTowns() {
+  return loadCityDirectory('/towns.json', townInfo).then(rows => { loadedTowns = rows; return rows; });
+}
+
+function validCity(city) {
+  return city && /^geonames-\d+$/.test(city.id) && typeof city.name === 'string' && city.name.length <= 180 && typeof city.detail === 'string' && city.detail.length <= 200 && Number.isFinite(city.center?.lat) && Math.abs(city.center.lat) <= 85 && Number.isFinite(city.center?.lng) && Math.abs(city.center.lng) <= 180;
+}
+
+export function validateGuide(guide) {
+  if (!validCity(guide) || !Array.isArray(guide.places) || guide.places.length > MAX_GUIDE_PLACES || !Number.isFinite(Date.parse(guide.builtAt)) || typeof guide.release !== 'string') return null;
+  try {
+    const places = guide.places.map(place => ({...validatePlace(place), ...(validPhoto(place.remotePhoto) && {remotePhoto:validPhoto(place.remotePhoto)})})).filter(place => Number.isFinite(place.lat) && venueGroup(place.category));
+    if (places.length !== guide.places.length || new Set(places.map(p => p.id)).size !== places.length) return null;
+    const area = {center:guide.center,radius:radiusFor(guide),fetchedAt:guide.builtAt};
+    const areas = (Array.isArray(guide.areas) ? guide.areas : [area]).slice(0,MAX_GUIDE_AREAS).filter(a=>Number.isFinite(a.center?.lat)&&Math.abs(a.center.lat)<=85&&Number.isFinite(a.center?.lng)&&Math.abs(a.center.lng)<=180&&[1500,3000].includes(a.radius)&&Number.isFinite(Date.parse(a.fetchedAt)));
+    return { ...guide, areas:areas.length?areas:[area], cityPhoto:guide.coverChecked?validPhoto(guide.cityPhoto):null, slug: guide.id, shortName: guide.name, city: guide.name, places, nearby: true, radiusKm: radiusFor(guide) / 1000 };
+  } catch { return null; }
+}
+
+export function readGuides(storage = globalThis.localStorage) {
+  try {
+    const raw = storage?.getItem(SAVED_KEY);
+    if (!raw || raw.length > MAX_BYTES) return [];
+    const data = JSON.parse(raw);
+    return Array.isArray(data) ? data.slice(0, MAX_SAVED).map(validateGuide).filter(Boolean) : [];
+  } catch { return []; }
+}
+
+// Persistence describes this exact version, not merely a matching city ID.
+// The flag is session bookkeeping and never belongs in the stored payload.
+function guidePayload({persisted: _persisted, ...guide}) { return guide; }
+function reconcilePersistence(disk) {
+  const versions=new Map(disk.map(guide=>[guide.id,JSON.stringify(guidePayload(guide))]));
+  for(const guide of session.values())guide.persisted=versions.get(guide.id)===JSON.stringify(guidePayload(guide));
+}
+export function rememberGuide(guide, storage = globalThis.localStorage) {
+  const checked = validateGuide(guide);
+  if (!checked) throw new Error('The downloaded places could not be read. Try again.');
+  const valid=guidePayload(checked);
+  let disk=readGuides(storage);
+  session.delete(valid.id);
+  session.set(valid.id, { ...valid, persisted: false });
+  while (session.size > MAX_SAVED) session.delete(session.keys().next().value);
+  const saved=[valid,...disk.filter(item=>item.id!==valid.id).map(guidePayload)].slice(0,MAX_SAVED);
+  while(saved.length>1 && JSON.stringify(saved).length>MAX_BYTES)saved.pop();
+  try {
+    const payload=JSON.stringify(saved);
+    if(storage && payload.length<=MAX_BYTES){
+      storage.setItem(SAVED_KEY,payload);
+      disk=saved;
+    }
+  } catch { /* A failed atomic write leaves all prior disk versions intact. */ }
+  reconcilePersistence(disk);
+  return session.get(valid.id).persisted;
+}
+
+export function savedGuide(id) {
+  if (session.has(id)) return session.get(id);
+  const stored = readGuides().find(item => item.id === id);
+  return stored ? { ...stored, persisted: true } : null;
+}
+export function savedCities() {
+  return [...new Map([...readGuides().map(guide=>({...guide,persisted:true})), ...session.values()].map(guide => [guide.id, guide])).values()].map(({ places, ...city }) => city);
+}
+
+// Picker-only state: retain recent destinations without promising an evicted guide.
+// Callers pass a cache snapshot taken after loads/writes, never reparse it per render.
+export function withGuideAvailability(recent, cached) {
+  const available=new Map(cached.map(city=>[city.id,city]));
+  return recent.map(city=>{
+    const guide=available.get(city.id);
+    return {...city, guideAvailability:guide ? guide.persisted===false ? 'session' : 'downloaded' : 'missing'};
+  });
+}
+
+export async function downloadCity(city, { signal, fetcher = fetch, center = city.center } = {}) {
+  if (!validCity(city)) throw new Error('Choose a city from the search results.');
+  const params = new URLSearchParams({ lat: center.lat, lng: center.lng, radius: radiusFor({center}), category: 'all' });
+  const response = await fetcher(`/api/offline-area?${params}`, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(26000)]) : AbortSignal.timeout(26000) });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Places could not be downloaded. Try again.');
+  const guide = validateGuide({ ...city, slug: city.id, shortName: city.name, city: city.name, nearby: true, radiusKm: GUIDE_RADIUS / 1000,
+    center: city.center, areas:[{center:result.center,radius:result.radius||radiusFor({center}),fetchedAt:result.fetchedAt}], release: `openfreemap-${result.datasetVersion}`, builtAt: result.fetchedAt,
+    sourceUpdatedAt: result.sourceUpdatedAt, source: result.attribution, imagesAt:null,
+    licences: ['Places: OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright)', 'Map places: OpenFreeMap / OpenMapTiles (https://openfreemap.org/)', 'Cities: GeoNames, CC BY 4.0 (https://www.geonames.org/)'],
+    places: result.places });
+  if (!guide) throw new Error('The downloaded places could not be read. Try again.');
+  return guide;
+}
+
+
+// Append a user-requested area without changing city identity or the map's
+// original home center. Existing ids and photos win conservative duplicates.
+export function mergeArea(guide, addition) {
+  if(guide.id!==addition.id)throw Error('This area belongs to another city.');
+  const places=[...guide.places], ids=new Set(places.map(p=>p.id));
+  for(const place of addition.places) {
+    if(ids.has(place.id) || sameVenue(place,places))continue;
+    if(places.length>=MAX_GUIDE_PLACES)break;
+    places.push(place);ids.add(place.id);
+  }
+  const areas=[...guide.areas||[],...addition.areas||[]];
+  const unique=new Map(areas.map(a=>[`${a.center.lat.toFixed(2)},${a.center.lng.toFixed(2)}:${a.radius}`,a]));
+  return validateGuide({...guide,places,areas:[...unique.values()].slice(-MAX_GUIDE_AREAS),builtAt:addition.builtAt,
+    release:addition.release,sourceUpdatedAt:addition.sourceUpdatedAt});
+}

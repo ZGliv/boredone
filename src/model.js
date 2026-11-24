@@ -29,6 +29,13 @@ export function safeUrl(value) {
 export function localDate(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
+// A night belongs to the previous calendar day until local 5 am. Elapsed-hour
+// subtraction would move that boundary when daylight-saving time changes.
+export function nightDate(now = new Date()) {
+  const day = new Date(now);
+  if (day.getHours() < 5) day.setDate(day.getDate() - 1);
+  return localDate(day);
+}
 export function validDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const d = new Date(value + "T12:00:00");

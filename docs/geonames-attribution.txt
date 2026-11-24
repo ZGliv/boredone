@@ -1,4 +1,6 @@
 City directory derived from GeoNames (https://www.geonames.org/), licensed under Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/).
-Sources: https://download.geonames.org/export/dump/cities15000.zip and https://download.geonames.org/export/dump/admin1CodesASCII.txt
-Downloaded: October 15, 2026, America/New_York.
-Modified: reduced to geoname ID, display name, ASCII name, administrative region, country code, latitude, longitude and population; coordinates rounded to five decimal places and sorted by population. 34,165 records.
+Sources: https://download.geonames.org/export/dump/cities5000.zip and https://download.geonames.org/export/dump/admin1CodesASCII.txt
+Downloaded: 2026-11-15T03:04:17+00:00
+Modified: reduced to geoname ID, display name, ASCII name, administrative region, country code, latitude, longitude and population; coordinates rounded to five decimal places and sorted by population. 70,036 records.
+Coverage: cities5000 includes places above 5,000 population and selected administrative seats; it is not every settlement.
+Compact directory SHA-256: ad982595145168c7699fb33647346d6746d62fc27eaf7079e8f7a8a48c555c31

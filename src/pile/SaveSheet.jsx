@@ -3,6 +3,7 @@ import { distanceText, placeLine } from "../city/placeText";
 import { Button, Icon, Sheet, kindIcon } from "../ui";
 import { ageWords, kmFrom, searchPlaces, sourceName } from "./pile";
 import { longDay } from "../done/boardView";
+import { directions } from "../app/routes";
 
 // Searching the current city's places by name.
 export function FindPlace({ places, near, cityName, onPick, focus = false }) {
@@ -75,6 +76,8 @@ export default function SaveSheet({ save, place, near, now, cityName, places, ca
           {canEdit && !finding && <button type="button" className="pile-inline" onClick={() => setFinding(true)}>Change</button>}
         </div>
       )}
+
+      {placed && <Button variant="quiet" icon="directions" className="pile-map-link" href={directions(place || save.place)}>Open in Maps</Button>}
 
       {source.text && <blockquote className="pile-quote">{source.text}</blockquote>}
       <div className="pile-facts">

@@ -2,12 +2,13 @@ import {DRAFT_PREFIX, validateDraft} from "./drafts.js";
 import {
   blankLibrary,
   validateOuting,
+  validateBackup,
   VERSION,
-  MAX_RECORDS,
   MAX_BACKUP_BYTES,
   checkCapacity,
   backupPayload,
-} from "./model";
+} from "./model.js";
+import { validateLibraryRecord, assertRecoveryTarget, exactJournalJSON } from "./journalRecovery.js";
 let dbPromise;
 function openDb() {
   if (dbPromise) return dbPromise;
@@ -47,24 +48,8 @@ export async function readLibrary() {
     req.onsuccess = () => {
       const data = req.result;
       if (!data) { loaded = blankLibrary(); return; }
-      try {
-        if (
-          data.version !== VERSION ||
-          !Array.isArray(data.outings) ||
-          data.outings.length > MAX_RECORDS ||
-          !Number.isInteger(data.revision)
-        )
-          throw new Error();
-        data.outings.forEach(validateOuting);
-        checkCapacity(data.outings);
-        loaded = data;
-      } catch {
-        reject(
-          new Error(
-            "Journal didn't load. Restore a backup",
-          ),
-        );
-      }
+      try { loaded = validateLibraryRecord(data); }
+      catch (error) { reject(error); }
     };
     req.onerror = () => reject(new Error("Journal didn't load"));
   });
@@ -127,6 +112,96 @@ export async function writeLibrary(outings, revision, draftId, draftStamp) {
               : "Not saved",
         ),
       );
+    tx.onerror = () => {};
+  });
+}
+// One transaction preserves the untouched record and installs the validated
+// backup. A failed retention write, quota failure or conflict commits neither.
+const RECOVERY_PREFIX = 'recovery:';
+export async function restoreDamagedLibrary(outings, expected) {
+  const safe = validateBackup({ app: 'boredone', version: VERSION, outings });
+  if (new Blob([JSON.stringify(backupPayload({ outings: safe }), null, 2)]).size > MAX_BACKUP_BYTES)
+    throw Error('Backup is over 50 MB. Nothing changed.');
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('library', 'readwrite'), store = tx.objectStore('library');
+    const req = store.get('current');
+    let next, retained, failure;
+    req.onsuccess = () => {
+      try {
+        assertRecoveryTarget(req.result, expected);
+        const retainedAt = new Date().toISOString();
+        retained = { original: req.result, retainedAt };
+        // add(), not put(): even a key collision cannot replace an earlier copy.
+        store.add(retained, RECOVERY_PREFIX + retainedAt + ':' + crypto.randomUUID());
+        next = { version: VERSION, revision: Number.isSafeInteger(req.result.revision) && req.result.revision >= 0 && req.result.revision < Number.MAX_SAFE_INTEGER ? req.result.revision + 1 : 1, outings: safe };
+        store.put(next, 'current');
+      } catch (error) { failure = error; tx.abort(); }
+    };
+    tx.oncomplete = () => {
+      let channel;
+      try { channel = new BroadcastChannel('boredone-journal'); channel.postMessage('changed'); } catch {} finally { try { channel?.close(); } catch {} }
+      resolve({ library: next, retained });
+    };
+    tx.onabort = () => reject((failure || tx.error)?.name === 'QuotaExceededError'
+      ? Error('Not enough device space to retain the original and restore the backup. Nothing changed.')
+      : failure || Error('Recovery did not finish. Nothing changed. Try again.'));
+    tx.onerror = () => {};
+  });
+}
+export async function readRetainedOriginal() {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('library', 'readonly');
+    const req = tx.objectStore('library').openCursor(IDBKeyRange.bound(RECOVERY_PREFIX, RECOVERY_PREFIX + '\uffff'), 'prev');
+    let retained = null;
+    req.onsuccess = () => { retained = req.result?.value || null; };
+    tx.oncomplete = () => resolve(retained);
+    tx.onabort = () => reject(Error('The retained original could not be read. Try again.'));
+    req.onerror = () => reject(Error('The retained original could not be read. Try again.'));
+  });
+}
+// An explicit guest erase covers current outings, drafts and retained originals.
+// Capture before confirmation; re-read the same scope in the deletion transaction.
+function readDeviceEntries(store, receive) {
+  const keys = store.getAllKeys(), values = store.getAll();
+  values.onsuccess = () => receive(keys.result.flatMap((key, i) =>
+    key === 'current' || (typeof key === 'string' && (key.startsWith(DRAFT_PREFIX) || key.startsWith(RECOVERY_PREFIX)))
+      ? [[key, values.result[i]]] : []));
+}
+export async function prepareDeviceErase() {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('library', 'readonly'); let snapshot, failure;
+    readDeviceEntries(tx.objectStore('library'), entries => {
+      try { snapshot = { entries, fingerprint: exactJournalJSON(entries) }; }
+      catch (error) { failure = error; tx.abort(); }
+    });
+    tx.oncomplete = () => resolve(snapshot);
+    tx.onabort = () => reject(failure || Error('Device data could not be checked. Nothing changed.'));
+  });
+}
+export async function eraseDeviceJournal(expected) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('library', 'readwrite'), store = tx.objectStore('library'); let next, failure;
+    readDeviceEntries(store, entries => {
+      try {
+        if (!expected || exactJournalJSON(expected.entries) !== expected.fingerprint || exactJournalJSON(entries) !== expected.fingerprint)
+          throw Error('Device data changed. Review it and try deleting again. Nothing changed.');
+        const current = entries.find(([key]) => key === 'current')?.[1];
+        if (current) validateLibraryRecord(current);
+        for (const [key] of entries) if (key !== 'current') store.delete(key);
+        next = { version: VERSION, revision: (current?.revision || 0) + 1, outings: [] };
+        store.put(next, 'current');
+      } catch (error) { failure = error; tx.abort(); }
+    });
+    tx.oncomplete = () => {
+      let channel;
+      try { channel = new BroadcastChannel('boredone-journal'); channel.postMessage('changed'); } catch {} finally { try { channel?.close(); } catch {} }
+      resolve(next);
+    };
+    tx.onabort = () => reject(failure || Error('Device data was not deleted. Nothing changed. Try again.'));
     tx.onerror = () => {};
   });
 }

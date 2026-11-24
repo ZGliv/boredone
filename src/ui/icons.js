@@ -27,6 +27,7 @@ export const ICONS = {
   locate: "M4.4 11.4 19.4 4.6l-6.8 15-1.6-6.2Z",
 
   // Kinds of place
+  tree: "M12 3.6 6.8 10h2.4L5.4 15h13.2l-3.8-5h2.4Z M12 15v5.4 M8.4 20.4h7.2",
   food: "M6.2 3.6v5.2a2.4 2.4 0 0 0 4.8 0V3.6 M8.6 3.6v16.8 M17.6 20.4V3.6c-2 1.3-3 3.9-3 7.3h3",
   bakery: "M4.4 13a7.6 5.4 0 0 1 15.2 0v5.6c0 .6-.5 1-1 1H5.4c-.6 0-1-.4-1-1Z M9 9.4l1.6 3.2 M13.2 8.6l1.6 3.2",
   icecream: "M7.4 10.4h9.2 M7.4 10.4a4.6 4.6 0 0 1 9.2 0 M8 10.4l4 10 4-10",
@@ -81,7 +82,7 @@ const KIND_ICONS = {
   pickleball_court: "sports",
   golf_simulator: "golf",
 };
-const GROUP_ICONS = { food: "food", drinks: "cocktail", coffee: "coffee", culture: "columns", play: "play" };
+const GROUP_ICONS = { food: "food", drinks: "cocktail", coffee: "coffee", culture: "columns", play: "play", outdoors: "tree" };
 
 // The icon name for a place's category ("coffee_shop", "Music venue", ...).
 export function kindIcon(category = "") {

@@ -6,3 +6,12 @@ node_modules/
 README.md
 test/
 scripts/
+
+# Only runtime source and public assets belong in a deployment.
+.claude/
+.codex/
+docs/
+supabase/
+dist/
+*.md
+.DS_Store

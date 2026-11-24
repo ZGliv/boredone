@@ -136,3 +136,5 @@
 @media (min-width: 900px) {
   .pile-row-main { min-height: 68px; }
 }
+
+.pile-map-link { justify-self:start; }

@@ -23,7 +23,7 @@ test("app shell never intercepts API, external map requests or mutations",()=>{
 test("an app update activates only after its complete offline shell is cached",async()=>{
  let source,install,finish;const order=[];
  offlineShellPlugin().generateBundle.call({emitFile:file=>{source=file.source;}},{},{"assets/app.js":{}});
- vm.runInNewContext(source,{URL,self:{location:{origin:"https://boredone.test"},addEventListener:(type,handler)=>{if(type==='install')install=handler;},skipWaiting:()=>order.push('activate')},caches:{open:async()=>({addAll:()=>new Promise(resolve=>{finish=()=>{order.push('cached');resolve();};})})}});
+ vm.runInNewContext(source,{URL,Response,self:{location:{origin:"https://boredone.test"},addEventListener:(type,handler)=>{if(type==='install')install=handler;},skipWaiting:()=>order.push('activate')},caches:{open:async()=>({addAll:()=>new Promise(resolve=>{finish=()=>{order.push('cached');resolve();};})})}});
  let done;install({waitUntil:p=>{done=p;}});await Promise.resolve();assert.deepEqual(order,[]);finish();await done;assert.deepEqual(order,['cached','activate']);
 });
 
@@ -36,8 +36,8 @@ function photoWorker({store=new Map(),failWrite=false,fetcher,initialCaches=[]}=
   keys:async()=>[...entries.keys()].map(path=>({url:'https://boredone.test'+path})),
   delete:async key=>entries.delete(new URL(typeof key==='string'?key:key.url,'https://boredone.test').pathname)
  });
- vm.runInNewContext(source,{URL,self:{location:{origin:'https://boredone.test'},addEventListener:(type,fn)=>{handlers[type]=fn;},clients:{claim:async()=>{}}},fetch:fetcher||(async()=>new Response('pixels',{headers:{'content-type':'image/webp'}})),caches:{match:async path=>{for(const entries of cachesByName.values()){const hit=await cacheFor(entries).match(path);if(hit)return hit;}},open:async name=>{if(!cachesByName.has(name))cachesByName.set(name,new Map());return cacheFor(cachesByName.get(name));},keys:async()=>[...cachesByName.keys()],delete:async name=>cachesByName.delete(name)}});
- return {store,cachesByName,async warm(){let done;handlers.message({data:'warm-guide-photos',waitUntil:p=>{done=p;}});await done;},async request(path){let response;const pending=[];handlers.fetch({request:{url:'https://boredone.test'+path,method:'GET',mode:'no-cors'},respondWith:p=>{response=p;},waitUntil:p=>pending.push(p)});const result=await response;await Promise.all(pending);return result;},async activate(){let done;handlers.activate({waitUntil:p=>{done=p;}});await done;}};
+ vm.runInNewContext(source,{URL,Response,self:{location:{origin:'https://boredone.test'},addEventListener:(type,fn)=>{handlers[type]=fn;},clients:{claim:async()=>{}}},fetch:fetcher||(async()=>new Response('pixels',{headers:{'content-type':'image/webp'}})),caches:{match:async path=>{for(const entries of cachesByName.values()){const hit=await cacheFor(entries).match(path);if(hit)return hit;}},open:async name=>{if(!cachesByName.has(name))cachesByName.set(name,new Map());return cacheFor(cachesByName.get(name));},keys:async()=>[...cachesByName.keys()],delete:async name=>cachesByName.delete(name)}});
+ return {store,cachesByName,async warm(){let done;handlers.message({data:'warm-guide-photos',waitUntil:p=>{done=p;}});await done;},async request(path){let response;const pending=[];handlers.fetch({request:{url:path.startsWith('https:')?path:'https://boredone.test'+path,method:'GET',mode:'cors',destination:path.startsWith('https:')?'image':''},respondWith:p=>{response=p;},waitUntil:p=>pending.push(p)});const result=await response;await Promise.all(pending);return result;},async activate(){let done;handlers.activate({waitUntil:p=>{done=p;}});await done;}};
 }
 const previews=JSON.parse(readFileSync(new URL('../src/data/photo-previews.json',import.meta.url)));
 const paths=[...new Set(Object.values(previews.photos).map(p=>p.card))];
@@ -60,10 +60,10 @@ const guidePath='/guide-photos/'+readdirSync(new URL('../public/guide-photos/',i
 test('critical install excludes optional guide photographs but keeps the map atlas',async()=>{
  let source,install,assets;
  offlineShellPlugin().generateBundle.call({emitFile:file=>{source=file.source;}},{},{'assets/app.js':{}});
- vm.runInNewContext(source,{URL,self:{location:{origin:'https://boredone.test'},addEventListener:(type,fn)=>{if(type==='install')install=fn;},skipWaiting:()=>{}},caches:{open:async()=>({addAll:async paths=>{assets=[...paths];}})}});
+ vm.runInNewContext(source,{URL,Response,self:{location:{origin:'https://boredone.test'},addEventListener:(type,fn)=>{if(type==='install')install=fn;},skipWaiting:()=>{}},caches:{open:async()=>({addAll:async paths=>{assets=[...paths];}})}});
  let done;install({waitUntil:p=>{done=p;}});await done;
  assert.equal(assets.some(path=>path.startsWith('/guide-photos/')),false);
- assert.ok(assets.includes(previews.atlas));assert.ok(assets.includes('/index.html'));
+ assert.ok(assets.includes(previews.atlas));assert.ok(assets.includes('/index.html'));assert.equal(assets.some(p=>['/cities.json','/towns.json'].includes(p)),false);
 });
 test('release upgrade preserves legacy guide photos for offline reopening',async()=>{
  const old=new Map([[guidePath,new Response('legacy pixels')]]);
@@ -99,4 +99,39 @@ test('install caches fonts and the default city pack; other packs cache on first
  assert.ok(!assets.includes('/assets/columbus-b.js'));
  for(let i=0;i<2;i++){let response;const pending=[];handlers.fetch({request:{url:'https://boredone.test/assets/columbus-b.js',method:'GET',mode:'cors'},respondWith:p=>{response=p;},waitUntil:p=>pending.push(p)});assert.equal(await(await response).text(),'pack');await Promise.all(pending);}
  assert.equal(fetched,1);
+});
+
+test('viewed Commons images cache across worker restart, are bounded, and reject oversized or failed responses',async()=>{
+ const first=photoWorker();
+ const urls=Array.from({length:52},(_,i)=>`https://upload.wikimedia.org/wikipedia/commons/test-${i}.jpg`);
+ await Promise.all(urls.map(url=>first.request(url)));
+ const cache=first.cachesByName.get('boredone-commons-photos-v1');assert.equal(cache.size,48);
+ const reopened=photoWorker({initialCaches:[['boredone-commons-photos-v1',cache]],fetcher:async()=>{throw Error('offline')}});
+ assert.equal(await(await reopened.request(urls.at(-1))).text(),'pixels');
+ for(const response of [new Response('failure',{status:503}),new Response('html',{headers:{'content-type':'text/html'}}),new Response(new Uint8Array(2000001),{headers:{'content-type':'image/jpeg'}})]){
+  const rejected=photoWorker({fetcher:async()=>response});await rejected.request(urls[0]);assert.equal(rejected.cachesByName.get('boredone-commons-photos-v1').size,0);
+ }
+});
+
+for(const directoryPath of ['/cities.json','/towns.json'])test(`versioned ${directoryPath} preserves old offline search until a successful replacement`,async()=>{
+ const oldData=JSON.stringify([['1','Old town','Old town','Region','US',40,-80,6000]]),newData=JSON.stringify([['2','New town','New town','Region','US',41,-80,6000]]);
+ let source;const handlers={},entries=new Map([[directoryPath,new Response(oldData)]]);
+ offlineShellPlugin().generateBundle.call({emitFile:file=>{source=file.source;}},{},{'assets/app.js':{}});
+ const key=value=>{const u=new URL(typeof value==='string'?value:value.url,'https://boredone.test');return u.pathname+u.search;};
+ let online=false,writesFail=false,requests=0,invalid=false;
+ const cache={match:async k=>entries.get(key(k))?.clone(),keys:async()=>[...entries.keys()].map(k=>({url:'https://boredone.test'+k})),delete:async k=>entries.delete(key(k)),put:async(k,r)=>{if(writesFail)throw Error('quota');entries.set(key(k),r);}};
+ vm.runInNewContext(source,{URL,Response,self:{location:{origin:'https://boredone.test'},addEventListener:(name,fn)=>{handlers[name]=fn;}},caches:{open:async()=>cache},fetch:async()=>{requests++;if(!online)throw Error('offline');return new Response(invalid?'<html>Unavailable</html>':newData);}});
+ async function request(version){let response;const pending=[];handlers.fetch({request:{url:'https://boredone.test'+directoryPath+'?v='+version,method:'GET'},respondWith:p=>{response=p;},waitUntil:p=>pending.push(p)});assert.equal(pending.length,1,'lifetime registered synchronously');const result=await response;await Promise.all(pending);return result.text();}
+ assert.equal(await request('new'),oldData);assert.equal(entries.size,1);
+ online=true;invalid=true;assert.equal(await request('new'),oldData);assert.ok(entries.has(directoryPath),'HTTP200 HTML cannot replace working offline search');assert.equal(await request('new'),oldData);assert.equal(requests,3,'invalid response is not cached and retry fetches again');
+ invalid=false;writesFail=true;assert.equal(await request('new'),newData);assert.ok(entries.has(directoryPath),'quota failure keeps prior offline directory');
+ writesFail=false;assert.equal(await request('new'),newData);assert.deepEqual([...entries.keys()],[directoryPath+'?v=new']);
+ const count=requests;online=false;assert.equal(await request('new'),newData);assert.equal(requests,count,'current version remains cache-first offline');
+ entries.set(directoryPath+'?v=new',new Response('<html>old poison</html>'));entries.set(directoryPath+'?v=older',new Response(oldData));entries.set(directoryPath+'?v=broken-old',new Response('[]'));
+ assert.equal(await request('new'),oldData,'invalid current and older hits cannot hide a valid fallback');assert.equal(entries.has(directoryPath+'?v=new'),false);assert.equal(entries.has(directoryPath+'?v=broken-old'),false);
+ online=true;assert.equal(await request('new'),newData);assert.deepEqual([...entries.keys()],[directoryPath+'?v=new']);
+ const otherPath=directoryPath==='/cities.json'?'/towns.json':'/cities.json';
+ entries.set(otherPath+'?v=keep',new Response(oldData));entries.delete(directoryPath+'?v=new');online=false;
+ await assert.rejects(request('missing'),'one directory must never fall back to the other');
+ online=true;assert.equal(await request('replacement'),newData);assert.ok(entries.has(otherPath+'?v=keep'),'replacing one directory preserves the other');
 });

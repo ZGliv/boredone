@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {distanceKm, flightMs, tileAt, tilesBetween} from '../src/map/flight.js';
+import {distanceKm, flightMs, tileAt, tilesBetween, flightTiles} from '../src/map/flight.js';
 
 const pittsburgh = {lat: 40.44, lng: -80}, columbus = {lat: 39.9612, lng: -82.9988};
 
@@ -27,4 +27,27 @@ test('a flight warms the box between the two cities at each zoom, and no more', 
   }
   assert.ok(tiles.length < 30);
   assert.equal(tilesBetween(columbus, columbus, [13], 1).length, 9);
+});
+
+
+test('intercontinental flight warming is bounded to destination tiles', () => {
+  const lisbon = {lat: 38.73, lng: -9.15}, tokyo = {lat: 35.69, lng: 139.69};
+  const tiles = flightTiles(lisbon, tokyo);
+  assert.equal(tiles.length, 20);
+  for (const tile of tiles) {
+    const target = tileAt(tokyo, tile.z);
+    assert.ok(Math.abs(tile.x - target.x) <= 1 && Math.abs(tile.y - target.y) <= 1);
+  }
+  assert.ok(flightTiles(pittsburgh, columbus).length <= 48);
+});
+
+
+test('a short date-line crossing never warms a world-spanning rectangle', () => {
+  for (const lat of [0, 80]) {
+    const to = {lat, lng: -179.5};
+    const tiles = flightTiles({lat, lng: 179.5}, to);
+    assert.equal(tiles.length, 20);
+    assert.equal(tiles.filter(t => t.z >= 12).length, 18);
+    for (const tile of tiles) assert.ok(Math.abs(tile.x - tileAt(to, tile.z).x) <= 1);
+  }
 });

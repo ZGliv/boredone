@@ -1,5 +1,5 @@
 import {distance, editorialFreshness} from './recommendations.js';
-import {normalizeKind, venueGroup} from './venues.js';
+import {normalizeKind, venueGroup, isBikeShareStation, VENUE_GROUPS} from './venues.js';
 import {placeKind} from './exploration.js';
 import {isSuppressedVenue} from './venueCorrections.js';
 import {sameVenue} from './cityBoard.js';
@@ -129,7 +129,7 @@ function saveClock(source, today, wk, late){
  return {boost:0};
 }
 
-export function decideTonight({saves=[], places=[], events=[], outings=[], context={}, exclude=[], seed=0}={}){
+export function decideTonight({saves=[], places=[], events=[], outings=[], context={}, exclude=[], seed=0, family='all'}={}){
  const {ms:now, offset}=parseNow(context.now);
  // Two clocks: the calendar date (for "saved yesterday", "you went today")
  // and the session day, which runs until 5 am (for what counts as tonight).
@@ -297,7 +297,7 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
 
  // 3. Places: open discovery, never the closed or the ones you disliked.
  for(const place of placeById.values()){
-  if(savedPlaceIds.has(place.id)||!hasCoords(place)||isSuppressedVenue(place, now))continue;
+  if(savedPlaceIds.has(place.id)||!hasCoords(place)||isSuppressedVenue(place, now)||isBikeShareStation(place))continue;
   const facts=placeFacts(place, false);if(!facts)continue;
   let score=facts.score;
   if(!historyOf(place)&&visits.size)score+=5;
@@ -305,29 +305,35 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
   candidates.push({key:`place:${place.id}`, raw:place.id, kind:'place', place, score, reasons, group:facts.group});
  }
 
+ // Count eligible options before skip/wrap. Events keep their own family;
+ // a venue attached to an event does not turn it into a new place suggestion.
+ const familyCounts = {};
+ for (const c of candidates) familyCounts[c.group] = (familyCounts[c.group] || 0) + 1;
+ const selectedFamily = Object.hasOwn(VENUE_GROUPS, family) || family === 'event' ? family : 'all';
+ const eligible = selectedFamily === 'all' ? candidates : candidates.filter(c => c.group === selectedFamily);
  // Seeded jitter (0-4 points) breaks near-ties so "Three more" feels fresh,
  // but never lifts a place above a save (saves start 100 points ahead).
- for(const c of candidates)c.score=Math.round((c.score+unit(seed,c.key)*4)*100)/100;
+ for(const c of eligible)c.score=Math.round((c.score+unit(seed,c.key)*4)*100)/100;
  const rank=(a,b)=>b.score-a.score||a.key.localeCompare(b.key);
- candidates.sort(rank);
+ eligible.sort(rank);
 
  const excluded=new Set((exclude||[]).map(String));
  const isExcluded=c=>excluded.has(c.key)||excluded.has(String(c.raw));
- const fresh=candidates.filter(c=>!isExcluded(c));
- const want=Math.min(3,candidates.length);
+ const fresh=eligible.filter(c=>!isExcluded(c));
+ const want=Math.min(3,eligible.length);
  const chosen=choose(fresh, want);
  const wrapped=chosen.length<want;
- if(wrapped)chosen.push(...choose(candidates.filter(c=>isExcluded(c)), want-chosen.length, chosen));
+ if(wrapped)chosen.push(...choose(eligible.filter(c=>isExcluded(c)), want-chosen.length, chosen));
  const picks=chosen.map(({key,kind,save,place,event,score,reasons})=>({id:key, kind, ...(save?{save}:{}), ...(place?{place}:{}), ...(event?{event}:{}), score, reasons:reasons.slice(0,3)}));
 
  if(passed)notes.push(`${passed} save${passed===1?' has':'s have'} passed ${passed===1?'its':'their'} date and ${passed===1?'was':'were'} left out (still in your saves).`);
  if(tooFar)notes.push(`${tooFar} option${tooFar===1?' is':'s are'} beyond your distance limit.`);
  if(unlocatedOut)notes.push(`${unlocatedOut} event${unlocatedOut===1?' has':'s have'} no map location, so ${unlocatedOut===1?'it was':'they were'} left out under your distance limit.`);
  if(unlocated&&picks.some(p=>p.kind==='event'&&!p.reasons.some(r=>/ away$/.test(r))))notes.push('Some events have no map location, so their distance is unknown.');
- const summary=!candidates.length?'Nothing fits tonight yet. Save a few things or widen the distance.':
-  wrapped?`You've seen all ${candidates.length} options, so these start over from the top.`:
-  `${picks.length} of ${candidates.length} option${candidates.length===1?'':'s'} for tonight.`;
- return {picks, pool:candidates.length, explain:{summary, wrapped, notes}};
+ const summary=!eligible.length?'Nothing fits tonight yet. Save a few things or widen the distance.':
+  wrapped?`You've seen all ${eligible.length} option${eligible.length === 1 ? '' : 's'}, so these start over from the top.`:
+  `${picks.length} of ${eligible.length} option${eligible.length===1?'':'s'} for tonight.`;
+ return {picks, pool:eligible.length, family:selectedFamily, familyCounts, totalPool:candidates.length, explain:{summary, wrapped, notes}};
 }
 
 // Greedy variety: each repeat of a group costs 12 points and each repeat of a

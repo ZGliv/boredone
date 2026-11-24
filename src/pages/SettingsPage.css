@@ -17,3 +17,8 @@
 .settings-list.settings-sources a { color: var(--muted); }
 .settings-version { margin-top: var(--s6); color: var(--faint); font-size: var(--text-xs); }
 .settings .account-panel h2 { margin: var(--s4) 0 0; }
+
+.settings-recovery, .settings-retained p { max-width: 60ch; color: var(--muted); font-size: var(--text-sm); line-height: 1.5; }
+.settings-recovery { margin: var(--s4) 0 0; }
+.settings-retained { margin-top: var(--s4); }
+.settings-retained p { margin-bottom: var(--s2); }

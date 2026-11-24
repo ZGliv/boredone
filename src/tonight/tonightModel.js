@@ -4,8 +4,8 @@ import { sameVenue } from "../cityBoard.js";
 import { placeForOuting } from "../city/cityPlaces.js";
 import { distanceText, placeLine } from "../city/placeText.js";
 import { distance } from "../recommendations.js";
-import { makeOuting, validateOuting } from "../model.js";
-import { saveToPlan } from "../saves.js";
+import { makeOuting, validateOuting, nightDate } from "../model.js";
+import { makeSave, saveToPlan } from "../saves.js";
 import { normalizeKind } from "../venues.js";
 
 const RESET_HOURS = 5;
@@ -22,6 +22,26 @@ export const ENERGY = [
   { value: "high", label: "Up for it" },
 ];
 
+export const OUTING_TYPES = [
+  { value: 'food', label: 'Food' }, { value: 'coffee', label: 'Coffee' },
+  { value: 'drinks', label: 'Drinks' }, { value: 'outdoors', label: 'Outdoors' },
+  { value: 'culture', label: 'Arts & culture' }, { value: 'play', label: 'Activities' },
+  { value: 'event', label: 'Events' },
+];
+export function outingTypeOptions(result) {
+  return [{ value: 'all', label: 'All types', count: result?.totalPool || 0 },
+    ...OUTING_TYPES.filter(type => result?.familyCounts?.[type.value] > 0)
+      .map(type => ({ ...type, count: result.familyCounts[type.value] }))];
+}
+// Saving is a bookmark, not a dated plan. Only an actual discovery place is
+// eligible; event wrappers and unresolved sources must keep their own flow.
+export function saveFromPick(pick, { outings = [], places = [], placeById = new Map(), now = new Date() } = {}) {
+  if (pick?.kind !== 'place' || !pick.place?.id) return null;
+  if (outings.some(o => ['saved', 'planned', 'visited'].includes(o.status) &&
+    (o.place?.id === pick.place.id || placeForOuting(o, places, placeById)?.id === pick.place.id))) return null;
+  return makeSave({ place: pick.place, now });
+}
+
 const pad = (n) => String(n).padStart(2, "0");
 // "2026-11-13T18:10:00-05:00": a local wall-clock time with its offset.
 export function isoWithOffset(date) {
@@ -37,8 +57,7 @@ export function tonightEnd(now) {
 }
 // The calendar day a plan made now belongs to: before 5 am it is still last night.
 export function sessionDate(now) {
-  const day = new Date(now.getTime() - RESET_HOURS * 3600000);
-  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+  return nightDate(now);
 }
 
 export function tonightContext({ now, location = null, companions = null, energy = null }) {
@@ -151,8 +170,10 @@ export function pickDay(pick, now = new Date()) {
 // re-read from `outings`: null when it is gone, already done, or has no place
 // to go to yet.
 export function planFromPick(pick, { outings = [], now = new Date(), places = [], placeById = new Map() } = {}) {
-  const day = pickDay(pick, now), stamp = now.toISOString();
-  const live = pick.save ? outings.find((o) => o?.id === pick.save.id) : null;
+  const stamp = now.toISOString();
+  const live = pick.save ? outings.find((o) => o?.id === pick.save.id)
+    : pick.kind === 'place' && pick.place ? saveForPlace(pick.place, outings.filter(o => o.status === 'saved'), places, placeById) : null;
+  const day = pickDay(live ? { ...pick, save: live } : pick, now);
   if (pick.save && (!live || !["saved", "planned"].includes(live.status))) return null;
   const standing = planFor(live ? { ...pick, save: live } : pick, outings, { places, placeById });
   if (standing) return standing.planDate === day ? standing : validateOuting({ ...standing, planDate: day, updatedAt: stamp });

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { mergeOutings } from "../model";
 import { download } from "./routes";
+import { exactJournalJSON } from "../journalRecovery.js";
+import { localDate } from "../model.js";
 
 // Exporting the journal to a JSON file and merging one back in.
 export default function useBackup({ store, account, journal, setMessage }) {
@@ -15,14 +17,25 @@ export default function useBackup({ store, account, journal, setMessage }) {
       setStorageError(e.message);
     }
   }
+  async function exportOriginal() {
+    try {
+      const retained = journal.recovery ? { original: journal.recovery.original } : await store.readRetainedOriginal();
+      if (!retained) throw Error('No retained original was found. Nothing changed.');
+      exactJournalJSON(retained.original);
+      download({ app: 'boredone-recovery-original', version: 1, ...retained }, Infinity, `boredone-original-${localDate()}.json`);
+      setMessage('Original data downloaded');
+    } catch (e) { setStorageError(e.message); }
+  }
   async function importFile(event) {
     const file = event.target.files[0];
     event.target.value = "";
     if (!file) return;
+    const recovery = !account?.owner ? journal.recovery : null;
     try {
       if (file.size > store.backupLimit)
         throw new Error(`Backup is over ${store.backupLimit/1024/1024} MB.`);
       const incoming = store.validateBackup(JSON.parse(await file.text()));
+      if (recovery) { setStorageError(''); setImporting({ incoming, count: incoming.length, recovery }); return; }
       if(account?.owner){setImporting({incoming,count:incoming.length});return;}
       const preview = mergeOutings(libraryRef.current.outings, incoming);
       setImporting({
@@ -42,6 +55,10 @@ export default function useBackup({ store, account, journal, setMessage }) {
   async function restore() {
     setImportBusy(true);
     try {
+      if (importing.recovery) {
+        await journal.recover(importing.incoming, importing.recovery);
+        setImporting(null); setMessage('Journal restored. Original retained on this device.'); return;
+      }
       if(account?.owner){
         const result=await store.importLegacy(importing.incoming,libraryRef.current.revision);
         await load();setImporting(null);setStorageError('');setMessage(`Imported ${result.imported.added}`);return;
@@ -60,5 +77,5 @@ export default function useBackup({ store, account, journal, setMessage }) {
       setImportBusy(false);
     }
   }
-  return { importing, setImporting, importBusy, exportJournal, importFile, restore };
+  return { importing, setImporting, importBusy, exportJournal, exportOriginal, importFile, restore };
 }

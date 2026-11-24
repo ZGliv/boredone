@@ -84,8 +84,8 @@ export function drawPhotoPin(name, pixelRatio, atlas) {
   if (spec.selected) disc(ctx, c, r - width + 0.25, NIGHT);
 
   // The photo, clipped to a circle inside the ring, from its 96 px atlas cell.
-  const cw = image.naturalWidth / columns, ch = image.naturalHeight / rows;
-  const sx = (spec.cell % columns) * cw, sy = Math.floor(spec.cell / columns) * ch;
+  const cw = atlas.crop ? Math.min(image.naturalWidth,image.naturalHeight) : image.naturalWidth / columns, ch = atlas.crop ? cw : image.naturalHeight / rows;
+  const sx = atlas.crop ? (image.naturalWidth-cw)/2 : (spec.cell % columns) * cw, sy = atlas.crop ? (image.naturalHeight-ch)/2 : Math.floor(spec.cell / columns) * ch;
   const inner = r - width - (spec.selected ? 1 : 0);
   ctx.save();
   ctx.beginPath();
