@@ -15,6 +15,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { distanceM, normalizeName } from "../../src/cityBoard.js";
 import { ALBUM_KINDS } from "../../src/album/kinds.js";
 
+// The few HTML codes left in guide text.
+const ENTITIES = { amp: "&", quot: "\"", nbsp: " ", ndash: "–", mdash: "—", aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", ntilde: "ñ", auml: "ä", ouml: "ö", uuml: "ü" };
+
 const [dir, mode, ...names] = process.argv.slice(2);
 const MODEL = "claude-haiku-5-5", RADIUS_KM = 30, MAX_CANDIDATES = 320, MIN_ALBUM = 8;
 const PICKS = join(dir, "picks.jsonl"), BATCHES = join(dir, "batches.json");
@@ -134,7 +137,8 @@ function dedupe(rows, taken = []) {
 }
 function write() {
   const out = new URL("../../public/albums/", import.meta.url).pathname;
-  const directory = JSON.parse(readFileSync(new URL("../../public/cities.json", import.meta.url)));
+  // Cities first, then the app's directory of smaller towns.
+  const directory = ["cities", "towns"].flatMap((name) => JSON.parse(readFileSync(new URL(`../../public/${name}.json`, import.meta.url))));
   const near = new Map();
   for (const row of directory) { const key = `${Math.round(row[5])},${Math.round(row[6])}`; if (!near.has(key)) near.set(key, []); near.get(key).push(row); }
   const place = (city, name) => {
@@ -143,6 +147,7 @@ function write() {
     const same = around.filter((r) => [r.row[1], r.row[2]].some((n) => normalizeName(n) === normalizeName(name))).sort((a, b) => b.row[7] - a.row[7])[0];
     return (same || around.sort((a, b) => a.km - b.km)[0])?.row || null;
   };
+  const plain = (text) => text.replace(/&shy;/g, "").replace(/&([a-z]+);/gi, (code, name) => ENTITIES[name] || code);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const index = [], used = new Set();
@@ -163,7 +168,7 @@ function write() {
       let key = r.q || normalizeName(r.n).replace(/ /g, "-").slice(0, 48) || `p${Math.round(r.lat * 1e4)}x${Math.round(r.lng * 1e4)}`;
       while (keys.has(key)) key += "-2";
       keys.add(key);
-      return { i: key, n: r.n.replace(/\s*\((?:sic|closed)\)/gi, ""), k: r.k, s: r.s, t: r.t || undefined, lat: Number(r.lat.toFixed(5)), lng: Number(r.lng.toFixed(5)), a: r.a, u: r.u };
+      return { i: key, n: plain(r.n).replace(/\s*\((?:sic|closed)\)/gi, ""), k: r.k, s: r.s, t: r.t ? plain(r.t) : undefined, lat: Number(r.lat.toFixed(5)), lng: Number(r.lng.toFixed(5)), a: r.a ? plain(r.a) : undefined, u: r.u };
     };
     const head = { id, name, region: spot?.[3] || city.in[0] || "", country: spot?.[4] || "", lat: Number(city.lat.toFixed(4)), lng: Number(city.lng.toFixed(4)) };
     writeFileSync(join(out, `${id}.json`), JSON.stringify({ ...head, guide: p.title, places: album.map(stamp), spares: spares.map(stamp) }));
