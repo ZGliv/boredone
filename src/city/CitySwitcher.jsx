@@ -5,6 +5,8 @@ import { placeLine } from "./placeText.js";
 import { photoCredit } from './placePhotos.js';
 import { validArticleUrl } from './worldImagery.js';
 import { loadDirectory, loadTowns, availableTowns, searchCityDirectories, nearbyCities, surpriseCities, cityLocationLabel, SMALL_TOWN_DOWNLOAD_MB } from './worldCities.js';
+import { albumRowFor } from '../album/album.js';
+import { loadAlbumIndex } from '../album/albumData.js';
 import './citySearch.css';
 
 export default function CitySwitcher({ cities, cityId, onChange, onOpen, className = "" }) {
@@ -28,6 +30,10 @@ export function CitySearch({ cities, cityId, onChange, onClose, places = null, s
     loadDirectory().then(data => { if (active) setRows(data); }, () => { if (active) setError('City search is unavailable. Available guides still work; other cities need a connection.'); });
     return () => { active = false; };
   }, [attempt]);
+  const [albums, setAlbums] = useState(null);
+  useEffect(() => { let live = true; loadAlbumIndex().then(rows => { if (live) setAlbums(rows); }, () => {}); return () => { live = false; }; }, []);
+  // What you get for picking a city: the size of its album.
+  const offer = city => { const row = albumRowFor(city, albums); return row ? `${row[6]} stamps` : albums ? 'Short list from the map' : ''; };
   const [towns, setTowns] = useState(availableTowns), [townAttempt, setTownAttempt] = useState(0);
   const [townLoading, setTownLoading] = useState(false), [townError, setTownError] = useState('');
   useEffect(() => {
@@ -59,7 +65,7 @@ export function CitySearch({ cities, cityId, onChange, onClose, places = null, s
       {found.map(place => <Row key={place.id} lead={<PlaceThumb place={place} state={states?.get(place.id)} size={40} />} title={place.name} detail={placeLine(place)} onClick={() => { onPlace?.(place); onClose(); }} />)}
       <h3 className="t-caps">Cities</h3>
     </section>}
-    <p className="city-search-note">Choose a new city to download a nearby guide for offline use. Up to 360 places per area; pan the map to find more. Coverage varies.</p>
+    <p className="city-search-note">Every city has a list to finish. Bigger cities have up to 50 stamps, small towns fewer.</p>
     {error && <p className="page-status" role="alert">{error}<button onClick={() => setAttempt(n => n + 1)}>Retry</button></p>}
     {!searching && <div className="town-search-option city-browse-options">
       {current && <button type="button" disabled={!rows && !towns} aria-expanded={around} aria-controls="nearby-city-results" onClick={()=>{setAround(value=>!value);setSomewhere(false);}}>{around ? 'Show recent cities' : `Explore around ${current.name}`}</button>}
@@ -69,7 +75,7 @@ export function CitySearch({ cities, cityId, onChange, onClose, places = null, s
     {searching ? <div aria-live="polite">
       {!rows && !error && <p className="page-status">Loading city search…</p>}
       {rows && !results.length && <p className="page-status">{towns ? 'No matches found. Try another spelling, region or nearby town.' : 'No matching cities in the standard search.'}</p>}
-      {results.map(city => <Row key={city.id} title={city.name} detail={`${city.detail}${city.nearby ? ' · Download nearby guide' : ' · Included guide'}`} onClick={() => choose(city)} />)}
+      {results.map(city => <Row key={city.id} title={city.name} detail={[city.detail, offer(city)].filter(Boolean).join(' · ')} onClick={() => choose(city)} />)}
       {!towns && rows && <div className="town-search-option">
         <button type="button" disabled={townLoading} onClick={() => setTownAttempt(n => n + 1)}>{townLoading ? 'Loading smaller towns…' : townError ? 'Retry smaller towns' : 'Search smaller towns'}</button>
         <p className="city-search-note">About {SMALL_TOWN_DOWNLOAD_MB} MB to download. Adds smaller towns worldwide; coverage varies.</p>
@@ -77,16 +83,16 @@ export function CitySearch({ cities, cityId, onChange, onClose, places = null, s
       </div>}
       {towns && <p className="city-search-note">Smaller towns included.</p>}
     </div> : somewhere ? <div id="new-city-results" aria-live="polite">
-      <p className="city-search-note">{suggestions.length ? <>{suggestions.length === 3 ? 'Three places to explore' : `${suggestions.length} ${suggestions.length === 1 ? 'place' : 'places'} to explore`}. Pick a location to download its nearby guide; coverage varies.</> : 'No other places found in the loaded directory.'}</p>
-      {suggestions.map(city=><Row key={city.id} title={city.name} detail={`${cityLocationLabel(city)} · ${city.nearby ? 'Download nearby guide' : 'Included guide'}`} onClick={()=>choose(city)} />)}
+      <p className="city-search-note">{suggestions.length ? <>{suggestions.length === 3 ? 'Three places to explore' : `${suggestions.length} ${suggestions.length === 1 ? 'place' : 'places'} to explore`}. Pick one to open its list.</> : 'No other places found in the loaded directory.'}</p>
+      {suggestions.map(city=><Row key={city.id} title={city.name} detail={[cityLocationLabel(city), offer(city)].filter(Boolean).join(' · ')} onClick={()=>choose(city)} />)}
       {!suggestions.length && <p className="page-status">Try searching a city or country instead.</p>}
       <div className="town-search-option"><button type="button" onClick={()=>setSomewhere(false)}>Show recent cities</button></div>
     </div> : around ? <div id="nearby-city-results" aria-live="polite">
-      <p className="city-search-note">Around {current?.name} · 5–50 km in a straight line. Select a location to explore its guide; coverage varies.</p>
+      <p className="city-search-note">Around {current?.name} · 5–50 km in a straight line.</p>
       {nearby.map(({city,distanceKm})=><Row key={city.id} title={city.name} detail={`${city.detail} · ${distanceKm.toFixed(1)} km away`} onClick={()=>choose(city)} />)}
       {!nearby.length && <p className="page-status">No locations found 5–50 km from here in the loaded directory. Try searching a region or another city.</p>}
     </div> : <>
-      {cities.map(city => <Row key={city.id} title={city.name} detail={city.nearby ? `${city.detail} · ${city.guideAvailability === 'downloaded' ? 'Downloaded guide' : city.guideAvailability === 'session' ? 'This session only' : 'Download again'}` : 'Included guide'} aria-current={city.id === cityId || undefined}
+      {cities.map(city => <Row key={city.id} title={city.name} detail={[city.detail, offer(city)].filter(Boolean).join(' · ')} aria-current={city.id === cityId || undefined}
         trail={city.id === cityId ? <Icon name="check" size={20} className="city-current" label="Current city" /> : null} onClick={() => choose(city)} />)}
       {cities.some(city=>city.nearby) && <p className="city-search-note">Up to 8 downloaded guides are kept on this device; larger guides may reduce that number. Saved places stay in your journal.</p>}
       <p className="city-search-note">{towns ? "Search includes cities and smaller towns." : `Search covers ${rows ? rows.length.toLocaleString() : "70,000+"} cities and towns. Search smaller towns for more locations.`} Some settlements may be missing. City names: <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a>.</p>

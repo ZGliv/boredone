@@ -30,7 +30,7 @@ test('captured named Point viewpoints enter guides while generic attractions and
 test('viewpoints retain Outdoors labels, saved identity and Tonight eligibility',()=>{
  const places=selectAreaPlaces(features,lisbon,360);
  assert.equal(venueGroup('viewpoint'),'outdoors');assert.ok(matchesVenueMood(places[0],'outdoors'));
- assert.equal(kindLabel('viewpoint'),'Viewpoint');assert.equal(kindPlural('viewpoint'),'viewpoints');assert.equal(kindIcon('viewpoint'),'tree');
+ assert.equal(kindLabel('viewpoint'),'Viewpoint');assert.equal(kindPlural('viewpoint'),'viewpoints');assert.equal(kindIcon('viewpoint'),'peak');
  assert.deepEqual(makeBoard({cityId:'lisbon',edition:'fixture',places}).kinds,['viewpoint']);
  const result=decideTonight({places,family:'outdoors',seed:1,context:{now:'2026-11-15T18:00:00+00:00',location:lisbon}});
  assert.equal(result.pool,3);assert.ok(result.picks.every(p=>p.place.category==='viewpoint'));

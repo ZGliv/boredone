@@ -55,7 +55,7 @@ test("the count line: the Board's count unfiltered, what the filter leaves other
   assert.equal(countLine({ shown: 1, total: 1, done: 0 }), "1 place");
   assert.equal(countLine({ shown: 231, total: 1601, done: 2, filter: { kinds: ["drinks"], state: "all" } }), "231 bars");
   assert.equal(countLine({ shown: 1, total: 1601, filter: { kinds: ["drinks"], state: "all" } }), "1 bar");
-  assert.equal(countLine({ shown: 3, total: 1601, filter: { kinds: ["drinks"], state: "pile" } }), "3 bars on your pile");
+  assert.equal(countLine({ shown: 3, total: 1601, filter: { kinds: ["drinks"], state: "pile" } }), "3 bars saved");
   assert.equal(countLine({ shown: 400, total: 1601, filter: { kinds: ["drinks", "food"], state: "all" } }), "400 places");
   assert.equal(countLine({ shown: 12, total: 1601, filter: { kinds: [], state: "done" } }), "12 done");
   assert.equal(countLine({ shown: 1599, total: 1601, filter: { kinds: [], state: "todo" } }), "1,599 to go");

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { boardProgress } from "../cityBoard.js";
 import { CITY_PACKS, DEFAULT_CITY, packById } from "./packs.js";
-import { cityFromPack, enrichPlaces, placeStates } from "./cityPlaces.js";
+import { cityFromPack, enrichPlaces } from "./cityPlaces.js";
 import { downloadCity, mergeArea, rememberGuide, savedCities, savedGuide, withGuideAvailability, MAX_GUIDE_PLACES, MAX_GUIDE_AREAS, withinCityArea } from "./worldCities.js";
 import { attachImagery, fetchImagery, withGuidePhotos } from './worldImagery.js';
 const KEY = "boredone.city", loaded = new Map(), EMPTY = [];
@@ -32,7 +31,7 @@ export function loadCity(id, { city, signal, refresh = false } = {}) {
   return loaded.get(id);
 }
 
-export default function useCityData(outings) {
+export default function useCityData() {
   const [cityId,setCityIdState]=useState(storedCity),[attempt,setAttempt]=useState(0);
   const [cachedCities,setCachedCities]=useState(savedCities);
   const [worldCities,setWorldCities]=useState(()=>cachedCities);
@@ -109,12 +108,9 @@ export default function useCityData(outings) {
     }catch(error){if(!controller.signal.aborted&&idRef.current===id){setAreaStatus('error');setAreaMessage(error.message||'This area could not be loaded. Your places are still available.');}}
   }
   const current=data.id===cityId?data:{},places=current.places||EMPTY;
-  const placeById=useMemo(()=>new Map(places.map(place=>[place.id,place])),[places]);
-  const states=useMemo(()=>placeStates(places,outings),[places,outings]);
-  const progress=useMemo(()=>current.board?boardProgress(current.board,outings):null,[current.board,outings]);
   const choices=useMemo(()=>withGuideAvailability(worldCities,cachedCities),[worldCities,cachedCities]);
   return {cities:[...CITY_PACKS.map(({id,name,center})=>({id,name,center})),...choices],cityId,setCityId,
     status:data.id===cityId?data.status:'loading',error:data.id===cityId?data.error:'',retry:()=>setAttempt(n=>n+1),
-    city:current.pack||selectedCity,board:current.board||null,places,placeById,states,progress,
+    city:current.pack||selectedCity,places,
     searchArea,areaStatus,areaMessage,photoStatus,retryPhotos:()=>current.guide&&images(cityId,current.guide.areas.at(-1),{cover:!current.guide.cityPhoto,retryPartial:true})};
 }

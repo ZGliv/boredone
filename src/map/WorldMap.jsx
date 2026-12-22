@@ -23,7 +23,7 @@ setWorkerUrl(workerUrl);
 //   places:     the city's places (useApp().places); [] while a city loads
 //   states:     Map id -> "done" | "saved" | "planned"
 //   cityId:     a new id flies the camera to `center`
-//   center:     {lat, lng} of the city
+//   center:     {lat, lng} to look at in that city; zoom: how close
 //   selectedId: highlighted place id, or null
 //   onSelect:   (place | null) => void; null when the map itself is tapped
 //   here:       {lat, lng} of the person, or null; drawn as a small ink dot
@@ -33,7 +33,7 @@ setWorkerUrl(workerUrl);
 //               the flight starts, so it never crosses an empty map
 const CITY_ZOOM = 13.2;
 const MIN_ZOOM = 9;
-const DOT = "#8f8d86";
+const DOT = "#877f61";
 const tone = (done, saved, none) => ["match", ["get", "tone"], "done", done, "saved", saved, none];
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const PIXEL_RATIO = () => Math.max(2, Math.ceil(devicePixelRatio || 1));
@@ -96,7 +96,7 @@ function loadAtlas(url) {
 
 const hereData = (here) => ({ type: "FeatureCollection", features: here ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [here.lng, here.lat] } }] : [] });
 
-export default function WorldMap({ places, states, loading = false, cityId = "", center, selectedId = null, onSelect, onViewport, here = null, focus = null, warmTo = null, padTop = 72, padBottom = 0, className = "" }) {
+export default function WorldMap({ places, states, loading = false, cityId = "", center, zoom = CITY_ZOOM, selectedId = null, onSelect, onViewport, here = null, focus = null, warmTo = null, padTop = 72, padBottom = 0, className = "" }) {
   const root = useRef(null), map = useRef(null), byId = useRef(new Map()), select = useRef(onSelect);
   const [status, setStatus] = useState("loading"), [attempt, setAttempt] = useState(0);
   const hereRef = useRef(here), viewportRef=useRef(onViewport);
@@ -176,7 +176,7 @@ export default function WorldMap({ places, states, loading = false, cityId = "",
     if (!navigator.onLine) { setStatus("error"); return; }
     let instance, timer;
     try {
-      instance = new LibreMap({ container: root.current, style: worldStyle(), center: [center.lng, center.lat], zoom: CITY_ZOOM, minZoom: MIN_ZOOM, maxZoom: 18.5, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, fadeDuration: 160 });
+      instance = new LibreMap({ container: root.current, style: worldStyle(), center: [center.lng, center.lat], zoom, minZoom: MIN_ZOOM, maxZoom: 18.5, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, fadeDuration: 160 });
     } catch { setStatus("error"); return; }
     map.current = instance;
     pendingPhotos.current.clear();
@@ -233,7 +233,7 @@ export default function WorldMap({ places, states, loading = false, cityId = "",
       instance.addSource("places", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "id" });
       // Every place as a quiet dot; a badge, where one fits, sits on top.
       instance.addLayer({ id: "places-dots", type: "circle", source: "places", paint: {
-        "circle-color": tone("#ffc72c", "#6cb6ff", DOT),
+        "circle-color": tone("#205540", "#b8542c", DOT),
         "circle-opacity": tone(0.95, 0.95, 0.42),
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 0.7, 10, 1.3, 13, 2, 16, 2.6],
       } });
@@ -251,8 +251,8 @@ export default function WorldMap({ places, states, loading = false, cityId = "",
         "text-padding": 4,
       }, paint: { "text-color": MAP_COLORS.label, "text-opacity": ["interpolate", ["linear"], ["zoom"], band - 0.4, 0, band, unlessEdge(0.7), 15.4, unlessEdge(0.7), 15.8, 0], "text-halo-color": MAP_COLORS.night, "text-halo-width": 1.6 } }, "places-mine");
       instance.addSource("here", { type: "geojson", data: hereData(hereRef.current) });
-      instance.addLayer({ id: "here-halo", type: "circle", source: "here", paint: { "circle-color": "#f5f3ea", "circle-opacity": 0.14, "circle-radius": 16 } });
-      instance.addLayer({ id: "here-dot", type: "circle", source: "here", paint: { "circle-color": "#f5f3ea", "circle-radius": 5, "circle-stroke-color": MAP_COLORS.night, "circle-stroke-width": 2 } });
+      instance.addLayer({ id: "here-halo", type: "circle", source: "here", paint: { "circle-color": "#205540", "circle-opacity": 0.14, "circle-radius": 16 } });
+      instance.addLayer({ id: "here-dot", type: "circle", source: "here", paint: { "circle-color": "#205540", "circle-radius": 5, "circle-stroke-color": MAP_COLORS.night, "circle-stroke-width": 2 } });
       // The selected place: its larger pill (and photo card), at any zoom,
       // always drawn, pushing neighbouring markers out of its way.
       instance.addLayer({ id: "places-pick", type: "symbol", source: "places", filter: ["==", ["get", "id"], ""], layout: {
@@ -327,7 +327,10 @@ export default function WorldMap({ places, states, loading = false, cityId = "",
     cameraCity.current = cityId;
     const to = [center.lng, center.lat];
     if (from === cityId) {
-      if (instance.loaded() && !flight.current) instance.jumpTo({ center: to, zoom: CITY_ZOOM });
+      // The same city with a better view of it (its list just loaded). A
+      // flight already under way is sent on to the new spot.
+      if (flight.current) { instance.stop(); instance.easeTo({ center: to, zoom, duration: 500 }); }
+      else instance.jumpTo({ center: to, zoom });
       return;
     }
     instance.stop();
@@ -336,15 +339,15 @@ export default function WorldMap({ places, states, loading = false, cityId = "",
       instance.setMinZoom(MIN_ZOOM);
       if (shown.current.leaving) { shown.current = { ...shown.current, leaving: null }; paint(); }
     };
-    if (reducedMotion()) { instance.jumpTo({ center: to, zoom: CITY_ZOOM }); land(); return; }
+    if (reducedMotion()) { instance.jumpTo({ center: to, zoom }); land(); return; }
     const here = instance.getCenter(), km = distanceKm(here, center);
     warm(flightTiles(here, center));
     const token = {};
     flight.current = token;
     instance.setMinZoom(3);
-    instance.flyTo({ center: to, zoom: CITY_ZOOM, curve: 1.5, duration: flightMs(km), essential: true });
+    instance.flyTo({ center: to, zoom, curve: 1.5, duration: flightMs(km), essential: true });
     instance.once("moveend", () => { if (flight.current === token) land(); });
-  }, [cityId, center?.lat, center?.lng]);
+  }, [cityId, center?.lat, center?.lng, zoom]);
 
   useEffect(() => {
     const instance = map.current;

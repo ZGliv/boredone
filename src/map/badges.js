@@ -7,17 +7,17 @@
 import { ICONS, kindIcon } from "../ui/icons.js";
 import { fitText, parseBadgeName, parseLabelName, parsePhotoName } from "./markers.js";
 
-const NIGHT = "#101010";
-const CREAM = "#f5f3ea";
+const NIGHT = "#17382b";
+const CREAM = "#fffdf0";
 const TONES = {
-  done: { fill: "#ffc72c", ink: "#221a00", ring: NIGHT },
-  saved: { fill: "#6cb6ff", ink: "#04213d", ring: NIGHT },
-  none: { fill: "#e4e0d3", ink: "#17181a", ring: NIGHT },
+  done: { fill: "#205540", ink: "#fffdf0", ring: CREAM },
+  saved: { fill: "#b8542c", ink: "#fffdf0", ring: CREAM },
+  none: { fill: "#fffdf0", ink: "#17382b", ring: "#b9b18c" },
 };
-// The ring around a photo: cream like the old app, gold when done, blue when saved.
-const PHOTO_RING = { done: "#ffc72c", saved: "#6cb6ff", none: CREAM };
+// The ring around a photo: cream like the old app, green when done, rust when saved.
+const PHOTO_RING = { done: "#205540", saved: "#b8542c", none: CREAM };
 // Geometry in CSS px. size is the image; a photo pin keeps `shadow` px of it
-// for a soft drop shadow so it lifts off the night map.
+// for a soft drop shadow so it lifts off the map.
 export const BADGE = { size: 28, icon: 16, stroke: 2 };
 export const PICK = { size: 46, icon: 24, stroke: 1.8 };
 // Photo cards (far out), name pills (close in) and photo cards over a pill.
@@ -47,8 +47,8 @@ export function drawBadge(name, pixelRatio) {
   if (spec.selected) {
     // A cream ring, then a hairline of night so it reads on any tile.
     disc(ctx, c, c - 0.5, NIGHT);
-    disc(ctx, c, c - 1.5, "#f5f3ea");
-    disc(ctx, c, c - 4.5, spec.tone === "none" ? "#f5f3ea" : tone.fill);
+    disc(ctx, c, c - 1.5, CREAM);
+    disc(ctx, c, c - 4.5, spec.tone === "none" ? CREAM : tone.fill);
     if (spec.tone === "none") ring(ctx, c, c - 4.5, NIGHT, 1);
   } else {
     disc(ctx, c, c - 0.5, tone.ring);
@@ -87,7 +87,7 @@ export function drawPhotoPin(name, pixelRatio, atlas) {
 }
 
 // A name pill for a label name (markers.js labelName): kind icon and the
-// place's short name on cream, gold when done, blue when saved, with a small
+// place's short name on cream, green when done, rust when saved, with a small
 // pointer under it; with `photo`, the place's photo as a card above the pill.
 // place: {name, category}; photo: {image, cell?, columns?, rows?} or null.
 // Null when the name is not ours, or it asks for a photo there is none of.
@@ -113,13 +113,13 @@ export function drawLabel(name, pixelRatio, place, photo = null) {
   // The pill and its pointer as one shape, so the shadow and outline are one.
   ctx.save();
   shape(ctx, left, top, pillW, pill.h, pill.h / 2, POINTER);
-  ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
+  ctx.shadowColor = "rgba(23,56,43,0.3)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
   ctx.fillStyle = tone.fill;
   ctx.fill();
   ctx.restore();
   shape(ctx, left, top, pillW, pill.h, pill.h / 2, POINTER);
   ctx.lineWidth = spec.selected ? 2 : 1;
-  ctx.strokeStyle = spec.selected ? (spec.tone === "none" ? NIGHT : CREAM) : "rgba(8,8,8,0.55)";
+  ctx.strokeStyle = spec.selected ? (spec.tone === "none" ? NIGHT : CREAM) : "rgba(23,56,43,0.22)";
   ctx.stroke();
   // Kind icon, then the name, both in the pill's ink.
   const iconX = left + pill.padX, mid = top + pill.h / 2;
@@ -153,7 +153,7 @@ function photoSource(image, cell) {
 function card(ctx, x, y, w, h, radius, ringWidth, colour, src, pointer) {
   ctx.save();
   shape(ctx, x, y, w, h, radius, pointer ? POINTER : 0);
-  ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = 5; ctx.shadowOffsetY = 1.5;
+  ctx.shadowColor = "rgba(23,56,43,0.35)"; ctx.shadowBlur = 5; ctx.shadowOffsetY = 1.5;
   ctx.fillStyle = colour;
   ctx.fill();
   ctx.restore();

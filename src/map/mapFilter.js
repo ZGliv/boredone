@@ -20,7 +20,7 @@ export const KIND_FILTERS = [
 export const STATE_FILTERS = [
   { id: "all", label: "All" },
   { id: "done", label: "Done" },
-  { id: "pile", label: "On pile" },
+  { id: "pile", label: "Saved" },
   { id: "todo", label: "Not yet" },
 ];
 export const NO_FILTER = Object.freeze({ kinds: Object.freeze([]), state: "all" });
@@ -55,10 +55,10 @@ export function filterCounts(places, states = new Map(), filter = NO_FILTER) {
   return { kinds, states: byState };
 }
 
-const STATE_WORDS = { done: "done", pile: "on your pile", todo: "to go" };
+const STATE_WORDS = { done: "done", pile: "saved", todo: "to go" };
 // The one line under the map. With no filter it is the Board's own count
 // (progress.done of progress.total); with one, how many places it leaves.
-//   "1,601 places", "2 of 1,601 done", "231 bars", "3 bars on your pile",
+//   "1,601 places", "2 of 1,601 done", "231 bars", "3 bars saved",
 //   "12 done", "1,599 to go"
 export function countLine({ shown, total, done = 0, filter = NO_FILTER }) {
   const n = (value) => Number(value || 0).toLocaleString("en-US");

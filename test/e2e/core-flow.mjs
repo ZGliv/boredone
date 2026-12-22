@@ -10,9 +10,10 @@
 //   /api/resolve-save  answers with one candidate taken from the caption
 //   /api/events        answers with no events
 //
-// The loop at 390x844: paste a caption in the Pile -> "Is this the place?" ->
-// Yes -> blue on the Map and Board -> in Tonight's three -> Go tonight -> Done
-// -> How was it -> Journal entry -> Board count up, cell gold -> reload: all kept.
+// The loop at 390x844: paste a caption in Saved -> "Is this the place?" ->
+// Yes -> its stamp is saved on the List and shown on the Map -> in Tonight's
+// three -> Go tonight -> I went -> How was it -> the stamp lands with a score
+// -> List and Passport count up -> reload: all kept.
 import { spawn, execSync } from "node:child_process";
 import { mkdirSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -63,26 +64,20 @@ function snapshot() {
     links: pick("a[href]"),
     sheet: pick(".sheet .sheet-title, .sheet [aria-label]:is(section)"),
     mapCanvas: !!document.querySelector(".world-map canvas"),
-    count: pick(".map-count, .board-total").join(" | "),
+    count: pick(".map-count, .album-head h1").join(" | "),
   };
-}
-
-// Board grid cells by colour: gold = done, blue outline = on your pile.
-function gridColours() {
-  const canvas = document.querySelector(".board-grid canvas");
-  if (!canvas) return null;
-  const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
-  let gold = 0, blue = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
-    if (r > 240 && g > 180 && g < 215 && b < 80) gold++;
-    if (r < 130 && g > 160 && b > 230) blue++;
-  }
-  return { gold: gold > 0, blue: blue > 0 };
 }
 
 async function run(chromium, [width, height], out, full) {
   const browser = await chromium.launch();
+  try {
+    await steps(browser, [width, height], out, full);
+  } finally {
+    await browser.close();
+  }
+}
+
+async function steps(browser, [width, height], out, full) {
   const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: "block", locale: "en-US", timezoneId: "America/New_York" });
   await context.route((url) => !url.href.startsWith(ORIGIN), (route) => route.abort());
   const page = await context.newPage();
@@ -107,7 +102,10 @@ async function run(chromium, [width, height], out, full) {
     if (SHOTS) await page.screenshot({ path: join(SHOTS, `e2e-${width}-${String(++shot).padStart(2, "0")}-${step.replace(/\W+/g, "-")}.png`) });
   };
   const tab = (name) => page.locator(`a.tab[href="#${name}"]`).click();
-  const boardCount = async () => Number((await page.locator(".board-done").innerText()).replace(/\D/g, ""));
+  // Saved, Journal and Settings are pages inside the Passport.
+  const inside = async (name) => { await tab("passport"); await page.locator(".passport").waitFor(); await page.locator(".passport-links .row", { hasText: name }).click(); };
+  const stampCount = async () => Number((await page.locator(".album-done").innerText()).replace(/\D/g, ""));
+  const stamp = (name) => page.locator(".stamp-grid button", { hasText: name });
 
   // Load: the map, nothing selected, the city count.
   await page.goto(ORIGIN + "/");
@@ -116,30 +114,32 @@ async function run(chromium, [width, height], out, full) {
   check(!(await page.locator(".place-sheet").count()), "map opened with a place selected");
 
   if (!full) {
-    await tab("pile");
+    await tab("list");
+    await page.locator(".stamp-grid").waitFor();
+    await record("list");
+    await tab("passport");
+    await page.locator(".passport-card").waitFor();
+    await record("passport");
+    await inside("Saved");
     await page.locator(".page-title").waitFor();
-    await record("pile");
-    await tab("board");
-    await page.locator(".board-total").waitFor();
-    await record("board");
-    await tab("journal");
+    await record("saved");
+    await inside("Journal");
     await page.getByRole("heading", { name: "Journal" }).waitFor();
     await record("journal");
     out.push(`page errors: ${errors.length ? errors.join(" | ") : "none"}`, "");
-    await browser.close();
     check(!errors.length, `page errors: ${errors.join(" | ")}`);
     return;
   }
 
-  // Board before: nothing done.
-  await tab("board");
-  await page.locator(".board-total").waitFor();
-  const before = await boardCount();
-  check(before === 0, `board starts at ${before}`);
+  // The list before: nothing done.
+  await tab("list");
+  await page.locator(".stamp-grid").waitFor();
+  const before = await stampCount();
+  check(before === 0, `list starts at ${before}`);
 
-  // 1. Paste a caption in the Pile; the resolver finds the place.
-  await tab("pile");
-  await page.getByRole("button", { name: "Save to pile" }).click();
+  // 1. Paste a caption in Saved; the resolver finds the place.
+  await inside("Saved");
+  await page.getByRole("button", { name: "Save a place" }).click();
   await page.locator("#pile-add-input").fill(CAPTION);
   await record("pile add");
   await page.locator(".pile-add").getByRole("button", { name: "Save" }).click();
@@ -154,19 +154,17 @@ async function run(chromium, [width, height], out, full) {
   await record("pile placed");
   const placeName = (await page.locator(".pile-row-title").first().innerText()).trim();
 
-  // 3. Blue on the Board.
-  await tab("board");
-  await page.locator(".board-grid canvas").waitFor();
-  await page.waitForTimeout(200);
-  const pileGrid = await page.evaluate(gridColours);
-  check(pileGrid?.blue && !pileGrid.gold, `board grid after save: ${JSON.stringify(pileGrid)}`);
-  await record("board with a save");
+  // 3. Its stamp on the List says so; from there, find it on the Map.
+  await tab("list");
+  await stamp("Primanti").waitFor();
+  check(/saved/.test(await stamp("Primanti").getAttribute("aria-label")), "the stamp does not show the save");
+  await record("list with a save");
+  await stamp("Primanti").click();
+  await page.locator(".stamp-sheet").waitFor();
+  await record("stamp");
+  await page.getByRole("button", { name: "Show on map" }).click();
 
-  // 4. Blue on the Map: open its place sheet from the Board's kind list.
-  await page.locator(".board-kinds button", { hasText: "Restaurants" }).click();
-  await page.locator(".place-list").waitFor();
-  const pileGroup = page.locator(".place-list-group", { has: page.locator(".place-list-label", { hasText: "On your pile" }) });
-  await pileGroup.locator(".row", { hasText: placeName }).first().click();
+  // 4. The Map's place sheet.
   await page.locator(".place-sheet").waitFor();
   await record("map place sheet");
   check(/Saved/.test(await page.locator(".place-sheet").innerText()), "map sheet does not show the save");
@@ -192,44 +190,47 @@ async function run(chromium, [width, height], out, full) {
   await page.locator(".outing-sheet").getByRole("button", { name: "Save", exact: true }).click();
   await page.locator(".outing-sheet").waitFor({ state: "detached" });
 
-  // 7. The Journal has it.
-  await page.locator(".entry", { hasText: placeName }).waitFor();
-  await record("journal");
+  // 7. The stamp lands, then its score.
+  await page.locator(".after-sheet .stamp.is-done").waitFor();
+  await record("stamp lands");
+  await page.getByRole("button", { name: "See your score", exact: true }).click();
+  await page.locator(".after-score").waitFor();
+  await record("score");
+  await page.locator(".after-sheet").getByRole("button", { name: "Done", exact: true }).click();
+  await page.locator(".after-sheet").waitFor({ state: "detached" });
 
-  // 8. Board count up, cell gold, nothing left on the pile.
-  await tab("board");
-  await page.locator(".board-grid canvas").waitFor();
-  await page.waitForTimeout(200);
-  check((await boardCount()) === before + 1, "board count did not go up");
-  const doneGrid = await page.evaluate(gridColours);
-  check(doneGrid?.gold && !doneGrid.blue, `board grid after done: ${JSON.stringify(doneGrid)}`);
-  await record("board after done");
+  // 8. The list counts up and the stamp is filled.
+  await tab("list");
+  await page.locator(".stamp-grid").waitFor();
+  check((await stampCount()) === before + 1, "list count did not go up");
+  check(/stamped/.test(await stamp("Primanti").getAttribute("aria-label")), "the stamp is not filled");
+  await record("list after");
 
-  // 9. Reload: all still there.
+  // 9. Reload: all still there, and ranked in the Passport.
   await page.reload();
-  await page.locator(".board-grid canvas").waitFor();
-  await page.waitForTimeout(200);
-  check((await boardCount()) === before + 1, "board count lost on reload");
-  await record("board after reload");
-  await tab("journal");
+  await page.locator(".stamp-grid").waitFor();
+  check((await stampCount()) === before + 1, "list count lost on reload");
+  await tab("passport");
+  await page.locator(".ranks .row", { hasText: "Primanti" }).waitFor();
+  await record("passport after reload");
+  await inside("Journal");
   await page.locator(".entry", { hasText: placeName }).waitFor();
   await page.locator(".entry", { hasText: placeName }).click();
   await page.locator("#memory-heading").waitFor();
   check(/Loved it/.test(await page.locator(".memory").innerText()), "verdict lost on reload");
   await record("memory after reload");
-  await tab("pile");
+  await inside("Saved");
   await page.locator(".page-title").waitFor();
-  check(!(await page.locator(".pile-row", { hasText: placeName }).count()), "done place still on the pile");
+  check(!(await page.locator(".pile-row", { hasText: placeName }).count()), "done place still under Saved");
   await record("pile after reload");
 
   // 10. Settings.
-  await tab("journal");
+  await tab("passport");
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("heading", { name: "Settings" }).waitFor();
   await record("settings");
 
   out.push(`page errors: ${errors.length ? errors.join(" | ") : "none"}`, "");
-  await browser.close();
   check(!errors.length, `page errors: ${errors.join(" | ")}`);
 }
 
@@ -240,8 +241,12 @@ let failed = false;
 try {
   await waitForServer(server);
   const { chromium } = await loadPlaywright();
-  await run(chromium, [390, 844], out, true);
-  await run(chromium, [1440, 1000], out, false);
+  // Side by side, each with its own transcript, printed in order.
+  const parts = [[], []];
+  const results = await Promise.allSettled([run(chromium, [390, 844], parts[0], true), run(chromium, [1440, 1000], parts[1], false)]);
+  out.push(...parts[0], ...parts[1]);
+  const broken = results.find((result) => result.status === "rejected");
+  if (broken) throw broken.reason;
 } catch (error) {
   failed = true;
   out.push(`FAILED: ${error.message.split("\n")[0]}`);

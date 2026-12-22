@@ -1,15 +1,16 @@
 // The plan and Done sheets (owner: builder C). App renders <Editor> whenever
 // actions.saveVisit / visit / addPlan / edit / manual / openEditor ask for it.
-// A memory ("Done") shows what it does to the board, then "How was it?",
-// who with, a note and photos. Swiping it away keeps an unfinished draft,
+// A memory ("I went") shows the stamp it fills, then a photo, "How was it?",
+// who with and a note. Swiping it away keeps an unfinished draft,
 // listed in the Journal; only Save writes the journal.
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { MAX_PHOTOS, localDate, validateOuting } from "./model";
 import { resizePhoto, writeDraft, deleteDraft } from "./storage";
 import { AppContext } from "./app/AppContext";
-import { count, placeLine } from "./city/placeText";
-import { Button, Icon, ProgressDots, SegmentedControl, Sheet } from "./ui";
-import { VERDICTS, doneEffect, doneIdsFrom, effectLines, hasName, longDay, toggleName } from "./done/boardView";
+import { placeLine } from "./city/placeText";
+import { Button, Icon, SegmentedControl, Sheet } from "./ui";
+import { stampEffect } from "./album/album.js";
+import { VERDICTS, hasName, longDay, toggleName } from "./done/boardView";
 import "./done/done.css";
 
 // Native dialog, still used by the account-removal confirmation.
@@ -133,16 +134,13 @@ function OutingEditor({ outing, onClose, onSave, isNew = false, people = [], rec
   const memory = draft.status === "visited";
   const typed = draft.place.source === "You";
   const wasDone = app?.outings?.find((o) => o.id === outing.id)?.status === "visited";
-  const doneIds = useMemo(() => doneIdsFrom(app?.states), [app?.states]);
-  const effect = useMemo(() => (memory && !wasDone && !typed ? doneEffect({ board: app?.board, doneIds, place: draft.place, visitDate: draft.visitDate }) : null),
-    [memory, wasDone, typed, app?.board, doneIds, draft.place, draft.visitDate]);
-  const lines = effectLines(effect);
-  const shown = effect ? app.board.places[app.board.placeIndex[effect.placeId]] : null;
+  const effect = useMemo(() => (memory && !wasDone && !typed && app?.album ? stampEffect(app.album.stamps, app.outings, draft) : null),
+    [memory, wasDone, typed, app?.album, app?.outings, draft.place, draft.visitDate]);
   const maxDate = memory ? (preserveDate && outing.visitDate > localDate() ? outing.visitDate : localDate()) : undefined;
   const known = people.slice(0, 8);
   const extra = (draft.with || "").split(",").map((s) => s.trim()).filter((n) => n && !known.some((k) => k.toLowerCase() === n.toLowerCase()));
   const addPerson = () => { if (person.trim() && !hasName(draft.with, person)) update({ with: toggleName(draft.with, person) }); setPerson(""); };
-  const heading = memory ? (wasDone ? "Edit" : "Done") : isNew ? "Plan" : "Edit plan";
+  const heading = memory ? (wasDone ? "Edit" : "I went") : isNew ? "Plan" : "Edit plan";
 
   return (
     <Sheet label={heading} onClose={busy ? () => {} : dismiss} className={`outing-sheet${memory ? " is-done" : ""}`}>
@@ -164,18 +162,25 @@ function OutingEditor({ outing, onClose, onSave, isNew = false, people = [], rec
               <div>
                 <p className="t-caps">{heading}</p>
                 <h2 className="outing-name">{draft.place.name}</h2>
-                {placeLine(shown || draft.place) && <p className="outing-line">{placeLine(shown || draft.place)}</p>}
+                {placeLine(effect?.stamp || draft.place) && <p className="outing-line">{placeLine(effect?.stamp || draft.place)}</p>}
               </div>
             </header>
           )}
 
-          {lines && (
-            <div className="outing-effect" role="status">
-              <div className="outing-effect-row">
-                {effect.set && <ProgressDots done={effect.set.done} total={effect.set.goal} className="dots-big" />}
-                <p><b>{lines.name}, <span className="nowrap">{lines.tally}</span></b>{lines.tail && <span>{lines.tail}</span>}</p>
-              </div>
-              <p className="outing-effect-total t-tab"><span className="t-num">{count(effect.done)}</span> of {count(effect.total)} in {app.city?.name}</p>
+          {memory && (
+            <div className="outing-photos">
+              {draft.photos.map((src, i) => (
+                <figure key={src.slice(-40) + i}>
+                  <img src={src} alt={`Photo ${i + 1}`} />
+                  <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => update({ photos: draft.photos.filter((_, n) => n !== i) })}><Icon name="close" size={16} /></button>
+                </figure>
+              ))}
+              {draft.photos.length < MAX_PHOTOS && (
+                <label className="photo-add">
+                  <Icon name="add" size={20} /><span>{photoBusy ? "Preparing" : draft.photos.length ? "Photo" : effect ? `Add a photo to fill stamp ${effect.stamp.number}` : "Add a photo"}</span>
+                  <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={photos} />
+                </label>
+              )}
             </div>
           )}
 
@@ -206,23 +211,6 @@ function OutingEditor({ outing, onClose, onSave, isNew = false, people = [], rec
 
           <label className="field field-note"><span className="sr-only">Note</span>
             <textarea rows={3} maxLength={6000} placeholder="Note" value={draft.notes} onChange={(e) => update({ notes: e.target.value })} /></label>
-
-          {memory && (
-            <div className="outing-photos">
-              {draft.photos.map((src, i) => (
-                <figure key={src.slice(-40) + i}>
-                  <img src={src} alt={`Photo ${i + 1}`} />
-                  <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => update({ photos: draft.photos.filter((_, n) => n !== i) })}><Icon name="close" size={16} /></button>
-                </figure>
-              ))}
-              {draft.photos.length < MAX_PHOTOS && (
-                <label className="photo-add">
-                  <Icon name="add" size={20} /><span>{photoBusy ? "Preparing" : draft.photos.length ? "Photo" : "Add a photo"}</span>
-                  <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={photos} />
-                </label>
-              )}
-            </div>
-          )}
         </fieldset>
 
         {error && <p className="outing-error" role="alert">{error}</p>}

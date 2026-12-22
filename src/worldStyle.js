@@ -1,16 +1,15 @@
-// Boredone night map over the OpenMapTiles schema (OpenFreeMap tiles).
-// Geography is unmodified; the look is paint only. Steel City Blue: neutral
-// greys for land and streets, one blue for the rivers and one muted green for
-// parks, both kept dark and low in colour, so gold (done), blue (saved) and the
-// photo pins are the brightest things on it. Pittsburgh reads as its rivers,
-// hills of park and a few lit main roads; districts are named in the app's
+// Boredone day map over the OpenMapTiles schema (OpenFreeMap tiles).
+// Geography is unmodified; the look is paint only: warm
+// paper land, sage parks, pale teal water and cream streets, all light and low
+// in colour, so green (done), rust (saved) and the photo pins are the strongest
+// things on it. Districts are named in the app's
 // display face, in caps.
 const source = (layer) => ({ source: "world", "source-layer": layer });
 const name = ["coalesce", ["get", "name:latin"], ["get", "name_en"], ["get", "name"]];
 const lineWidth = (small, large) => ["interpolate", ["linear"], ["zoom"], 10, small, 16, large, 20, large * 4];
 export const MAP_COLORS = {
-  night: "#101010", land: "#141414", park: "#16201a", water: "#1d3242", shore: "#284556", building: "#1b1b1c", edge: "#0d0d0d",
-  major: "#3a3a3c", road: "#2b2b2d", minor: "#202022", label: "#a4a29b", quiet: "#68675f", river: "#5d7d92",
+  night: "#ece8c9", land: "#e6e0bd", park: "#c1d39c", water: "#a9ceca", shore: "#87b3ad", building: "#ded1ad", edge: "#bfb38c",
+  major: "#fffaf0", road: "#faf3d8", minor: "#f3ecd0", label: "#506443", quiet: "#877f61", river: "#557f79",
 };
 const c = MAP_COLORS;
 // Labels are drawn in the browser from the app's own bundled faces (no glyphs
@@ -22,7 +21,7 @@ export const DISTRICT_FONT = ["Big Shoulders Display"];
 export function worldStyle() {
   return {
     version: 8,
-    name: "Boredone night",
+    name: "Boredone day",
     sources: { world: { type: "vector", url: "https://tiles.openfreemap.org/planet", attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> · <a href="https://www.openmaptiles.org">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>' } },
     layers: [
       { id: "night", type: "background", paint: { "background-color": c.night } },

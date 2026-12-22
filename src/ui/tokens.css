@@ -1,33 +1,34 @@
-/* Boredone design tokens. Steel City Blue, dark only.
-   Gold = done, progress, the one primary action.
-   Blue = saved, on your pile, save age, the highlighted pick.
+/* Boredone design tokens. Warm paper, light only.
+   --gold (a deep green) = done, progress, the one primary action.
+   --blue (a rust) = saved, save age, the highlighted pick.
+   The two names are older than the colours.
    Nothing else gets a hue; tints of these two are fine. Screens use these variables, never raw values. */
 /* Fonts are bundled from @fontsource (src/ui/fonts.js); no network fonts. */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
   /* Colour */
-  --body: #080808;
-  --night: #101010;
-  --paper: #1a1a1b;
-  --raised: #28282a;
-  --line: #3e3e41;
-  --ink: #f5f3ea;
-  --muted: #aaa8a0;
-  --faint: #6f6e69;
-  --gold: #ffc72c;
-  --on-gold: #221a00;
-  --blue: #6cb6ff;
-  --on-blue: #04213d;
-  --water: #1c2730;
+  --body: #fffdf0;
+  --night: #fbf7e4;
+  --paper: #fffef8;
+  --raised: #eef0dc;
+  --line: #d9d8bf;
+  --ink: #17382b;
+  --muted: #5b6b5f;
+  --faint: #8b9484;
+  --gold: #205540;
+  --on-gold: #fffdf0;
+  --blue: #b8542c;
+  --on-blue: #fffdf0;
+  --water: #a9ceca;
   /* Low tints of the two hues over paper, for feature blocks and tiles. */
   --gold-wash: color-mix(in srgb, var(--gold) 10%, var(--paper));
   --blue-wash: color-mix(in srgb, var(--blue) 10%, var(--paper));
   --gold-line: color-mix(in srgb, var(--gold) 45%, var(--line));
   --blue-line: color-mix(in srgb, var(--blue) 40%, var(--line));
   --blue-track: color-mix(in srgb, var(--blue) 24%, var(--paper));
-  --scrim: rgb(8 8 8 / 0.72);
+  --scrim: rgb(23 56 43 / 0.35);
 
   /* Type */
   --font-display: "Big Shoulders Display", "Instrument Sans Variable", sans-serif;
@@ -76,10 +77,10 @@
   --tabbar-bottom: max(10px, calc(var(--safe-bottom) - 12px));
   --tabbar-space: calc(var(--tabbar-h) + var(--tabbar-bottom) + 10px);
   --rail-w: 88px;
-  /* Floating controls over the map: dark glass with a hairline. */
-  --glass: rgb(20 20 21 / 0.74);
-  --glass-strong: rgb(16 16 17 / 0.88);
-  --glass-line: rgb(245 243 234 / 0.11);
+  /* Floating controls over the map: pale glass with a hairline. */
+  --glass: rgb(255 253 240 / 0.86);
+  --glass-strong: rgb(255 253 240 / 0.95);
+  --glass-line: rgb(23 56 43 / 0.14);
   --glass-blur: blur(18px) saturate(1.4);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);

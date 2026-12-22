@@ -3,12 +3,12 @@
 // Contract: takes no props; reads everything from useApp() (src/app/AppContext.js):
 //   done (memories, newest first), plans, drafts, actions.visit / edit / remove /
 //   addPlan / saveVisit / manual / openEditor, canEdit, navigate, store, journal.
-// Settings is reached only from the control in this page's header.
 // Plans (the old "Do it" tab) sit at the top, soonest first; memories follow,
 // grouped by month. Every plan and memory in local storage shows here.
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useApp } from "../app/AppContext";
 import { directions } from "../app/routes";
+import useHashTarget from "../app/useHashTarget";
 import DraftRecovery from "../app/DraftRecovery";
 import { placeForOuting } from "../city/cityPlaces";
 import { placeLine } from "../city/placeText";
@@ -24,6 +24,9 @@ export default function JournalPage() {
   // The city's copy of a record's place carries its photo; the record's own does not.
   const cityPlace = (outing) => placeForOuting(outing, places, placeById) || outing.place;
   const [open, setOpen] = useState(null);
+  // "#journal/<visit id>" (from the rankings) opens that visit.
+  const [target, clearTarget] = useHashTarget("journal");
+  useEffect(() => { if (target && done.length) { setOpen(target); clearTarget(); } }, [target, done]);
   const memory = open && done.find((o) => o.id === open);
   if (memory) return <MemoryDetail memory={memory} canEdit={canEdit} actions={actions} onBack={() => setOpen(null)} />;
   // The session day: a plan made for tonight stays "Tonight" until 5 am.
@@ -32,7 +35,7 @@ export default function JournalPage() {
     <div className="journal">
       <header className="page-head">
         <h1 className="page-title">Journal</h1>
-        <Button variant="text" icon="settings" aria-label="Settings" onClick={() => navigate("settings")} />
+        <Button variant="text" icon="back" onClick={() => navigate("passport")}>Passport</Button>
       </header>
       <DraftRecovery store={store} drafts={drafts} draftError={journal.draftError} setDraftError={journal.setDraftError} refreshDrafts={journal.refreshDrafts} canEdit={canEdit} setEditor={actions.openEditor} />
 

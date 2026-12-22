@@ -74,7 +74,7 @@ test('every kind in every pack has a drawn icon', () => {
       assert.notEqual(name, 'place', `${kind} falls back to the generic pin`);
     }
   }
-  for (const nav of ['map', 'pile', 'board', 'journal', 'add', 'check', 'directions', 'shuffle', 'clock', 'link', 'close', 'back', 'settings']) assert.ok(ICONS[nav], nav);
+  for (const nav of ['map', 'list', 'passport', 'pile', 'journal', 'add', 'check', 'directions', 'shuffle', 'clock', 'link', 'close', 'back', 'settings']) assert.ok(ICONS[nav], nav);
 });
 
 test('routes land old links on the new tabs and the switcher lists every pack', () => {
@@ -82,7 +82,7 @@ test('routes land old links on the new tabs and the switcher lists every pack', 
   assert.equal(pageFromHash('#find'), 'map');
   assert.equal(pageFromHash('#plans'), 'journal');
   assert.equal(pageFromHash('#memories'), 'journal');
-  assert.equal(pageFromHash('#board'), 'board');
+  assert.equal(pageFromHash('#board'), 'list');
   assert.equal(pageFromHash('#settings'), 'settings');
   assert.deepEqual(CITY_PACKS.map(p => p.id), ['pittsburgh', 'pittsburgh-metro', 'columbus']);
 });

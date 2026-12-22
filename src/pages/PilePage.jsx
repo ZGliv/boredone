@@ -52,12 +52,12 @@ export default function PilePage() {
     <>
       <header className="page-head pile-head">
         <div>
-          <h1 className="page-title">Pile</h1>
+          <h1 className="page-title">Saved</h1>
           {saves.length > 0 && (
             <p className="pile-sum t-tab"><b>{count(saves.length)}</b> saved<span aria-hidden="true"> · </span><b>{count(placedCount)}</b> placed</p>
           )}
         </div>
-        <button type="button" className="pile-add-btn" disabled={!canEdit} onClick={() => sheets.open({ type: "add" })} aria-label="Save to pile">
+        <button type="button" className="pile-add-btn" disabled={!canEdit} onClick={() => sheets.open({ type: "add" })} aria-label="Save a place">
           <Icon name="add" size={24} />
         </button>
       </header>

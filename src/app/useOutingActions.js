@@ -18,7 +18,7 @@ export function deleteTitle(outing) {
   return outing?.source?.url ? "Delete this link" : "Delete this note";
 }
 
-export default function useOutingActions({ journal, account, setEditor, toast, confirm, navigate }) {
+export default function useOutingActions({ journal, account, setEditor, toast, confirm, visited }) {
   const { library, libraryRef, commit, setStorageError } = journal;
   async function saveOuting(outing, originalStamp, isNew, draftId, draftStamp) {
     const current = libraryRef.current.outings,
@@ -30,8 +30,9 @@ export default function useOutingActions({ journal, account, setEditor, toast, c
       throw new Error("Already planned");
     await commit(existing ? current.map((o) => (o.id === outing.id ? outing : o)) : [outing, ...current], draftId, draftStamp);
     setEditor(null);
-    toast(outing.status === "visited" ? "Saved to journal" : "Planned");
-    if (outing.status === "visited") navigate("journal");
+    if (outing.status !== "visited") toast("Planned");
+    else if (existing?.status === "visited") toast("Saved");
+    else visited(outing);
   }
   async function put(outing) {
     const current = libraryRef.current.outings;

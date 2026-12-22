@@ -26,6 +26,7 @@ export function offlineShellPlugin() {
 const CACHE = ${JSON.stringify(cache)};
 const PACKS = new Set(${JSON.stringify([...later.map(name => "/" + name), "/cities.json", "/towns.json"])});
 const PACK_CACHE = 'boredone-city-packs-v1';
+const ALBUM_CACHE = 'boredone-albums-v1';
 const REMOTE_PHOTO_CACHE = 'boredone-commons-photos-v1';
 let remotePhotoWrite=Promise.resolve();
 const ASSETS = ${JSON.stringify(assets)};
@@ -143,6 +144,16 @@ self.addEventListener('fetch', event => {
         }
         return response;
       } finally {if(finishWrite)finishWrite();}
+    })());
+  } else if (url.pathname.startsWith('/albums/')) {
+    // Fresh lists when online; the ones you have opened, when not.
+    event.respondWith((async () => {
+      let cache; try { cache = await caches.open(ALBUM_CACHE); } catch {}
+      try {
+        const response = await fetch(event.request);
+        if (response.ok && response.headers.get('content-type')?.includes('json')) { if (cache) event.waitUntil(cache.put(url.pathname, response.clone()).catch(() => {})); return response; }
+        return (await cache?.match(url.pathname)) || response;
+      } catch (error) { const kept = await cache?.match(url.pathname); if (kept) return kept; throw error; }
     })());
   } else if (PACKS.has(url.pathname)) {
     // Packs and the directory use content versions. Keep older city search

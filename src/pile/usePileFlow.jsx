@@ -29,7 +29,7 @@ function goLabel(save, now) {
   const day = pickDay({ save }, now);
   return day === tonightDate(now) ? "Go tonight" : `Go ${DAYS[new Date(`${day}T12:00:00`).getDay()]}`;
 }
-const DUPLICATE = { saved: "Already on pile", planned: "Already planned", visited: "Already done" };
+const DUPLICATE = { saved: "Already saved", planned: "Already planned", visited: "Already done" };
 
 export default function usePileFlow(position = null) {
   const { outings, places, placeById, city, cityStatus, actions, canEdit, toast } = useApp();

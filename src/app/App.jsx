@@ -1,10 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import AfterVisit from "../album/AfterVisit";
+import { stampEffect } from "../album/album.js";
+import { readRanks, writeRanks } from "../album/albumData.js";
+import useAlbum from "../album/useAlbum";
+import { startRanking } from "../album/ranks.js";
 import Editor from "../Editor";
 import { memoryOptions } from "../memoryFilters";
 import useCityData from "../city/useCityData";
 import MapPage from "../pages/MapPage";
 import PilePage from "../pages/PilePage";
-import BoardPage from "../pages/BoardPage";
+import ListPage from "../pages/ListPage";
+import PassportPage from "../pages/PassportPage";
 import JournalPage from "../pages/JournalPage";
 import SettingsPage from "../pages/SettingsPage";
 import { ConfirmProvider, ToastProvider, useConfirm, useToast } from "../ui";
@@ -19,7 +25,7 @@ import useOutingActions from "./useOutingActions";
 import useBackup from "./useBackup";
 import "./shell.css";
 
-const PAGES = { map: MapPage, pile: PilePage, board: BoardPage, journal: JournalPage, settings: SettingsPage };
+const PAGES = { map: MapPage, list: ListPage, passport: PassportPage, pile: PilePage, journal: JournalPage, settings: SettingsPage };
 
 export default function App(props) {
   return <ToastProvider><ConfirmProvider><Shell {...props} /></ConfirmProvider></ToastProvider>;
@@ -30,7 +36,9 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   const journal = useJournal(store, account);
   const { library, ready, canEdit, drafts, storageError, setStorageError, load } = journal;
   const outings = library.outings;
-  const city = useCityData(outings);
+  const city = useCityData();
+  const album = useAlbum(city, outings);
+  const [ranks, setRanks] = useState(readRanks), [after, setAfter] = useState(null);
   const [page, setPage] = useState(pageFromHash);
   const [editor, setEditor] = useState(null);
   useEffect(() => {
@@ -43,7 +51,14 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
     setPage(pageFromHash(`#${next}`));
     window.scrollTo(0, 0);
   }, []);
-  const actions = useOutingActions({ journal, account, setEditor, toast, confirm, navigate });
+  // A new visit fills its stamp and finds its rank; with nothing to show for
+  // it, a line saying it is saved is enough.
+  const visited = (outing) => {
+    const effect = stampEffect(album.stamps, journal.libraryRef.current.outings, outing);
+    if (effect || startRanking(ranks, journal.libraryRef.current.outings, outing)?.against) setAfter({ outing, effect });
+    else toast("Saved to journal");
+  };
+  const actions = useOutingActions({ journal, account, setEditor, toast, confirm, visited });
   const backup = useBackup({ store, account, journal, setMessage: toast });
   const saves = useMemo(() => outings.filter((o) => o.status === "saved").sort((a, b) => (b.source?.savedAt || b.createdAt).localeCompare(a.source?.savedAt || a.createdAt)), [outings]);
   const plans = useMemo(() => sortPlans(outings), [outings]);
@@ -53,7 +68,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
     cities: city.cities, cityId: city.cityId, setCityId: city.setCityId, city: city.city,
     cityStatus: city.status, cityError: city.error, retryCity: city.retry,
     searchArea:city.searchArea,areaStatus:city.areaStatus,areaMessage:city.areaMessage,photoStatus:city.photoStatus,retryPhotos:city.retryPhotos,
-    places: city.places, placeById: city.placeById, states: city.states, board: city.board, progress: city.progress,
+    places: album.places, placeById: album.placeById, states: album.states, album, ranks,
     outings, saves, plans, done, ready, canEdit, drafts,
     actions: { put: actions.put, remove: actions.remove, addPlan: actions.addPlan, saveVisit: actions.saveVisit, visit: actions.visit, edit: actions.edit, manual: actions.manual, openEditor: setEditor },
     toast, confirm, account, backup, store, journal,
@@ -76,6 +91,10 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
         <Editor key={editor.outing.id} draftStore={store} validate={store.validateOuting} preserveDate={!!account?.owner} syncEnabled={!!account?.owner}
           {...editor} onClose={() => setEditor(null)} onSave={actions.saveOuting} draftsEnabled onDraftsChanged={journal.refreshDrafts}
           people={memoryOptions(outings).people} />
+      )}
+      {after && (
+        <AfterVisit key={after.outing.id} visit={after.outing} effect={after.effect} outings={outings} ranks={ranks} onRanks={(next) => { setRanks(next); writeRanks(next); }}
+          cityName={album.name} stamps={album.stamps} visits={album.visits} onClose={() => setAfter(null)} />
       )}
       {backup.importing && <ImportDialog account={account} importing={backup.importing} importBusy={backup.importBusy} storageError={storageError} onClose={() => !backup.importBusy && backup.setImporting(null)} onExport={backup.exportJournal} onExportOriginal={backup.exportOriginal} onRestore={backup.restore} />}
     </AppContext.Provider>

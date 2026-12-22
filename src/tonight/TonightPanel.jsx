@@ -144,7 +144,7 @@ export default function TonightPanel({ tonight, mode, setMode, openId, setOpenId
                       </div>
                       {pick.spot && pick.event?.url && <a className="tn-source" href={pick.event.url} target="_blank" rel="noreferrer">Event page</a>}
                       <div className="tn-secondary">
-                        {canSave && <Button variant="text" icon={placeState === 'saved' ? 'check' : 'pile'} disabled={!canEdit || placeState === 'saved' || !!pendingPick} onClick={() => onSave(pick)}>{placeState === 'saved' ? 'Saved to Pile' : pendingPick?.id === pick.id && pendingPick.action === 'save' ? 'Saving' : 'Save to Pile'}</Button>}
+                        {canSave && <Button variant="text" icon={placeState === 'saved' ? 'check' : 'pile'} disabled={!canEdit || placeState === 'saved' || !!pendingPick} onClick={() => onSave(pick)}>{placeState === 'saved' ? 'Saved' : pendingPick?.id === pick.id && pendingPick.action === 'save' ? 'Saving' : 'Save'}</Button>}
                       <button type="button" className="tn-skip" onClick={() => { tonight.notTonight(pick.id); setOpenId(null); }}>Not tonight</button>
                       </div>
                     </div>
