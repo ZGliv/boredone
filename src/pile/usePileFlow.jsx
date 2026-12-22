@@ -19,7 +19,7 @@ import { AddSheet, CaptionSheet } from "./AddSheet";
 import ConfirmSheet from "./ConfirmSheet";
 import SaveSheet from "./SaveSheet";
 import { usesMiles } from "../map/homeText.js";
-import { ERROR_TEXT, candidateQueue, captionDates, fromLine, readInput, requestResolve, tonightDate } from "./pile";
+import { ERROR_TEXT, candidateQueue, captionDates, fromLine, namedQueue, readInput, requestResolve, tonightDate } from "./pile";
 // The sheets' own styles live with the Saved page.
 import "../pages/PilePage.css";
 
@@ -52,13 +52,16 @@ export default function usePileFlow(position = null) {
   };
   const withSource = (save, change) => validateOuting({ ...save, source: { ...save.source, ...change }, updatedAt: stamp() });
 
-  // Ask the resolver about a stored save and route its answer. Every failure
+  // Match a stored save by its name, else ask the resolver, and route the
+  // answer. again: the name's own matches were turned down. Every failure
   // leaves the save as a note.
-  async function lookUp(save) {
+  async function lookUp(save, { again = false } = {}) {
     const id = ++flow.current;
     toast(null);
     // Nothing to match against yet; "Look up again" works once places are in.
     if (!places.length) { toast(cityStatus === "error" ? "Places didn't load. Kept as a note" : "Places loading. Kept as a note"); setSheet(null); return; }
+    const named = again ? [] : namedQueue(save.source || {}, places, searchNear);
+    if (named.length) { setSheet({ type: "confirm", id: save.id, queue: named, index: 0 }); return; }
     setBusy(true);
     const result = await requestResolve(
       { url: save.source?.url || "", text: save.source?.text || "", near: searchNear, today },
@@ -146,7 +149,7 @@ export default function usePileFlow(position = null) {
       {sheet?.type === "save" && current && (
         <SaveSheet key={`save-${current.id}`} save={current} near={position} miles={miles} now={now} cityName={city.name} places={places}
           canEdit={canEdit && current.status === "saved"} finding={sheet.finding} busy={busy}
-          onDates={(change) => dates(current, change)} onPick={(place) => pick(current, place)} onLookUp={() => lookUp(current)}
+          onDates={(change) => dates(current, change)} onPick={(place) => pick(current, place)} onLookUp={() => lookUp(current, { again: true })}
           onRemove={async () => { if (await actions.remove(current)) close(); }} onClose={close} />
       )}
     </>

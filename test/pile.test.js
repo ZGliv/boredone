@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {makeSave, attachPlace} from '../src/saves.js';
-import {readInput, cleanLink, sourceName, fromLine, ageWords, clockText, groupPile, reasonText, saveTitle, savedText, candidateQueue, captionDates, searchPlaces, requestResolve, tonightDate, kmFrom} from '../src/pile/pile.js';
+import {readInput, cleanLink, sourceName, fromLine, ageWords, clockText, groupPile, reasonText, saveTitle, savedText, candidateQueue, namedQueue, captionDates, searchPlaces, requestResolve, tonightDate, kmFrom} from '../src/pile/pile.js';
 
 const now = new Date('2026-11-12T23:00:00.000Z'); // Thursday evening in Pittsburgh
 const at = iso => new Date(iso);
@@ -134,4 +134,13 @@ test('saveTitle names an unplaced save by its words, with handles and tags as pl
   assert.equal(saveTitle(makeSave({text: 'Finally tried the pierogi at @aptekapgh #pittsburgh https://x.co/1'})), 'Finally tried the pierogi at aptekapgh pittsburgh');
   assert.equal(saveTitle(makeSave({url: 'https://www.instagram.com/reel/abc'})), 'Instagram Reel');
   assert.equal(savedText(makeSave({text: 'x', now: new Date('2026-10-20T15:00:00Z')}), new Date('2026-11-12T18:00:00Z')), 'Saved 3 weeks ago');
+});
+
+test('a typed name is matched without the resolver; a link, a caption or an unknown name is not', () => {
+  const places = [{id: 'r', name: 'Randyland', category: 'landmark', lat: 40.4585, lng: -80.0089}];
+  assert.deepEqual(namedQueue({text: ' randyland '}, places).map((row) => row.place.id), ['r']);
+  assert.deepEqual(namedQueue({url: 'https://example.com', text: 'Randyland'}, places), []);
+  assert.deepEqual(namedQueue({text: 'you have to see Randyland before it closes'}, places), []);
+  assert.deepEqual(namedQueue({text: 'Nowhere Diner'}, places), []);
+  assert.deepEqual(namedQueue({}, places), []);
 });

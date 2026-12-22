@@ -168,6 +168,13 @@ export function candidateQueue(candidates = [], places = [], near = null) {
   return queue;
 }
 
+// A few typed words are most likely a name the city already has, so those need
+// no resolver. A link or a longer caption does.
+export function namedQueue({ url = "", text = "" }, places = [], near = null) {
+  const words = text.trim().split(/\s+/);
+  return url || !words[0] || words.length > 6 ? [] : candidateQueue([{ name: text.trim() }], places, near);
+}
+
 // Dates the caption gave, for a save that has none of its own yet.
 export function captionDates(save, candidate) {
   const source = save.source || {};

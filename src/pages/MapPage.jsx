@@ -191,10 +191,11 @@ export default function MapPage() {
     return new Set(done.map((o) => (mine.has(o.id) ? album : cityOfVisit(o, album.index, cities))?.id).filter(Boolean)).size;
   }, [done, album.id, album.index, album.stamps, cities]);
 
-  const now = band();
-  // News is said in the band while it shows: "Been, 1st. 4 of 50 in Pittsburgh".
+  // News is said in the band while it shows: beside the place it is about
+  // ("Been, 1st. 4 of 50 in Pittsburgh"), else in the band by itself.
   const news = useToastHere(page === "map" && !tonightOpen && !choosing && !pile.isOpen);
-  const said = !news ? now.detail : news.adds && now.detail ? `${now.detail}. ${news.text}` : news.text;
+  const now = news && !news.adds ? { title: news.text } : band();
+  const said = news?.adds ? [now.detail, news.text].filter(Boolean).join(". ") : now.detail;
   return (
     <div className="home" style={{ "--foot": `${padBottom}px` }}>
       <WorldMap places={shown} states={states} loading={cityStatus === "loading" && !shown.length} cityId={cityId} center={center} zoom={opening?.zoom} here={inCity} onViewport={setViewport} warmTo={warmTo} focus={focus} padTop={PAD_TOP} padBottom={padBottom}
