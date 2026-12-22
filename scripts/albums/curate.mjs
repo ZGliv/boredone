@@ -163,7 +163,7 @@ function write() {
     // A list that falls just short of its level is topped up from the spares.
     while (album.length < p.size && spares.length) album.push(spares.shift());
     if (album.length < MIN_ALBUM) { small++; continue; }
-    const name = p.title.replace(/\s*\([^)]*\)$/, ""), spot = place(city, name);
+    const name = p.title.replace(/\s*\([^)]*\)$/, ""), spot = (city.spot && directory.find((row) => row[0] === city.spot)) || place(city, name);
     let id = normalizeName(p.title.replace(/[()]/g, " ")).replace(/ /g, "-") || `city-${city.rev}`;
     while (used.has(id)) id += "-2";
     used.add(id);
@@ -172,7 +172,8 @@ function write() {
       let key = r.q || normalizeName(r.n).replace(/ /g, "-").slice(0, 48) || `p${Math.round(r.lat * 1e4)}x${Math.round(r.lng * 1e4)}`;
       while (keys.has(key)) key += "-2";
       keys.add(key);
-      return { i: key, n: plain(r.n).replace(/\s*\((?:sic|closed)\)/gi, ""), k: r.k, s: r.s, t: r.t ? plain(r.t) : undefined, lat: Number(r.lat.toFixed(5)), lng: Number(r.lng.toFixed(5)), a: r.a ? plain(r.a) : undefined, u: r.u, w: r.w };
+      return { i: key, // An article is titled "Oyster Bay, Tanzania"; the stamp says "Oyster Bay".
+        n: (r.w ? plain(r.n).replace(/, [^,]+$/, "") : plain(r.n)).replace(/\s*\((?:sic|closed)\)/gi, ""), k: r.k, s: r.s, t: r.t ? plain(r.t) : undefined, lat: Number(r.lat.toFixed(5)), lng: Number(r.lng.toFixed(5)), a: r.a ? plain(r.a) : undefined, u: r.u, w: r.w };
     };
     const head = { id, name, region: spot?.[3] || city.in[0] || "", country: spot?.[4] || "", lat: Number(city.lat.toFixed(4)), lng: Number(city.lng.toFixed(4)) };
     writeFileSync(join(out, `${id}.json`), JSON.stringify({ ...head, ...(city.source ? { source: city.source } : { guide: p.title }), places: album.map(stamp), spares: spares.map(stamp) }));
