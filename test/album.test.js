@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { albumPlaces, albumRowFor, albumRowNear, albumView, mergePlaces, nearbyAlbumPlaces, nextStamps, spareFor, stampEffect, stampVisits } from "../src/album/album.js";
 import { likedSets, openingSpot, placeAt, rankOrder, rankRows, verdictAt } from "../src/album/ranks.js";
 import { districts } from "../src/album/districts.js";
@@ -7,6 +8,7 @@ import { ALBUM_KINDS, SETS, setOf } from "../src/album/kinds.js";
 import { placeStates } from "../src/city/cityPlaces.js";
 import { validateOuting } from "../src/model.js";
 import { VENUE_KINDS } from "../src/venues.js";
+import { area, unpackOutline } from "../src/shapes/outline.js";
 import { ICONS, kindIcon } from "../src/ui/icons.js";
 
 const at = (n) => ({ lat: 40.44 + n * 0.01, lng: -80 });
@@ -125,9 +127,9 @@ test("the next stamp weighs fame, distance and saves, says why, and never repeat
 });
 
 test("a glasshouse is not drawn as the park around it", () => {
-  const [phipps, park] = albumPlaces({ id: "t", guide: "T", spares: [], places: [{ ...stamp(1, "park"), n: "Phipps Conservatory", o: "0,0,9,9" }, { ...stamp(2, "park"), n: "Schenley Park", o: "0,0,9,9" }] });
-  assert.equal("outline" in phipps, false);
-  assert.equal(park.outline, "0,0,9,9");
+  const { places, spares } = JSON.parse(readFileSync(new URL("../public/albums/pittsburgh.json", import.meta.url)));
+  const all = [...places, ...spares], shape = (name) => unpackOutline(all.find((p) => p.n === name).o)[0], size = (ring) => Math.abs(area(ring));
+  assert.ok(size(shape("Phipps Conservatory")) < size(shape("Schenley Park")) / 20);
 });
 
 test("rankings keep food apart from sights, follow a changed verdict and forget deleted visits", () => {
