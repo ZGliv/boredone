@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {makeSave, attachPlace} from '../src/saves.js';
-import {readInput, cleanLink, sourceName, fromLine, ageWords, shortAge, clockText, groupPile, reasonText, saveTitle, savedText, candidateQueue, captionDates, searchPlaces, requestResolve, tonightDate, kmFrom} from '../src/pile/pile.js';
+import {readInput, cleanLink, sourceName, fromLine, ageWords, clockText, groupPile, reasonText, saveTitle, savedText, candidateQueue, captionDates, searchPlaces, requestResolve, tonightDate, kmFrom} from '../src/pile/pile.js';
 
 const now = new Date('2026-11-12T23:00:00.000Z'); // Thursday evening in Pittsburgh
 const at = iso => new Date(iso);
@@ -23,22 +23,18 @@ test('readInput separates a link from the words around it and drops share tracki
 test('sourceName and fromLine say where a save came from in plain words', () => {
   const reel = makeSave({url: 'https://www.instagram.com/reel/C0ffee/', now: at('2026-11-12T22:59:30Z')});
   assert.equal(sourceName(reel), 'Instagram Reel');
-  assert.equal(fromLine(reel, now), 'Instagram Reel · Saved today');
-  assert.equal(fromLine(makeSave({url: 'https://vm.tiktok.com/ZMabc/', now: at('2026-11-10T18:00:00Z')}), now), 'TikTok · Saved 2 days ago');
-  assert.equal(fromLine(makeSave({url: 'https://maps.app.goo.gl/xyz', now}), now), 'Google Maps · Saved today');
-  assert.equal(fromLine(makeSave({url: 'https://www.eater.com/maps/best-pittsburgh', now}), now), 'eater.com · Saved today');
-  assert.equal(fromLine(makeSave({text: 'ramen', now: at('2026-11-10T18:00:00Z')}), now), 'Note · Saved 2 days ago');
+  assert.equal(fromLine(reel, now), 'Instagram Reel, saved today');
+  assert.equal(fromLine(makeSave({url: 'https://vm.tiktok.com/ZMabc/', now: at('2026-11-10T18:00:00Z')}), now), 'TikTok, saved 2 days ago');
+  assert.equal(fromLine(makeSave({url: 'https://maps.app.goo.gl/xyz', now}), now), 'Google Maps, saved today');
+  assert.equal(fromLine(makeSave({url: 'https://www.eater.com/maps/best-pittsburgh', now}), now), 'eater.com, saved today');
+  assert.equal(fromLine(makeSave({text: 'ramen', now: at('2026-11-10T18:00:00Z')}), now), 'Note, saved 2 days ago');
+  assert.equal(fromLine(makeSave({place: polish, now}), now), 'Saved today');
   assert.equal(sourceName(makeSave({url: 'https://youtube.com/shorts/abcdefgh', now})), 'YouTube Short');
 });
 
-test('ages are whole local days, short at the end of a row', () => {
+test('ages are whole local days', () => {
   assert.equal(ageWords('2026-11-12T15:00:00Z', now), 'today');
   assert.equal(ageWords('2026-10-20T15:00:00Z', now), '3 weeks ago');
-  assert.equal(shortAge('2026-11-12T15:00:00Z', now), 'today');
-  assert.equal(shortAge('2026-11-03T15:00:00Z', now), '9 d');
-  assert.equal(shortAge('2026-10-20T15:00:00Z', now), '3 wk');
-  assert.equal(shortAge('2026-06-01T15:00:00Z', now), '5 mo');
-  assert.equal(shortAge('nonsense', now), '');
 });
 
 test('clockText names the day a save runs out', () => {

@@ -1,66 +1,30 @@
-/* App shell: pages under a floating three-tab capsule (phone) or beside a
-   floating rail (wide). The map page is full-bleed, under the bar. */
-.shell { min-height: 100dvh; padding-bottom: var(--tabbar-space); }
+/* App shell: the map is home and full-bleed; every other page lies over it
+   as a page of land with its own way back, "Map", in the top corner. */
+.shell { min-height: 100dvh; }
 .page { position: relative; }
-/* Scrolling pages share one column; the map page is full-bleed. */
-.shell:not(.shell-map) .page { max-width: var(--content-max); margin: 0 auto; padding: calc(var(--safe-top) + var(--s5)) var(--gutter) var(--s7); }
-.shell-map { padding-bottom: 0; }
 .shell-map .page { position: fixed; inset: 0; }
+.shell:not(.shell-map) .page { max-width: 640px; min-height: 100dvh; margin: 0 auto; padding: var(--safe-top) var(--gutter) calc(var(--safe-bottom) + var(--s7)); }
 
-.tabbar {
-  position: fixed; z-index: 30; left: var(--gutter); right: var(--gutter); bottom: var(--tabbar-bottom);
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px;
-  max-width: 480px; margin: 0 auto;
-  height: var(--tabbar-h); padding: 5px;
-  border: 1px solid var(--glass-line); border-radius: calc(var(--tabbar-h) / 2);
-  background: var(--glass-strong);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  box-shadow: 0 8px 28px rgb(23 56 43 / 0.18);
-}
-.tab {
-  position: relative;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  min-height: var(--touch); border-radius: calc((var(--tabbar-h) - 10px) / 2);
-  color: var(--muted); text-decoration: none;
-  font-size: 11px; font-weight: 600; letter-spacing: 0.01em; line-height: 1.1;
-  transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
-}
-.tab:hover { color: var(--ink); }
-.tab:focus-visible { outline-offset: -2px; }
-/* The current tab sits in a darker inset pill, its icon and name in colour. */
-.tab[aria-current="page"] { color: var(--gold); background: var(--body); box-shadow: inset 0 0 0 1px rgb(23 56 43 / 0.1), 0 1px 0 rgb(23 56 43 / 0.05); }
-.tab .icon { width: 22px; height: 22px; }
-.tab[aria-current="page"] .icon { stroke-width: 2; }
-
-.shell-alert { position: sticky; top: 0; z-index: 35; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: calc(var(--safe-top) + var(--s2)) var(--gutter) var(--s2); background: var(--raised); border-bottom: var(--hair); font-size: var(--text-sm); }
-.shell-alert button { min-height: var(--touch); padding: 0 var(--s3); border: 0; background: none; color: var(--ink); font-weight: 700; text-decoration: underline; cursor: pointer; }
+.shell-alert { position: sticky; top: 0; z-index: 35; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: calc(var(--safe-top) + var(--s2)) var(--gutter) var(--s2); background: var(--blue); color: var(--on-blue); font-size: 15px; font-weight: 600; }
+.shell-alert button { min-height: var(--touch); padding: 0; border: 0; border-bottom: var(--rule) solid currentColor; background: none; color: inherit; font: 800 21px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; cursor: pointer; }
 .shell-map .shell-alert { position: fixed; left: 0; right: 0; z-index: 35; }
 
-/* Shared page header pieces */
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s5); }
-.page-title { font-family: var(--font-display); font-weight: 800; font-size: var(--display-md); line-height: var(--leading-tight); }
-.city-switcher { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--touch); margin-left: calc(var(--s2) * -1); padding: 0 var(--s2); border: 0; border-radius: var(--r-md); background: none; color: var(--muted); font-size: var(--text-md); font-weight: 600; cursor: pointer; }
-.city-switcher:hover { color: var(--ink); }
-.city-current { color: var(--ink); }
-.page-status { display: flex; align-items: center; gap: var(--s3); min-height: var(--touch); color: var(--muted); font-size: var(--text-sm); }
-.page-status button { min-height: var(--touch); padding: 0 var(--s2); border: 0; background: none; color: var(--ink); font-weight: 700; text-decoration: underline; cursor: pointer; }
-.section-label { margin: var(--s6) 0 var(--s1); }
-.import-facts { color: var(--muted); }
-.empty-line { padding: var(--s5) 0; color: var(--muted); border-bottom: var(--hair); }
+/* A page's head: its name, and beside its first line the word that takes you
+   back, on a line from the right edge. .page has already cleared the notch. */
+.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4); margin: 0 calc(var(--gutter) * -1) var(--s4) 0; padding-top: 14px; }
+.page-name { min-width: 0; padding-top: 3px; }
+.page-title { font: 800 46px/0.96 var(--font-display); letter-spacing: 0.03em; text-transform: uppercase; overflow-wrap: anywhere; text-wrap: balance; outline: none; }
+.page-title.is-long { font-size: 37px; }
+.page-head > .word { flex: none; }
+@media (min-width: 900px) { .page-title { font-size: 60px; } .page-title.is-long { font-size: 46px; } .page-head { padding-top: 24px; } }
+.broken { max-width: 560px; padding: calc(var(--safe-top) + 72px) var(--gutter) 0; font-size: 18px; }
+.broken p { margin: 14px 0 20px; } .broken .word { margin-left: calc(var(--gutter) * -1); }
+.page-error { padding: var(--s3) 0; font-weight: 600; }
 
-/* Wide: the same capsule stood on end, floating at the left. */
-@media (min-width: 900px) {
-  :root { --tabbar-space: 0px; }
-  .shell { padding-bottom: 0; padding-left: var(--rail-w); }
-  .tabbar {
-    top: calc(var(--safe-top) + 12px); left: 12px; right: auto; bottom: auto;
-    width: calc(var(--rail-w) - 24px); height: auto; margin: 0;
-    grid-template-columns: 1fr; grid-auto-rows: 60px; gap: 4px;
-    padding: 6px; border-radius: calc((var(--rail-w) - 24px) / 2);
-  }
-  .tab { border-radius: 26px; }
-  .shell:not(.shell-map) .page { padding-top: var(--s7); }
-}
-/* Recovery labels stay fully visible on narrow screens. */
-.import-sheet .confirm-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.import-sheet .confirm-actions .btn { min-width: 0; padding-inline: var(--s2); white-space: normal; }
+/* The parts of a page, each under its name; a word right under a slab. */
+.map-page-side section { margin-top: 32px; }
+.map-page-side section > h2 { margin-bottom: 6px; }
+.under-slab { margin: 6px 0 0 calc(var(--gutter) * -1); }
+.empty-line { padding: var(--s4) 0; font-size: 17px; }
+.import-sheet .word { margin-left: calc(var(--gutter) * -1); }
+.import-sheet .sheet-body { display: grid; align-content: start; gap: var(--s3); font-size: 17px; }

@@ -1,6 +1,7 @@
-// A city's album: the finite list of places to stamp. Pure: no React, no
-// storage, no network. An album place is an ordinary place record (same id
+// A city's list: the finite set of places worth going to. Pure: no React, no
+// storage, no network. A place on it is an ordinary place record (same id
 // rules, same matching), so saves, visits and the map treat it like any other.
+// In code the list is an "album" and its places "stamps", older names.
 import { distanceM, matchVisits, normalizeName, sameVenue, venueKey } from "../cityBoard.js";
 import { normalizeKind, venueGroup } from "../venues.js";
 import { SETS, setOf } from "./kinds.js";
@@ -9,7 +10,7 @@ const km = (a, b) => distanceM(a, b) / 1000;
 
 // index rows: [id, name, region, country, lat, lng, count, GeoNames id]
 const rowPoint = (row) => ({ lat: row[4], lng: row[5] });
-// The album for a picked city: its own by name (some guides centre a city far
+// The list for a picked city: its own by name (some guides centre a city far
 // from where the map does), else the nearest one that still covers it, so
 // Mt. Lebanon opens Pittsburgh's.
 export function albumRowFor(city, index) {
@@ -25,7 +26,7 @@ export function albumRowFor(city, index) {
   }
   return (named || nearest)?.row || null;
 }
-// The album a visit belongs to when no city is open: the closest centre.
+// The list a visit belongs to when no city is open: the closest centre.
 export function albumRowNear(point, index, within = 30) {
   let best = null;
   if (!Number.isFinite(point?.lat) || !Number.isFinite(point?.lng)) return null;
@@ -41,13 +42,14 @@ const wikiUrl = (site, title) => `https://en.${site}.org/wiki/${encodeURICompone
 const stampPlace = (album, stamp) => ({
   id: `al:${album.id}:${stamp.i}`, name: stamp.n, category: stamp.k, kind: stamp.k, set: setOf(stamp.k),
   lat: stamp.lat, lng: stamp.lng, address: stamp.a || "", website: stamp.u || "", line: stamp.t || "", weight: stamp.s || 5,
+  ...("o" in stamp ? { outline: stamp.o } : {}), district: stamp.h || "",
   // A Wikipedia list credits each place's own article; a guide list its guide.
   ...(album.source === "wikipedia" ? { source: "Wikipedia", sourceUrl: wikiUrl("wikipedia", stamp.w || stamp.n) } : { source: "Wikivoyage", sourceUrl: wikiUrl("wikivoyage", album.guide) }),
 });
 export const stampKey = (place) => place.id.split(":").slice(2).join(":");
 
 // The list as this person has it. swaps: {key taken out: key put in}; a swap
-// keeps the slot, so the numbers on the other stamps never move.
+// keeps the slot, so the numbers of the other places never move.
 export function albumPlaces(album, swaps = {}) {
   if (!album) return [];
   const all = new Map([...album.places, ...album.spares].map((stamp) => [stamp.i, stamp]));
@@ -65,9 +67,9 @@ export function spareFor(album, swaps, place) {
   return left.find((stamp) => setOf(stamp.k) === place.set) || left[0] || null;
 }
 
-// Records seen from the album: a visit or save at another branch of a place
-// to eat or drink on the list ("Primanti Bros. at PNC Park") counts for its
-// stamp. The records themselves are never changed.
+// Records seen from the list: a visit or save at another branch of a place
+// to eat or drink on the list ("Primanti Bros. at PNC Park") counts for the
+// place on it. The records themselves are never changed.
 export function atStamps(stamps, outings) {
   const ids = new Set(stamps.map((s) => s.id));
   const chains = stamps.filter((s) => s.set === "eat" || s.set === "drink").map((stamp) => ({ stamp, key: venueKey(stamp.name) })).filter((c) => c.key);
@@ -90,8 +92,9 @@ const tellingName = (name) => name.trim().length > 2 && !/\[\d+\]|^unknown|\b(st
 
 // No written guide for this town: 20 places from the nearby map guide, spread
 // over kinds, the ones with a website or a photo first (a sign someone looks
-// after them, and names that say nothing left out). Anywhere else you have been takes a slot from the end, so a
-// visit always counts and the other numbers stay put.
+// after them, and names that say nothing left out). Anywhere else you have been
+// takes a slot from the end, so a visit always counts and the other numbers
+// stay put.
 export function nearbyAlbumPlaces(places, center, doneIds = new Set(), size = 20) {
   const cared = (p) => (p.website ? 0 : 1) + (p.mapPhoto || p.remotePhoto ? 0 : 1);
   const groups = new Map(), names = new Set();
@@ -118,8 +121,8 @@ export function nearbyAlbumPlaces(places, center, doneIds = new Set(), size = 20
   return picked.map((place, i) => ({ ...place, set: setOf(normalizeKind(place.category)), line: "", weight: 5, number: i + 1 }));
 }
 
-// One set of places for every screen: the album's own first, then the nearby
-// guide without the venues the album already has. The album's record keeps its
+// One set of places for every screen: the list's own first, then the nearby
+// guide without the venues the list already has. The list's record keeps its
 // id and gains what the guide knows (photo, neighbourhood).
 export function mergePlaces(stamps, guide) {
   if (!stamps.length) return guide;
@@ -133,40 +136,24 @@ export function mergePlaces(stamps, guide) {
   return [...mine, ...guide.filter((p) => !taken.has(p.id) && !ids.has(p.id))];
 }
 
-// Levels at 10, 25 and 50 stamps, and the whole album.
-export const LEVEL_NAMES = ["Visitor", "Explorer", "Regular", "Local"];
-export function levels(total) {
-  return [...new Set([...[10, 25].filter((n) => n < total), total])].filter((n) => n > 0);
-}
-export function standing(done, total) {
-  const marks = levels(total), level = marks.filter((n) => done >= n).length, complete = total > 0 && done >= total;
-  return { done, total, marks, level, complete, next: complete ? null : marks[level], toNext: complete ? 0 : marks[level] - done,
-    name: complete ? LEVEL_NAMES.at(-1) : LEVEL_NAMES[Math.min(level, LEVEL_NAMES.length - 2)] };
-}
-// The level a new stamp just reached, or null.
-export function levelReached(before, after, total) {
-  const hit = levels(total).filter((n) => before < n && after >= n).at(-1);
-  return hit ? { at: hit, ...standing(after, total) } : null;
-}
-
-// What a visit does to the album: which stamp it fills and the count after.
+// What a visit does to the list: which place it ticks off and the count after.
 export function stampEffect(stamps, outings, visit) {
   const others = outings.filter((o) => o.id !== visit.id);
   const before = stampVisits(stamps, others), after = stampVisits(stamps, [...others, visit]);
   const id = [...after.keys()].find((key) => !before.has(key));
   if (!id) return null;
   const stamp = stamps.find((s) => s.id === id), inSet = stamps.filter((s) => s.set === stamp.set);
-  return { stamp, before: before.size, done: after.size, total: stamps.length, level: levelReached(before.size, after.size, stamps.length),
+  return { stamp, before: before.size, done: after.size, total: stamps.length,
     set: { ...SETS.find((s) => s.id === stamp.set), done: inSet.filter((s) => after.has(s.id)).length, total: inSet.length } };
 }
-export function setCounts(stamps, states) {
+function setCounts(stamps, states) {
   return SETS.map((set) => {
     const mine = stamps.filter((s) => s.set === set.id);
     return { ...set, total: mine.length, done: mine.filter((s) => states.get(s.id) === "done").length };
   }).filter((set) => set.total > 0);
 }
 
-// The next stamp to go for: what the city is known for, how close it is, what
+// Where to go next: what the city is known for, how close it is, what
 // you saved, what you have liked, and sets nearly finished. `why` names the
 // strongest reason in plain words.
 export function nextStamps(stamps, states, { here = null, liked = new Map(), skip = [] } = {}) {
@@ -177,9 +164,9 @@ export function nextStamps(stamps, states, { here = null, liked = new Map(), ski
     const reasons = [
       [saved ? 7 : 0, saved === "planned" ? "You planned this one" : "You saved this one"],
       [away == null ? 0 : Math.max(0, 5 - away * 2), "Close to you"],
-      [set.done > 0 && left <= 2 ? 4.5 - left : 0, left === 1 ? `Last one in ${set.name}` : `Two left in ${set.name}`],
+      [set.done > 0 && left <= 2 ? 4.5 - left : 0, left === 1 ? `The last of ${set.all}` : `One of the last two of ${set.all}`],
       [Math.max(0, stamp.weight - 6), "One the city is known for"],
-      [Math.max(0, (liked.get(stamp.set) || 0) * 2), `You keep loving ${set.name.toLowerCase()} spots`],
+      [Math.max(0, (liked.get(stamp.set)?.share || 0) * 2), `Because you loved ${liked.get(stamp.set)?.name}`],
     ];
     const best = reasons.reduce((a, b) => (b[0] > a[0] ? b : a));
     const score = reasons.reduce((sum, [n]) => sum + n, 0) + stamp.weight * 0.4 - (away == null ? 0 : Math.min(away, 12) * 0.25);
@@ -189,7 +176,7 @@ export function nextStamps(stamps, states, { here = null, liked = new Map(), ski
 }
 
 // Where to point a phone-size map so most of the list is on it: the middle
-// stamp's latitude and longitude, zoomed to hold the nearest 60 percent.
+// place's latitude and longitude, zoomed to hold the nearest 60 percent.
 export function albumView(stamps) {
   if (!stamps.length) return null;
   const middle = (values) => values.sort((a, b) => a - b)[Math.floor(values.length / 2)];

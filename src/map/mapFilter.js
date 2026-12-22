@@ -1,25 +1,23 @@
 // What the Map shows and says about it: the filter (kinds of place, and your
-// state with each), the one count line under the map, the places in view for
-// the list, and place search by name. Pure: no React, no MapLibre.
+// state with each), how many places that leaves, and place search by name. Pure: no React, no MapLibre.
 import { VENUE_GROUPS, venueGroup } from "../venues.js";
 import { normalizeName } from "../cityBoard.js";
 
-// Kind chips, in the order the filter sheet shows them. Each is a venue group.
+// Kinds, in the order the city panel shows them. Each is a venue group.
 // noun: [one, many] for the count line ("1 bar", "231 bars").
 export const KIND_FILTERS = [
-  { id: "food", label: "Food", icon: "food", noun: ["place to eat", "places to eat"] },
-  { id: "drinks", label: "Bars", icon: "cocktail", noun: ["bar", "bars"] },
-  { id: "coffee", label: "Coffee", icon: "coffee", noun: ["coffee spot", "coffee spots"] },
-  { id: "culture", label: "Culture", icon: "columns", noun: ["culture spot", "culture spots"] },
-  { id: "outdoors", label: "Outdoors", icon: "tree", noun: ["park or view", "parks and views"] },
-  { id: "play", label: "Play", icon: "play", noun: ["place to play", "places to play"] },
+  { id: "food", label: "Food", noun: ["place to eat", "places to eat"] },
+  { id: "drinks", label: "Bars", noun: ["bar", "bars"] },
+  { id: "coffee", label: "Coffee", noun: ["coffee spot", "coffee spots"] },
+  { id: "culture", label: "Culture", noun: ["culture spot", "culture spots"] },
+  { id: "outdoors", label: "Outdoors", noun: ["park or view", "parks and views"] },
+  { id: "play", label: "Things to do", noun: ["thing to do", "things to do"] },
 ].filter((kind) => VENUE_GROUPS[kind.id]);
 
-// Your state with a place: done (gold), on your pile (saved or planned, blue)
-// or not yet.
+// Your state with a place: been (green), saved or planned (rust), or not yet.
 export const STATE_FILTERS = [
   { id: "all", label: "All" },
-  { id: "done", label: "Done" },
+  { id: "done", label: "Been" },
   { id: "pile", label: "Saved" },
   { id: "todo", label: "Not yet" },
 ];
@@ -41,7 +39,7 @@ export function filterPlaces(places, states = new Map(), filter = NO_FILTER) {
     && (filter.state === "all" || stateOf(states.get(place.id)) === filter.state));
 }
 
-// How many places each chip would show, given the other half of the filter:
+// How many places each word would show, given the other half of the filter:
 // kind counts under the chosen state, state counts under the chosen kinds.
 export function filterCounts(places, states = new Map(), filter = NO_FILTER) {
   const kinds = Object.fromEntries(KIND_FILTERS.map((kind) => [kind.id, 0]));
@@ -55,36 +53,12 @@ export function filterCounts(places, states = new Map(), filter = NO_FILTER) {
   return { kinds, states: byState };
 }
 
-const STATE_WORDS = { done: "done", pile: "saved", todo: "to go" };
-// The one line under the map. With no filter it is the Board's own count
-// (progress.done of progress.total); with one, how many places it leaves.
-//   "1,601 places", "2 of 1,601 done", "231 bars", "3 bars saved",
-//   "12 done", "1,599 to go"
-export function countLine({ shown, total, done = 0, filter = NO_FILTER }) {
-  const n = (value) => Number(value || 0).toLocaleString("en-US");
-  if (!isFiltered(filter)) return done > 0 ? `${n(done)} of ${n(total)} done` : `${n(total)} ${total === 1 ? "place" : "places"}`;
+// What the map is showing, under the city's name: "1,601 places", "231 bars",
+// "3 bars, saved".
+export function showing(shown, filter = NO_FILTER) {
   const kind = filter.kinds.length === 1 ? KIND_FILTERS.find((k) => k.id === filter.kinds[0]) : null;
-  const noun = kind ? kind.noun[shown === 1 ? 0 : 1] : filter.kinds.length ? (shown === 1 ? "place" : "places") : "";
-  const words = [n(shown), noun, filter.state === "all" ? "" : STATE_WORDS[filter.state]].filter(Boolean);
-  if (words.length === 1) words.push(shown === 1 ? "place" : "places");
-  return words.join(" ");
-}
-
-// The places inside the map's view, nearest its centre first, capped so the
-// list stays quick. bounds: {west, south, east, north}; center: {lat, lng}.
-// Returns {total, rows}: how many are in view, and the first `limit` of them.
-export function placesInView(places, bounds, center, limit = 80) {
-  if (!bounds) return { total: 0, rows: [] };
-  const { west, south, east, north } = bounds;
-  const wraps = west > east;
-  const inside = places.filter((place) => place.lat >= south && place.lat <= north
-    && (wraps ? place.lng >= west || place.lng <= east : place.lng >= west && place.lng <= east));
-  const c = center || { lat: (south + north) / 2, lng: (west + east) / 2 };
-  const scale = Math.cos((c.lat * Math.PI) / 180);
-  const away = (place) => ((place.lng - c.lng) * scale) ** 2 + (place.lat - c.lat) ** 2;
-  const rows = inside.map((place) => [away(place), place]).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name))
-    .slice(0, limit).map(([, place]) => place);
-  return { total: inside.length, rows };
+  const what = `${Number(shown || 0).toLocaleString("en-US")} ${(kind?.noun || ["place", "places"])[shown === 1 ? 0 : 1]}`;
+  return filter.state === "all" ? what : `${what}, ${STATE_FILTERS.find((s) => s.id === filter.state).label.toLowerCase()}`;
 }
 
 // Places whose name matches a query, best first: the name starts with it,

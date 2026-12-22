@@ -1,24 +1,12 @@
-.settings-back { margin: 0 0 var(--s2) calc(var(--s2) * -1); }
-.settings-facts { margin: 0; }
-.settings-facts div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); min-height: 48px; padding: var(--s3) 0; border-bottom: var(--hair); }
-.settings-facts dt { font-weight: 600; }
-.settings-facts dd { margin: 0; color: var(--muted); font-size: var(--text-sm); }
-.settings-facts .tally-done { color: var(--gold); font-weight: 600; }
-.settings-facts .tally-pile { color: var(--blue); font-weight: 600; }
-.settings-actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s4); }
-.settings-actions label { cursor: pointer; }
-.settings-actions .is-disabled { opacity: 0.4; cursor: not-allowed; }
-.settings-actions label:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
-.settings-list { list-style: none; margin: 0; padding: 0; }
-.settings-list li { padding: var(--s3) 0; border-bottom: var(--hair); color: var(--muted); font-size: var(--text-sm); }
-.settings-list a { color: var(--ink); text-decoration-color: var(--line); text-underline-offset: 3px; }
-.settings-sources { display: grid; gap: var(--s1); margin-top: var(--s2); }
-.settings-list.settings-sources li { padding: 0; border: 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }
-.settings-list.settings-sources a { color: var(--muted); }
-.settings-version { margin-top: var(--s6); color: var(--faint); font-size: var(--text-xs); }
-.settings .account-panel h2 { margin: var(--s4) 0 0; }
-
-.settings-recovery, .settings-retained p { max-width: 60ch; color: var(--muted); font-size: var(--text-sm); line-height: 1.5; }
-.settings-recovery { margin: var(--s4) 0 0; }
-.settings-retained { margin-top: var(--s4); }
-.settings-retained p { margin-bottom: var(--s2); }
+/* Settings, and the account inside it: sentences, then one slab, then words
+   on lines from the edge. */
+.settings-here { font-size: 31px; line-height: 1.02; text-wrap: balance; }
+.shell-settings section > p { max-width: 56ch; margin: 10px 0; font-size: 16px; }
+.shell-settings section > .word-left { display: flex; margin: 6px 0 0 calc(var(--gutter) * -1); }
+.shell-settings .settings-notice { font-weight: 600; }
+.choose:not(.is-disabled) { cursor: pointer; }
+.choose.is-disabled { opacity: 0.45; }
+.choose.word:focus-within .word-line { box-shadow: 0 5px 0 currentColor; }
+.choose.btn:focus-within { outline: 3px solid var(--road); outline-offset: -7px; }
+.settings-sources { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; color: var(--muted); }
+.settings-sources a { color: var(--ink); text-underline-offset: 3px; }

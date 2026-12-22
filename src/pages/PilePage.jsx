@@ -1,26 +1,24 @@
-// PilePage — owner: builder B (with src/pile/).
-//
-// Contract: takes no props; reads everything from useApp() (src/app/AppContext.js):
-//   saves (newest first), outings, places, placeById, city, cityStatus,
-//   actions.put / actions.remove / actions.visit, canEdit, toast, navigate.
-// Saves are outings with status "saved" (src/saves.js). The add flow and the
-// save sheets live in src/pile/usePileFlow.jsx, shared with the Map.
+// Saved: everything kept for later. Takes no props; reads useApp()
+// (src/app/AppContext.js). Saves are outings with status "saved"
+// (src/saves.js). One with a place opens that place's page; adding, and
+// finding the place for one without, live in src/pile/usePileFlow.jsx, shared
+// with the Map.
 import React, { useEffect, useMemo } from "react";
 import { useApp } from "../app/AppContext";
 import useHashTarget from "../app/useHashTarget";
 import { placeForOuting } from "../city/cityPlaces";
-import { count } from "../city/placeText";
-import { Button, Icon } from "../ui";
+import SidePage, { PlacesMap } from "../album/SidePage";
+import { usesMiles } from "../map/homeText.js";
+import { Button } from "../ui";
 import PileRow from "../pile/PileRow";
 import usePileFlow from "../pile/usePileFlow";
 import useHere from "../tonight/useHere";
 import { groupPile, tonightDate } from "../pile/pile";
-import "@fontsource-variable/instrument-sans/wght-italic.css";
 import "./PilePage.css";
 
 export default function PilePage() {
-  const { saves, places, placeById, canEdit, ready, navigate } = useApp();
-  // Only when location was already allowed (on the Map); the Pile never asks.
+  const { saves, places, placeById, canEdit, ready, city, album, openPlace } = useApp();
+  // Only when location was already allowed (on the Map); this page never asks.
   const { here: position } = useHere();
   const sheets = usePileFlow(position);
   const [target, clearTarget] = useHashTarget("pile");
@@ -35,41 +33,28 @@ export default function PilePage() {
 
   const placeOf = (save) => (save.place ? placeForOuting(save, places, placeById) || save.place : null);
   const groups = useMemo(() => groupPile(saves, { today, near: position, placeOf }), [saves, today, position, places]);
-  const placedCount = saves.filter((s) => s.place).length;
-
-  const rows = (list, showClock) => list.map((save) => (
-    <PileRow key={save.id} save={save} place={placeOf(save)} near={position} today={today} now={now} showClock={showClock} canEdit={canEdit}
-      onOpen={(s) => sheets.open({ type: "save", id: s.id })} onFind={(s) => sheets.open({ type: "save", id: s.id, finding: true })} />
-  ));
-  const section = (label, list, showClock = false, className = "") => list.length > 0 && (
-    <section className={`pile-group ${className}`} aria-label={label}>
-      <h2 className="pile-sec"><span>{label}</span><span className="t-tab">{count(list.length)}</span></h2>
-      <ul className="pile-list">{rows(list, showClock)}</ul>
+  const spots = useMemo(() => saves.map(placeOf).filter(Boolean), [saves, places]), miles = usesMiles(city, album.index);
+  const part = (name, list, className = "") => list.length > 0 && (
+    <section className={`part ${className}`} aria-label={name}>
+      <h2 className="t-caps">{name}</h2>
+      <ul className="pile-list">
+        {list.map((save) => (
+          <PileRow key={save.id} save={save} place={placeOf(save)} near={position} miles={miles} today={today} now={now} canEdit={canEdit}
+            onOpen={() => (save.place ? openPlace(placeOf(save)) : sheets.open({ type: "save", id: save.id }))} onFind={() => sheets.open({ type: "save", id: save.id, finding: true })} />
+        ))}
+      </ul>
     </section>
   );
 
   return (
-    <>
-      <header className="page-head pile-head">
-        <div>
-          <Button variant="text" icon="back" className="settings-back" onClick={() => navigate("passport")}>Passport</Button>
-          <h1 className="page-title">Saved</h1>
-          {saves.length > 0 && (
-            <p className="pile-sum t-tab"><b>{count(saves.length)}</b> saved<span aria-hidden="true"> · </span><b>{count(placedCount)}</b> placed</p>
-          )}
-        </div>
-        <button type="button" className="pile-add-btn" disabled={!canEdit} onClick={() => sheets.open({ type: "add" })} aria-label="Save a place">
-          <Icon name="add" size={24} />
-        </button>
-      </header>
-
-      {saves.length === 0 && <p className="empty-line">Nothing saved</p>}
-      {section("Ending soon", groups.soon, true, "pile-group-soon")}
-      {section("Not placed yet", groups.unplaced)}
-      {section(groups.byDistance ? "Closest first" : "Newest first", groups.placed)}
-      {section("Past", groups.past, true, "pile-group-past")}
-
+    <SidePage title="Saved" empty={ready && !saves.length} map={<PlacesMap places={spots} state="saved" />}>
+      <Button disabled={!canEdit} onClick={() => sheets.open({ type: "add" })}>Save a place</Button>
+      {ready && saves.length === 0 && <p className="empty-line">Save a place from the map, or paste a link or a name here.</p>}
+      {part("Soon", groups.soon)}
+      {part(groups.byDistance ? "Nearest first" : "Newest first", groups.placed)}
+      {part("No place yet", groups.unplaced)}
+      {part("Past", groups.past, "pile-past")}
       {sheets.element}
-    </>
+    </SidePage>
   );
 }

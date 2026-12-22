@@ -9,7 +9,7 @@ import {makeSave, outingLabel} from '../src/saves.js';
 import {journalPlaces, pinStatus, collectionStamps, chooseUnvisited} from '../src/exploration.js';
 import {rankPlaces, shortlistPlaces} from '../src/shortlist.js';
 import {rankRecommendations} from '../src/recommendations.js';
-import {searchOutings, sortPlans, sortMemories} from '../src/app/outings.js';
+import {sortPlans, sortMemories} from '../src/app/outings.js';
 import {memoryOptions, filterMemories} from '../src/memoryFilters.js';
 import {loadModule} from './helpers/jsx.js';
 
@@ -66,11 +66,9 @@ test('recommendations ranking survives a null-place save', () => {
   assert.ok(ranked.find(r => r.place.id === 'p1').why.includes('Already in your plans'));
 });
 
-test('journal page helpers search saves by their label and keep them out of plans and memories', () => {
+test('journal page helpers keep saves out of plans and memories', () => {
   assert.deepEqual(sortPlans(library).map(o => o.id), ['plan']);
   assert.deepEqual(sortMemories(library).map(o => o.id), ['visit']);
-  assert.deepEqual(searchOutings(library, 'ramen').map(o => o.id), [noteSave.id]);
-  assert.deepEqual(searchOutings(library, 'instagram').map(o => o.id), [linkSave.id]);
   assert.deepEqual(memoryOptions(library).places.map(p => p.id).sort(), ['p1', 'p2']);
   assert.deepEqual(filterMemories(library, {query: 'ramen'}), []);
 });

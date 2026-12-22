@@ -1,0 +1,43 @@
+/* A place's own page: lettering, photo, words, then the ground it stands on. */
+.place { position: fixed; inset: 0; z-index: 30; overflow-y: auto; overscroll-behavior: contain; background: var(--land); outline: none; }
+.place-back { position: absolute; z-index: 2; top: calc(var(--safe-top) + 4px); right: 0; }
+/* The first screenful, down to the words that begin the small things. */
+.place-top { display: flex; flex-direction: column; min-height: calc(100dvh - 62px); padding-top: calc(var(--safe-top) + 59px); }
+.place-head { padding: 0 var(--gutter) 12px; }
+.place-name { line-height: 0.94; text-wrap: balance; overflow-wrap: anywhere; }
+.place-photo { width: 100%; height: clamp(160px, 23dvh, 230px); object-fit: cover; background: var(--raised); }
+.place-words { padding: 10px var(--gutter) 12px; }
+.place-line { font-size: 18px; font-weight: 500; line-height: 1.32; text-wrap: pretty; }
+.place-facts, .place-credit { margin-top: 5px; font-size: 15px; line-height: 1.35; color: var(--muted); }
+.place-credit { margin-top: 2px; }
+.place-credit a, .place-more p a { text-underline-offset: 3px; }
+
+.place-ground { flex: 1 0 340px; }
+.place-ground.is-bare { flex: none; }
+.place-do { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; pointer-events: none; }
+.place-do .word { pointer-events: auto; font-size: 26px; min-width: 0; }
+.place-do .word small { max-width: 44vw; }
+.is-bare .place-do { position: static; padding-bottom: 14px; }
+
+.place-more { padding: 6px var(--gutter) calc(var(--safe-bottom) + 28px); }
+.place-saved { display: grid; gap: 14px; margin: 16px 0 10px; }
+.place-saved .word { justify-self: start; }
+.place-more .place-saved p { margin: 0; }
+.place-more p { margin-top: 14px; font-size: 15px; line-height: 1.45; color: var(--muted); }
+
+.place-none { padding: calc(var(--safe-top) + 72px) var(--gutter) 0; font-size: 18px; line-height: 1.4; }
+.place-none .word { margin: 18px 0 0 calc(var(--gutter) * -1); }
+.place-none h1 { margin-bottom: 14px; font-size: 52px; line-height: 0.94; }
+
+/* Wide: the place in words at the left, its ground filling the rest. */
+@media (min-width: 900px) {
+  .place-top { min-height: 0; width: var(--col); padding-top: 36px; }
+  .place-back { position: fixed; top: 20px; }
+  .place-photo { height: 290px; }
+  .place-line { font-size: 20px; }
+  .place .place-ground { position: fixed; left: var(--col); right: 0; top: 0; bottom: 0; }
+  .place-do { bottom: 32px; }
+  .place-do .word small { max-width: 340px; }
+  .place-more { width: var(--col); }
+  .place-none { max-width: 560px; }
+}

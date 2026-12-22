@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { KIND_FILTERS, NO_FILTER, countLine, filterCounts, filterPlaces, isFiltered, placesInView, searchPlaces, stateOf } from "../src/map/mapFilter.js";
+import { KIND_FILTERS, NO_FILTER, filterCounts, filterPlaces, isFiltered, searchPlaces, showing, stateOf } from "../src/map/mapFilter.js";
 import { boardFromPack, boardProgress } from "../src/cityBoard.js";
 
 const place = (id, category, lat = 40.44, lng = -80, name = id) => ({ id, name, category, lat, lng });
@@ -46,43 +46,17 @@ test("chip counts: kinds under the chosen state, states under the chosen kinds",
   assert.equal(pile.kinds.drinks, 0);
   const bars = filterCounts(places, states, { kinds: ["drinks"], state: "all" });
   assert.deepEqual(bars.states, { all: 2, done: 1, pile: 0, todo: 1 });
-  for (const kind of KIND_FILTERS) assert.ok(kind.label && kind.icon && kind.noun.length === 2, kind.id);
+  for (const kind of KIND_FILTERS) assert.ok(kind.label && kind.noun.length === 2, kind.id);
 });
 
-test("the count line: the Board's count unfiltered, what the filter leaves otherwise", () => {
-  assert.equal(countLine({ shown: 1601, total: 1601, done: 0 }), "1,601 places");
-  assert.equal(countLine({ shown: 1601, total: 1601, done: 2 }), "2 of 1,601 done");
-  assert.equal(countLine({ shown: 1, total: 1, done: 0 }), "1 place");
-  assert.equal(countLine({ shown: 231, total: 1601, done: 2, filter: { kinds: ["drinks"], state: "all" } }), "231 bars");
-  assert.equal(countLine({ shown: 1, total: 1601, filter: { kinds: ["drinks"], state: "all" } }), "1 bar");
-  assert.equal(countLine({ shown: 3, total: 1601, filter: { kinds: ["drinks"], state: "pile" } }), "3 bars saved");
-  assert.equal(countLine({ shown: 400, total: 1601, filter: { kinds: ["drinks", "food"], state: "all" } }), "400 places");
-  assert.equal(countLine({ shown: 12, total: 1601, filter: { kinds: [], state: "done" } }), "12 done");
-  assert.equal(countLine({ shown: 1599, total: 1601, filter: { kinds: [], state: "todo" } }), "1,599 to go");
-  assert.equal(countLine({ shown: 0, total: 1601, filter: { kinds: ["food"], state: "done" } }), "0 places to eat done");
-});
-
-test("unfiltered, the count line is the Board's own numbers for a real pack", () => {
-  const pack = JSON.parse(readFileSync(new URL("../data/city-packs/pittsburgh.json", import.meta.url), "utf8"));
-  const board = boardFromPack(pack);
-  const progress = boardProgress(board, []);
-  assert.equal(countLine({ shown: pack.places.length, total: progress.total, done: progress.done }), `${progress.total.toLocaleString("en-US")} places`);
-  assert.equal(progress.total, pack.places.length, "the map and the board count the same places");
-});
-
-test("places in view: inside the bounds only, nearest the centre first, capped", () => {
-  const grid = [];
-  for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) grid.push(place(`p${i}-${j}`, "bar", 40 + i * 0.01, -80 + j * 0.01));
-  const bounds = { west: -79.985, south: 40.015, east: -79.935, north: 40.065 };
-  const view = placesInView(grid, bounds, { lat: 40.04, lng: -79.96 }, 10);
-  assert.equal(view.total, 25);
-  assert.equal(view.rows.length, 10);
-  assert.equal(view.rows[0].id, "p4-4", "the place at the centre comes first");
-  for (const row of view.rows) assert.ok(row.lat >= bounds.south && row.lat <= bounds.north && row.lng >= bounds.west && row.lng <= bounds.east);
-  assert.deepEqual(placesInView(grid, null, null), { total: 0, rows: [] });
-  // Across the antimeridian.
-  const wrap = placesInView([place("east", "bar", 0, 179.9), place("west", "bar", 0, -179.9), place("far", "bar", 0, 0)], { west: 179, south: -1, east: -179, north: 1 }, { lat: 0, lng: 180 });
-  assert.deepEqual(wrap.rows.map((p) => p.id).sort(), ["east", "west"]);
+test("the line under the city's name says how many places are on the map, and which", () => {
+  assert.equal(showing(1601), "1,601 places");
+  assert.equal(showing(1), "1 place");
+  assert.equal(showing(231, { kinds: ["drinks"], state: "all" }), "231 bars");
+  assert.equal(showing(1, { kinds: ["drinks"], state: "all" }), "1 bar");
+  assert.equal(showing(3, { kinds: ["drinks"], state: "pile" }), "3 bars, saved");
+  assert.equal(showing(400, { kinds: ["drinks", "food"], state: "all" }), "400 places");
+  assert.equal(showing(12, { kinds: [], state: "done" }), "12 places, been");
 });
 
 test("place search: name start, then word start, then anywhere; accents and case ignored", () => {

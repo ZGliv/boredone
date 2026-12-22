@@ -1,19 +1,20 @@
 import { localDate, makeOuting } from "../model";
 import { manualOuting } from "./outings";
 
-// Writing the journal: saves, plans and memories. Recreated each render so
+// Writing the journal: saves, plans and visits. Recreated each render so
 // every handler sees the current library.
 //   put(outing)        insert or replace one record (saves, attaching a place, ...)
 //   remove(outing)     delete after a confirm sheet; resolves true when removed
 //   addPlan(place)     open the editor on a new (or the existing) plan
-//   saveVisit(place)   open the editor on a new memory dated today
-//   visit(outing)      open the editor turning a plan or save into a memory
-//   edit(outing)       open the editor on an existing plan or memory
-//   manual(memory)     open the editor on a blank plan or memory
+//   saveVisit(place)   open the editor on a new visit dated today
+//   visit(outing)      open the editor turning a plan or save into a visit
+//   edit(outing)       open the editor on an existing plan or visit
+//   manual(memory)     open the editor on a blank plan or visit
 //   saveOuting(...)    the editor's own save; not for screens
+
 // "Delete Gooski's", or "Delete this note" for a save with no place: a
 // caption never becomes the sentence.
-export function deleteTitle(outing) {
+function deleteTitle(outing) {
   if (outing?.place?.name) return `Delete ${outing.place.name}`;
   return outing?.source?.url ? "Delete this link" : "Delete this note";
 }

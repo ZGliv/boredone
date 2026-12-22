@@ -1,15 +1,10 @@
 import { localDate, MAX_BACKUP_BYTES } from "../model.js";
 
-// The three tabs, then the pages inside the Passport. Old links still land.
-export const TABS = [
-  ["map", "Map", "map"],
-  ["list", "List", "list"],
-  ["passport", "Passport", "passport"],
-];
-export const PAGES = [...TABS.map((tab) => tab[0]), "pile", "journal", "settings"];
-const OLD = { find: "map", board: "list", plans: "journal", memories: "journal" };
-// The tab a page belongs to.
-export const tabOf = (page) => (TABS.some((tab) => tab[0] === page) ? page : "passport");
+// The map is home. The others are pages over it; Saved, Journal and Settings
+// are reached from You. "place" is one place's page, over whichever page
+// opened it. Old links still land.
+export const PAGES = ["map", "list", "you", "pile", "journal", "settings", "place"];
+const OLD = { find: "map", board: "list", passport: "you", plans: "journal", memories: "journal" };
 // "#pile/<id>" lands on Saved with <id> as its target (a place on the Map or
 // the List, a save on Saved, a visit in the Journal).
 export function pageFromHash(hash = location.hash) {

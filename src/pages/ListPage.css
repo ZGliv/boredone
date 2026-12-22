@@ -1,0 +1,16 @@
+.list-head { position: relative; width: fit-content; max-width: calc(100% - 84px); padding-top: calc(var(--safe-top) + 26px); pointer-events: none; }
+.list-head .word { pointer-events: auto; }
+.word.list-city { max-width: 100%; font-size: 34px; }
+.list-city .word-line { min-width: 0; }
+.list-city .set { white-space: normal; overflow-wrap: anywhere; }
+.list-city b { margin-left: 10px; font: 650 16px/1 var(--font-text); letter-spacing: 0; text-transform: none; white-space: nowrap; vertical-align: 3px; -webkit-text-stroke-width: 4px; }
+.shell-list .word.map-page-back { top: calc(var(--safe-top) + 26px); }
+.segmented.list-show { margin-top: 4px; }
+.list-finished { margin: 22px 0 -8px; font-size: 28px; color: var(--gold); }
+.list-status { margin: 24px 0; font-size: 17px; }
+@media (max-width: 359px) { .word.list-city { font-size: 27px; } }
+@media (max-width: 259px) { .word.list-city { font-size: 20px; } .list-city b { display: block; margin: 2px 0 0; } }
+@media (min-width: 900px) {
+  .word.list-city { font-size: 52px; }
+  .list-city b { font-size: 18px; }
+}

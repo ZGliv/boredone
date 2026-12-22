@@ -1,46 +1,34 @@
 import React from "react";
-import { distanceText, placeLine } from "../city/placeText";
-import { Icon, PlaceThumb } from "../ui";
-import { ageWords, clockText, kmFrom, saveTitle, shortAge, sourceName } from "./pile";
+import { placeLine } from "../city/placeText";
+import { awayText } from "../map/homeText.js";
+import Shape from "../shapes/Shape";
+import { Row, Word } from "../ui";
+import { isExpired } from "../saves";
+import { clockText, fromLine, kmFrom, saveTitle, savedText, sourceName } from "./pile";
 
-// One save in the list. Unplaced saves show their words in quotes and a
-// "Find it" button; placed ones show the place and, at the end, the save's
-// age, or in the dated groups (showClock) its date, so "today" never reads
-// as "ends today".
-export default function PileRow({ save, place, near, today, now, showClock, canEdit, onOpen, onFind }) {
-  const text = save.source?.text?.trim() || "";
-  const clock = showClock ? clockText(save, today) : "";
-  let title, fact, glyph;
+// One save in the list. With a place it is the place: its outline in rust, its
+// name, its date if it has one, and where it came from; tan once the date is
+// past. Without one it is only your words, set as words, with "Find it" beside
+// them.
+export default function PileRow({ save, place, near, miles, today, now, canEdit, onOpen, onFind }) {
+  const clock = clockText(save, today), from = fromLine(save, now), when = clock && <b className="pile-clock">{clock}</b>;
   if (save.place) {
-    title = save.place.name;
-    const km = kmFrom(near, place);
-    fact = [placeLine(place), km === null ? "" : distanceText(km)].filter(Boolean).join(", ");
-  } else {
-    title = text ? `“${saveTitle(save)}”` : sourceName(save);
-    const age = ageWords(save.source?.savedAt || save.createdAt, now);
-    // A bare link already has its source as the title.
-    fact = !text ? `Saved ${age}` : `${sourceName(save)} · Saved ${age}`;
-    glyph = save.source?.url ? "link" : "note";
+    const km = kmFrom(near, place), line = [placeLine(place), km === null ? "" : `${awayText(km, miles)} away`].filter(Boolean).join(", ");
+    return (
+      <li className="pile-row">
+        <Row lead={<Shape place={place} state={isExpired(save, today) ? "" : "saved"} size={56} />} title={save.place.name} onClick={onOpen}
+          detail={<>{when}{line && <span>{line}</span>}<span>{from}</span></>} />
+      </li>
+    );
   }
+  const words = save.source?.text?.trim();
   return (
-    <li className={`pile-row${save.place ? "" : " pile-row-loose"}`}>
-      <button type="button" className="pile-row-main" onClick={() => onOpen(save)}>
-        {save.place
-          ? <PlaceThumb place={place || save.place} state="saved" size={44} />
-          : <span className="pile-glyph" aria-hidden="true"><Icon name={glyph} size={20} /></span>}
-        <span className="pile-row-text">
-          <span className="pile-row-title">{title}</span>
-          <span className="pile-row-fact">
-            {clock && !save.place && <><span className="pile-clock">{clock}</span> · </>}{fact}
-          </span>
-        </span>
-        {save.place && (clock
-          ? <span className="pile-when t-tab">{clock}</span>
-          : (
-            <span className="pile-age t-tab">{shortAge(save.source?.savedAt || save.createdAt, now)}</span>
-          ))}
+    <li className="pile-row pile-loose">
+      <button type="button" className="pile-words" onClick={onOpen}>
+        {words ? <q>{saveTitle(save)}</q> : <cite>{sourceName(save)}</cite>}
+        <span className="row-detail">{when}<span>{words ? from : savedText(save, now)}</span></span>
       </button>
-      {!save.place && canEdit && <button type="button" className="pile-find-btn" onClick={() => onFind(save)}>Find it</button>}
+      {canEdit && <Word side="right" onClick={onFind}>Find it</Word>}
     </li>
   );
 }

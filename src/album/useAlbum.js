@@ -4,9 +4,10 @@ import { placeStates } from "../city/cityPlaces.js";
 import { albumPlaces, albumRowFor, atStamps, mergePlaces, nearbyAlbumPlaces, spareFor, stampKey, stampVisits } from "./album.js";
 import { loadAlbum, loadAlbumIndex, readSwaps, writeSwaps } from "./albumData.js";
 
-// The open city's album, and the one set of places every screen uses: the
-// album's stamps plus everything else the nearby guide has.
-//   status: "loading" | "ready" (a written album) | "nearby" (a list made
+// The open city's list ("album" in code), and the one set of places every
+// screen uses: the list's own ("stamps") plus everything else the nearby
+// guide has.
+//   status: "loading" | "ready" (a written list) | "nearby" (a list made
 //   from the map guide) | "error" | "empty"
 export default function useAlbum(city, outings) {
   const [index, setIndex] = useState(null), [loaded, setLoaded] = useState({ id: "", album: null, failed: false });
@@ -35,9 +36,9 @@ export default function useAlbum(city, outings) {
   const chosen = album ? written : nearby;
   const places = useMemo(() => mergePlaces(chosen, city.places), [chosen, city.places]);
   const placeById = useMemo(() => new Map(places.map((place) => [place.id, place])), [places]);
-  // The merged records, so a stamp carries the guide's photo and address too.
+  // The merged records, so a place on the list carries the guide's photo and address too.
   const stamps = useMemo(() => chosen.map((stamp) => placeById.get(stamp.id)), [chosen, placeById]);
-  // Every place by its own records, then the stamps with their branches.
+  // Every place by its own records, then the list's with their branches.
   const states = useMemo(() => new Map([...placeStates(places, outings), ...placeStates(stamps, atStamps(stamps, outings))]), [places, stamps, outings]);
   const visits = useMemo(() => stampVisits(stamps, outings), [stamps, outings]);
   const status = album ? "ready" : nearby.length ? "nearby" : !index && !failed || (id && !failed) || city.status === "loading" ? "loading" : failed || city.status === "error" ? "error" : "empty";
@@ -49,9 +50,11 @@ export default function useAlbum(city, outings) {
   return {
     forgetSwaps: () => { setSwaps({}); writeSwaps({}); },
     id: id || `near:${city.cityId}`, name: row?.[1] || city.city?.name || "", guide: album?.guide || "", source: album?.source || "", center: row ? { lat: row[4], lng: row[5] } : null,
+    // The written list did not load; what shows was made from the map instead.
+    standIn: status === "nearby" && !!failed,
     index, status, stamps, visits, places, placeById, states, swaps,
     retry: () => { setAttempt((n) => n + 1); if (city.status === "error") city.retry(); },
-    // Takes a stamp off the list for the next spare. Returns the new place's
+    // Takes a place off the list for the next spare. Returns the new place's
     // name and an undo, or null when there is nothing left to swap in.
     swap(place) {
       if (!album) return null;

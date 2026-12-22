@@ -24,7 +24,7 @@ export function validPhoto(photo) {
   const articleUrl=validArticleUrl(photo.articleUrl);
   return {url,sourceUrl,author:photo.author.slice(0,300),license:photo.license.slice(0,80),licenseUrl:https(photo.licenseUrl),title:String(photo.title||'').slice(0,300),cropped:true,...(articleUrl && {articleUrl})};
 }
-export function photoKey(url) {
+function photoKey(url) {
   let hash=2166136261;
   for(const ch of url){hash^=ch.codePointAt(0);hash=Math.imul(hash,16777619)>>>0;}
   return hash.toString(36);

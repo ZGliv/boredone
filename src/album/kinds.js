@@ -1,15 +1,15 @@
 import { venueGroup } from "../venues.js";
 
-// The kinds a stamp can be, and the sets they form. Album kinds are wider than
-// venues.js on purpose: a cathedral or a beach is a stamp, though it is not a
-// night out.
+// The kinds a place on a list can be, and the sets they form. Wider than
+// venues.js on purpose: a cathedral or a beach is worth going to, though it is
+// not a night out. all: "the last of the places to eat".
 export const SETS = [
-  { id: "sights", name: "Sights", kinds: ["landmark", "worship", "historic_house", "neighborhood"] },
-  { id: "culture", name: "Culture", kinds: ["museum", "gallery", "theatre", "music_venue", "books"] },
-  { id: "outdoors", name: "Outdoors", kinds: ["park", "viewpoint", "beach", "zoo"] },
-  { id: "do", name: "Things to do", kinds: ["activity", "market", "sports_venue"] },
-  { id: "eat", name: "Eat", kinds: ["restaurant", "bakery", "ice_cream"] },
-  { id: "drink", name: "Drink", kinds: ["cafe", "bar", "pub", "brewery", "winery"] },
+  { id: "sights", name: "Sights", all: "the sights", kinds: ["landmark", "worship", "historic_house", "neighborhood"] },
+  { id: "culture", name: "Culture", all: "the museums and stages", kinds: ["museum", "gallery", "theatre", "music_venue", "books"] },
+  { id: "outdoors", name: "Outdoors", all: "the parks and views", kinds: ["park", "viewpoint", "beach", "zoo"] },
+  { id: "do", name: "Things to do", all: "the things to do", kinds: ["activity", "market", "sports_venue"] },
+  { id: "eat", name: "Eat", all: "the places to eat", kinds: ["restaurant", "bakery", "ice_cream"] },
+  { id: "drink", name: "Drink", all: "the places to drink", kinds: ["cafe", "bar", "pub", "brewery", "winery"] },
 ];
 export const ALBUM_KINDS = SETS.flatMap((set) => set.kinds);
 const OF = new Map(SETS.flatMap((set) => set.kinds.map((kind) => [kind, set.id])));

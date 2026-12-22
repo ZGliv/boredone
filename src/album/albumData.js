@@ -1,7 +1,7 @@
 // Loading albums, and the two small things kept on this device: swaps and
 // rank order. Neither is part of the journal, so neither can damage it.
 const memo = new Map();
-export function loadJson(url) {
+function loadJson(url) {
   if (!memo.has(url)) {
     const job = fetch(url).then((response) => { if (!response.ok) throw new Error("This list didn't load."); return response.json(); });
     memo.set(url, job);

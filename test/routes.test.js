@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hashTarget, pageFromHash, tabOf, targetHash } from "../src/app/routes.js";
+import { hashTarget, pageFromHash, targetHash } from "../src/app/routes.js";
 
 test("pageFromHash lands linked pages and old links on a real page", () => {
   assert.equal(pageFromHash("#pile"), "pile");
@@ -8,8 +8,8 @@ test("pageFromHash lands linked pages and old links on a real page", () => {
   assert.equal(pageFromHash("#pile/5f0c"), "pile");
   assert.equal(pageFromHash("#plans"), "journal");
   assert.equal(pageFromHash("#board"), "list");
-  assert.equal(tabOf("journal"), "passport");
-  assert.equal(tabOf("list"), "list");
+  assert.equal(pageFromHash("#passport"), "you");
+  assert.equal(pageFromHash("#place/al:pittsburgh:x"), "place");
   assert.equal(pageFromHash("#nowhere/x"), "map");
   assert.equal(pageFromHash(""), "map");
 });

@@ -11,7 +11,7 @@ export default function JournalRoot({App,guestStore}){
       if(!active)return;
       controller=createJournalSession({url,publishableKey:key,onChange:next=>{
         if(!active)return;
-        // Replacing the keyed App unmounts editors/albums before another account
+        // Replacing the keyed App unmounts open forms and pages before another account
         // can interact with them. The controller revokes old storage first.
         flushSync(()=>setState({...next,signIn:()=>controller.signIn(),signOut:()=>controller.signOut(),sync:()=>controller.sync(),beginRemoval:value=>controller.beginRemoval(value),resumeRemoval:()=>controller.resumeRemoval(),checkRemovals:()=>controller.checkRemovals()}));
       }});
@@ -19,6 +19,6 @@ export default function JournalRoot({App,guestStore}){
     }).catch(()=>{if(active)setState({key:'guest',phase:'failed',error:'Account offline. Using this device.'});});
     return()=>{active=false;controller?.close();};
   },[]);
-  if(url&&key&&!state)return <main className="account-loading" role="status" aria-label="Loading"/>;
+  if(url&&key&&!state)return <main className="account-loading" role="status"><p className="set">Opening</p></main>;
   return <App key={state?.key||'guest'} store={state?.store||guestStore} account={state?.signIn?state:null} accountError={state?.phase==='failed'?state.error:''}/>;
 }

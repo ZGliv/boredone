@@ -4,16 +4,16 @@
 //   npx -y -p playwright@1.64.1 node test/e2e/core-flow.mjs > transcript.txt
 // E2E_SHOTS=output/wave2 also writes a screenshot per step.
 //
-// It serves dist/ with `vite preview` on port 4401 (or E2E_PORT), uses a fresh
+// It serves dist/ (or E2E_DIST) with `vite preview` on port 4401 (or E2E_PORT), uses a fresh
 // browser profile per viewport and blocks every non-local request. The two
 // API routes are stubbed so the run needs no keys and no network:
 //   /api/resolve-save  answers with one candidate taken from the caption
 //   /api/events        answers with no events
 //
 // The loop at 390x844: paste a caption in Saved -> "Is this the place?" ->
-// Yes -> its stamp is saved on the List and shown on the Map -> in Tonight's
-// three -> Go tonight -> I went -> How was it -> the stamp lands with a score
-// -> List and Passport count up -> reload: all kept.
+// Yes -> it is saved on the List and in the Map's band -> in Tonight's three ->
+// Go tonight -> I went -> how was it -> Keep it 1st -> the band says so -> List
+// and You count up -> reload: all kept.
 import { spawn, execSync } from "node:child_process";
 import { mkdirSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -24,7 +24,6 @@ const ORIGIN = `http://127.0.0.1:${PORT}`;
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SHOTS = process.env.E2E_SHOTS ? join(ROOT, process.env.E2E_SHOTS) : "";
 const CAPTION = "Best sandwich in the city, Primanti Bros before the game";
-const PLACE = "Primanti Bros.";
 
 // Prefer the pinned `npx -p playwright` copy on PATH so a stray local install
 // of another version cannot change the transcript.
@@ -64,7 +63,7 @@ function snapshot() {
     links: pick("a[href]"),
     sheet: pick(".sheet .sheet-title, .sheet [aria-label]:is(section)"),
     mapCanvas: !!document.querySelector(".world-map canvas"),
-    count: pick(".map-count, .album-head h1").join(" | "),
+    count: pick(".home-way, .list-city b, .you-town").join(" | "),
   };
 }
 
@@ -101,133 +100,107 @@ async function steps(browser, [width, height], out, full) {
       `buttons: ${s.buttons.join(" | ")}`, `links: ${s.links.join(" | ")}`, "");
     if (SHOTS) await page.screenshot({ path: join(SHOTS, `e2e-${width}-${String(++shot).padStart(2, "0")}-${step.replace(/\W+/g, "-")}.png`) });
   };
-  const tab = (name) => page.locator(`a.tab[href="#${name}"]`).click();
-  // Saved, Journal and Settings are pages inside the Passport.
-  const inside = async (name) => { await tab("passport"); await page.locator(".passport").waitFor(); await page.locator(".passport-links .row", { hasText: name }).click(); };
-  const stampCount = async () => Number((await page.locator(".album-done").innerText()).replace(/\D/g, ""));
-  const stamp = (name) => page.locator(".stamp-grid button", { hasText: name });
+  const go = (name) => page.evaluate((name) => { location.hash = name; }, name);
+  const button = (name, exact = true) => page.getByRole("button", { name, exact });
+  // Saved, Journal and Settings are reached from You.
+  const inside = async (name) => { await go("you"); await page.locator(".you-more button", { hasText: name }).click(); await page.locator(".page-title", { hasText: name }).waitFor(); };
+  const beenCount = async () => { await page.locator(".list-city b").waitFor(); return parseInt(await page.locator(".list-city b").innerText(), 10); };
+  const line = (name) => page.locator(".lines li", { hasText: name });
+  const band = (text) => page.locator(".home-band", { hasText: text }).waitFor();
 
-  // Load: the map, nothing selected, the city count.
+  // Load: the map, with one place to go next in the band.
   await page.goto(ORIGIN + "/");
-  await page.locator(".map-count").waitFor();
+  await band("Next:");
   await record("map");
-  check(!(await page.locator(".place-sheet").count()), "map opened with a place selected");
 
   if (!full) {
-    await tab("list");
-    await page.locator(".stamp-grid").waitFor();
+    await page.locator(".home-list").click();
+    await line("Primanti").waitFor();
     await record("list");
-    await tab("passport");
-    await page.locator(".passport-card").waitFor();
-    await record("passport");
-    await inside("Saved");
-    await page.locator(".page-title").waitFor();
-    await record("saved");
-    await inside("Journal");
-    await page.getByRole("heading", { name: "Journal" }).waitFor();
-    await record("journal");
+    await go("you");
+    await page.locator(".you-more").waitFor();
+    await record("you");
+    for (const name of ["Saved", "Journal", "Settings"]) { await inside(name); await record(name.toLowerCase()); }
     out.push(`page errors: ${errors.length ? errors.join(" | ") : "none"}`, "");
     check(!errors.length, `page errors: ${errors.join(" | ")}`);
     return;
   }
 
   // The list before: nothing done.
-  await tab("list");
-  await page.locator(".stamp-grid").waitFor();
-  const before = await stampCount();
+  await page.locator(".home-list").click();
+  const before = await beenCount();
   check(before === 0, `list starts at ${before}`);
 
   // 1. Paste a caption in Saved; the resolver finds the place.
   await inside("Saved");
-  await page.getByRole("button", { name: "Save a place" }).click();
+  await button("Save a place").click();
   await page.locator("#pile-add-input").fill(CAPTION);
-  await record("pile add");
-  await page.locator(".pile-add").getByRole("button", { name: "Save" }).click();
-  await page.locator(".pile-confirm").waitFor();
+  await record("save a place");
+  await page.locator(".sheet").getByRole("button", { name: "Save", exact: true }).click();
+  await page.locator(".pile-cand-name").waitFor();
   await record("is this the place");
-  check((await page.locator(".pile-cand-name").innerText()).startsWith("Primanti"), "first candidate is not Primanti");
+  check(/^primanti/i.test(await page.locator(".pile-cand-name").innerText()), "first candidate is not Primanti");
 
-  // 2. Yes: the save is placed.
-  await page.getByRole("button", { name: "Yes", exact: true }).click();
-  await page.locator(".pile-confirm").waitFor({ state: "detached" });
+  // 2. Yes: the save is placed, and opens that place's page.
+  await button("Yes, this is it").click();
   await page.locator(".pile-row", { hasText: "Primanti" }).waitFor();
-  await record("pile placed");
-  const placeName = (await page.locator(".pile-row-title").first().innerText()).trim();
+  await record("saved with its place");
+  await page.locator(".pile-row button", { hasText: "Primanti" }).first().click();
+  await page.locator(".place-saved").waitFor();
+  await record("place saved");
+  await page.locator(".place-back").click();
+  await page.locator(".place").waitFor({ state: "detached" });
 
-  // 3. Its stamp on the List says so; from there, find it on the Map.
-  await tab("list");
-  await stamp("Primanti").waitFor();
-  check(/saved/.test(await stamp("Primanti").getAttribute("aria-label")), "the stamp does not show the save");
+  // 3. The List says so; from its page, find it on the Map.
+  await go("list");
+  await line("Primanti").waitFor();
+  check(/saved/i.test(await line("Primanti").innerText()), "the list does not show the save");
   await record("list with a save");
-  await stamp("Primanti").click();
-  await page.locator(".stamp-sheet").waitFor();
-  await record("stamp");
-  await page.getByRole("button", { name: "Show on map" }).click();
+  await line("Primanti").locator("button").click();
+  await button("Show on map").click();
+  await band("Saved");
+  await record("map with it picked");
 
-  // 4. The Map's place sheet.
-  await page.locator(".place-sheet").waitFor();
-  await record("map place sheet");
-  check(/Saved/.test(await page.locator(".place-sheet").innerText()), "map sheet does not show the save");
-  await page.keyboard.press("Escape");
-  await page.locator(".place-sheet").waitFor({ state: "detached" });
-
-  // 5. It is one of tonight's three (the round Tonight button opens them).
-  await page.getByRole("button", { name: "Tonight", exact: true }).click();
-  await page.locator(".tn").waitFor();
-  await page.locator(".tn-dock-row", { hasText: placeName }).waitFor();
+  // 4. It is one of tonight's three.
+  await button("Tonight").click();
+  await page.locator(".tn-pick", { hasText: "Primanti" }).waitFor();
   await record("tonight");
-  await page.locator(".tn-dock-row", { hasText: placeName }).click();
-  await page.locator(".tn-pick-open").waitFor();
-
-  // 6. Go tonight, then Done.
-  await page.locator(".tn-pick-open").getByRole("button", { name: "Go tonight" }).click();
-  await page.locator(".tn-pick-open", { hasText: "On tonight's plan" }).waitFor();
+  await page.locator(".tn-pick", { hasText: "Primanti" }).click();
+  await button("Go tonight").click();
+  await page.locator(".tn .is-open").getByRole("button", { name: /I went/ }).waitFor();
   await record("on tonight's plan");
-  await page.locator(".tn-pick-open").getByRole("button", { name: "Done" }).click();
-  await page.locator(".outing-sheet").waitFor();
+
+  // 5. I went: how it was, where it ranks, keep it.
+  await page.locator(".tn .is-open").getByRole("button", { name: /I went/ }).click();
+  await page.locator(".went").waitFor();
   await page.getByRole("radio", { name: "Loved it" }).click();
   await record("how was it");
-  await page.locator(".outing-sheet").getByRole("button", { name: "Save", exact: true }).click();
-  await page.locator(".outing-sheet").waitFor({ state: "detached" });
+  await page.locator(".went").getByRole("button", { name: "Keep it 1st" }).click();
+  await page.locator(".went").waitFor({ state: "detached" });
+  await band("Been, 1st");
+  await record("been");
 
-  // 7. The stamp lands, then its score.
-  await page.locator(".after-sheet .stamp.is-done").waitFor();
-  await record("stamp lands");
-  await page.getByRole("button", { name: "See your score", exact: true }).click();
-  await page.locator(".after-score").waitFor();
-  await record("score");
-  await page.locator(".after-sheet").getByRole("button", { name: "Done", exact: true }).click();
-  await page.locator(".after-sheet").waitFor({ state: "detached" });
-
-  // 8. The list counts up and the stamp is filled.
-  await tab("list");
-  await page.locator(".stamp-grid").waitFor();
-  check((await stampCount()) === before + 1, "list count did not go up");
-  check(/stamped/.test(await stamp("Primanti").getAttribute("aria-label")), "the stamp is not filled");
+  // 6. The list counts up.
+  await go("list");
+  check((await beenCount()) === before + 1, "list count did not go up");
+  check(/been/i.test(await line("Primanti").innerText()), "the list does not show the visit");
   await record("list after");
 
-  // 9. Reload: all still there, and ranked in the Passport.
+  // 7. Reload: all still there, and ranked on You.
   await page.reload();
-  await page.locator(".stamp-grid").waitFor();
-  check((await stampCount()) === before + 1, "list count lost on reload");
-  await tab("passport");
-  await page.locator(".ranks .row", { hasText: "Primanti" }).waitFor();
-  await record("passport after reload");
+  check((await beenCount()) === before + 1, "list count lost on reload");
+  await go("you");
+  await page.locator(".line-numbered", { hasText: "Primanti" }).waitFor();
+  await record("you after reload");
   await inside("Journal");
-  await page.locator(".entry", { hasText: placeName }).waitFor();
-  await page.locator(".entry", { hasText: placeName }).click();
-  await page.locator("#memory-heading").waitFor();
-  check(/Loved it/.test(await page.locator(".memory").innerText()), "verdict lost on reload");
-  await record("memory after reload");
+  await page.locator(".entry", { hasText: "Primanti" }).click();
+  await page.locator(".memory").waitFor();
+  check(/loved it/i.test(await page.locator(".memory").innerText()), "verdict lost on reload");
+  await record("visit after reload");
   await inside("Saved");
-  await page.locator(".page-title").waitFor();
-  check(!(await page.locator(".pile-row", { hasText: placeName }).count()), "done place still under Saved");
-  await record("pile after reload");
-
-  // 10. Settings.
-  await tab("passport");
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("heading", { name: "Settings" }).waitFor();
+  check(!(await page.locator(".pile-row", { hasText: "Primanti" }).count()), "done place still under Saved");
+  await record("saved after reload");
+  await inside("Settings");
   await record("settings");
 
   out.push(`page errors: ${errors.length ? errors.join(" | ") : "none"}`, "");
@@ -235,7 +208,7 @@ async function steps(browser, [width, height], out, full) {
 }
 
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-const server = spawn(join(ROOT, "node_modules", ".bin", "vite"), ["preview", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], { cwd: ROOT, stdio: "ignore" });
+const server = spawn(join(ROOT, "node_modules", ".bin", "vite"), ["preview", "--outDir", process.env.E2E_DIST || "dist", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], { cwd: ROOT, stdio: "ignore" });
 const out = [];
 let failed = false;
 try {

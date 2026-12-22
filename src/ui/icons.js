@@ -1,46 +1,12 @@
-// Boredone's own icon set: drawn on a 24 grid, one 1.6 px round stroke, no
-// fills. Each entry is one SVG path string. Add new icons here in the same
-// hand; never import another icon library.
+// The marks inside the map's round badges, and for a place with no outline to
+// draw. They are nowhere else: everything you press is a word. Drawn on a 24
+// grid, one 1.6 px round stroke, no fills. Each entry is one SVG path string.
+// Add new ones here in the same hand; never import an icon library.
 import { normalizeKind, venueGroup } from "../venues.js";
 
 export const ICONS = {
-  // Navigation
-  map: "M3.6 6.3 9 4.1l6 2.3 5.4-2.1v13.5L15 20l-6-2.3-5.4 2.1Z M9 4.1v13.6 M15 6.4V20",
-  pile: "M4.4 8.6 12 4.8l7.6 3.8L12 12.3Z M4.4 12.5l7.6 3.7 7.6-3.7 M4.4 16.3 12 20l7.6-3.7",
-  board: "M4.5 4.5h3.2v3.2H4.5Z M10.4 4.5h3.2v3.2h-3.2Z M16.3 4.5h3.2v3.2h-3.2Z M4.5 10.4h3.2v3.2H4.5Z M10.4 10.4h3.2v3.2h-3.2Z M16.3 10.4h3.2v3.2h-3.2Z M4.5 16.3h3.2v3.2H4.5Z M10.4 16.3h3.2v3.2h-3.2Z M16.3 16.3h3.2v3.2h-3.2Z",
-  journal: "M5.6 18.4V5.2c0-.8.6-1.4 1.4-1.4h11.4v13.6H7.1c-.8 0-1.5.7-1.5 1.5s.7 1.5 1.5 1.5h11.3 M14.2 3.8v6.1l-1.9-1.3-1.9 1.3V3.8",
-  // A stamp: a perforated square with a picture in it.
-  list: "M5 4.2h14v15.6H5Z M8.200 7.400h7.600v6h-7.600Z M8.200 16.600h7.600",
-  // A small booklet with a round seal.
-  passport: "M6.4 3.8h11.200v16.400H6.400Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M9.200 16.400h5.600",
-  settings: "M4 7.2h8.6 M16.6 7.2H20 M14.6 5v4.4 M4 16.8h3.4 M11.4 16.8H20 M9.4 14.6V19",
-
-  // Actions
-  add: "M12 5v14 M5 12h14",
-  check: "M5 12.6l4.4 4.3L19 7.2",
-  close: "M6.5 6.5l11 11 M17.5 6.5l-11 11",
-  back: "M14.8 5.2 8 12l6.8 6.8",
-  forward: "M9.2 5.2 16 12l-6.8 6.8",
-  down: "M6.2 9.4 12 15.2l5.8-5.8",
-  directions: "M4.6 19v-4.6c0-2 1.6-3.6 3.6-3.6h11 M15.2 6.8l4 4-4 4",
-  shuffle: "M4 7.2h3c2 0 3.1.8 4.2 2.5l1.8 2.9c1.1 1.7 2.2 2.4 4.2 2.4H20 M17.6 12.6 20 15l-2.4 2.4 M4 15h3c1 0 1.7-.2 2.4-.7 M13.8 9.4c.8-1.4 1.8-2.2 3.4-2.2H20 M17.6 4.8 20 7.2l-2.4 2.4",
-  clock: "M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z M12 7.6V12l2.9 1.9",
-  link: "M10.4 13.6a3.4 3.4 0 0 0 4.8 0l3-3a3.4 3.4 0 0 0-4.8-4.8l-1 1 M13.6 10.4a3.4 3.4 0 0 0-4.8 0l-3 3a3.4 3.4 0 0 0 4.8 4.8l1-1",
-  note: "M6 3.8h8.6l3.4 3.4v13H6Z M14.4 3.8v3.6H18 M9 11.6h6 M9 14.8h6 M9 18h3.4",
+  // Kinds of place; "place" is any other.
   place: "M12 20.4s6-5.5 6-10.4a6 6 0 0 0-12 0c0 4.9 6 10.4 6 10.4Z M12 10h.01",
-  locate: "M4.4 11.4 19.4 4.6l-6.8 15-1.6-6.2Z",
-  search: "M17.2 10.6a6.6 6.6 0 1 1-13.2 0 6.6 6.6 0 0 1 13.2 0Z M15.4 15.4l4.6 4.6",
-  // A funnel: what the map shows.
-  filter: "M4.4 5.4h15.2l-5.9 7.1v5.4l-3.4 1.8v-7.2Z",
-  // A crescent and a small star: Tonight.
-  moon: "M18.6 14.8A7.4 7.4 0 0 1 9.2 5.4a7.4 7.4 0 1 0 9.4 9.4Z M17 3.8v3.4 M15.3 5.5h3.4",
-  // An arrow into a tray: bring this area's places onto the device.
-  download: "M12 4v10.4 M7.8 10.4 12 14.6l4.2-4.2 M4.6 15.4v3.2c0 .8.6 1.4 1.4 1.4h12c.8 0 1.4-.6 1.4-1.4v-3.2",
-
-  swap: "M5 8.600h12.400 M14.200 5.400l3.200 3.200-3.200 3.200 M19 15.400H6.600 M9.800 12.200l-3.200 3.200 3.200 3.200",
-  share: "M12 14.600V4 M8 7.600 12 3.800l4 3.800 M6 11.400v8h12v-8",
-
-  // Kinds of place
   landmark: "M9.400 18 10.400 8.400 12 3.600l1.600 4.800L14.600 18 M7 18h10 M5.600 20.400h12.800",
   worship: "M6 20.200v-7.400a6 6 0 0 1 12 0v7.400 M4 20.200h16 M12 6.800V3.600 M10 20.200v-3.600a2 2 0 0 1 4 0v3.600",
   street: "M4 20.200V9h5.400v11.200 M9.400 20.200V4.400h5.200v15.800 M14.600 20.200V11H20v9.200 M2.800 20.200h18.400",

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sortPlans, sortMemories, searchOutings, manualOuting } from "../src/app/outings.js";
+import { sortPlans, sortMemories, manualOuting } from "../src/app/outings.js";
 import { validateOuting } from "../src/model.js";
 
 const outing = (id, fields) => ({
@@ -28,16 +28,6 @@ test("memories sort newest visit first, then latest edit", () => {
     outing("plan", {}),
   ];
   assert.deepEqual(sortMemories(list).map((o) => o.id), ["same-day-edited", "same-day", "old"]);
-});
-
-test("search matches place, people and notes, ignoring case", () => {
-  const list = [
-    outing("Kura", { with: "Sam", notes: "Conveyor sushi" }),
-    outing("Heinz Hall", { place: { id: "h", name: "Heinz Hall", category: "theatre", address: "Penn Ave" } }),
-  ];
-  assert.deepEqual(searchOutings(list, "sam").map((o) => o.id), ["Kura"]);
-  assert.deepEqual(searchOutings(list, "PENN").map((o) => o.id), ["Heinz Hall"]);
-  assert.deepEqual(searchOutings(list, "").length, 2);
 });
 
 test("a manual outing is a valid blank plan or today's memory", () => {

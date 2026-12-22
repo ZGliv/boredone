@@ -3,7 +3,7 @@ import {readLibrary} from './storage.js';
 import AccountRemovalControls from './AccountRemovalControls.jsx';
 import {displayDate} from './model.js';
 import {outingLabel} from './saves.js';
-import {Button,useConfirm} from './ui';
+import {Button,Word,useConfirm} from './ui';
 export function syncLabel(account,sync){
   if(!account?.owner)return 'Saved on this device';
   if(account.removal)return 'Account removal in progress';
@@ -18,8 +18,8 @@ export function syncLabel(account,sync){
 }
 // Changes only this device holds: sign-out leaves them here, unsynced.
 const unsynced=sync=>(sync?.pending||0)+(sync?.conflicts?.length||0)+(sync?.cleanup?1:0);
-// Account (Settings). One gold action at a time: sign in when signed out;
-// signed in, every action is quiet.
+// The account part of Settings: signing in and out, syncing, changes that
+// clash with another device, and removing the account.
 export default function AccountPanel({account,library,onChanged,onExport}){
   const confirm=useConfirm();
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[guestCount,setGuestCount]=useState(null),[copyOpen,setCopyOpen]=useState(false),[review,setReview]=useState(null);
@@ -33,39 +33,40 @@ export default function AccountPanel({account,library,onChanged,onExport}){
   }
   async function signOut(){
     const left=unsynced(library.sync);
-    if(left&&!(await confirm(`Sign out? ${left} ${left===1?'change':'changes'} not synced`,{action:'Sign out'})))return;
+    if(left&&!(await confirm('Sign out?',{action:'Sign out',keep:'Stay',detail:`${left} ${left===1?'change is':'changes are'} not synced yet.`})))return;
     await account.signOut();
   }
   async function resolve(id,choice){await store.resolveConflict(id,choice,review.revision);setReview(await store.conflicts());await onChanged();}
-  async function useCloud(id){if(await confirm('Use account version?',{action:'Use it'}))await resolve(id,'use-cloud');}
-  return <section className="settings-card account-panel" aria-label="Account">
+  async function useCloud(id){if(await confirm('Use the account’s version?',{action:'Use it',keep:'Not now'}))await resolve(id,'use-cloud');}
+  const again=account.localOnly||account.phase==='session';
+  return <section className="account-panel" aria-label="Account">
     <h2 className="t-caps">Account</h2>
     {account.owner?<>
       <p className="account-email">{account.user?.email||'Google account'}</p>
-      <p className="account-status" role="status">{syncLabel(account,library.sync)}</p>
-      {account.error&&<p className={account.phase==='offline'?'account-offline-note':'notice error'}>{account.error}</p>}
+      <p role="status">{syncLabel(account,library.sync)}</p>
+      {account.error&&<p className={account.phase==='offline'?'':'settings-notice'}>{account.error}</p>}
       {account.removal?<AccountRemovalControls account={account} library={library} onExport={onExport} busy={busy} act={act}/>:<>
-      {(account.localOnly||account.phase==='session')&&<Button variant="quiet" disabled={busy} onClick={()=>act(account.signIn)}>Sign in again</Button>}
-      <div className="button-row">
-        <Button variant="quiet" disabled={busy} onClick={()=>act(()=>account.sync())}>Sync now</Button>
-        <Button variant="text" disabled={busy} onClick={()=>act(signOut)}>Sign out</Button>
-      </div>
-      {!!library.sync?.conflicts?.length&&!review&&<Button variant="quiet" disabled={busy} onClick={()=>act(async()=>setReview(await store.conflicts()))}>Review changes</Button>}
+      {!!library.sync?.conflicts?.length&&!review&&<Button disabled={busy} onClick={()=>act(async()=>setReview(await store.conflicts()))}>Review changes</Button>}
       {review?.items.map(item=><div className="account-conflict" key={item.id}>
-        <h3>{item.local?outingLabel(item.local):item.cloud?outingLabel(item.cloud):'Deleted'}</h3>
+        <h3 className="set">{item.local?outingLabel(item.local):item.cloud?outingLabel(item.cloud):'Deleted'}</h3>
         <p>{item.cloud?'Changed on another device':'Deleted on another device'}</p>
-        {item.cloud&&<details><summary>Account version</summary><p>{displayDate(item.cloud.visitDate||item.cloud.planDate)}{item.cloud.with&&` · With ${item.cloud.with}`}</p><p>{item.cloud.notes}</p><div className="account-photo-strip">{item.cloud.photos.map((photo,i)=><img key={i} src={photo} alt={`Account version photo ${i+1}`}/>)}</div></details>}
-        <div className="button-row">
-          {item.local&&<Button variant="quiet" disabled={busy} onClick={()=>act(()=>resolve(item.id,'keep-both'))}>Keep both</Button>}
-          <Button variant="quiet" disabled={busy} onClick={()=>act(()=>useCloud(item.id))}>{item.cloud?'Use account version':'Accept deletion'}</Button>
+        {item.cloud&&<details><summary>See the account’s version</summary><p>{displayDate(item.cloud.visitDate||item.cloud.planDate)}{item.cloud.with&&`, with ${item.cloud.with}`}</p>{item.cloud.notes&&<p>{item.cloud.notes}</p>}{item.cloud.photos.length>0&&<div className="account-photos">{item.cloud.photos.map((photo,i)=><img key={i} src={photo} alt={`Account version photo ${i+1}`}/>)}</div>}</details>}
+        <div className="words">
+          {item.local&&<Word disabled={busy} onClick={()=>act(()=>resolve(item.id,'keep-both'))}>Keep both</Word>}
+          <Word disabled={busy} onClick={()=>act(()=>useCloud(item.id))}>{item.cloud?'Use account’s':'Accept deletion'}</Word>
         </div>
       </div>)}
-      {!!guestCount&&<details className="quiet-details" open={copyOpen} onToggle={e=>setCopyOpen(e.currentTarget.open)}><summary>Copy this device’s journal</summary><div className="button-row"><span className="account-count t-tab">{guestCount} on this device</span><Button variant="quiet" disabled={busy} onClick={()=>act(copy)}>{busy?'Copying':'Copy to account'}</Button></div></details>}
-      <AccountRemovalControls account={account} library={library} onExport={onExport} busy={busy} act={act}/>
+      {again&&<Button disabled={busy} onClick={()=>act(account.signIn)}>Sign in again</Button>}
+      {!!guestCount&&<details open={copyOpen} onToggle={e=>setCopyOpen(e.currentTarget.open)}><summary>Copy what this device has</summary><p>{guestCount} {guestCount===1?'place':'places'} on this device, from before you signed in.</p><Word disabled={busy} onClick={()=>act(copy)}>{busy?'Copying':'Copy to account'}</Word></details>}
+      <div className="words account-words">
+        <Word disabled={busy} onClick={()=>act(()=>account.sync())}>Sync now</Word>
+        <Word disabled={busy} onClick={()=>act(signOut)}>Sign out</Word>
+        <AccountRemovalControls account={account} library={library} onExport={onExport} busy={busy} act={act}/>
+      </div>
       </>}
-    </>:<><Button variant="primary" disabled={busy||account.phase==='loading'} onClick={()=>act(account.signIn)}>{busy?'Opening Google':'Sign in with Google'}</Button>{account.error&&<p className="notice error">{account.error}</p>}</>}
-    {!account.owner&&!!account.unfinishedRemovals&&<div className="account-removal-progress"><p>Removal unconfirmed</p><Button variant="quiet" disabled={busy} onClick={()=>act(account.checkRemovals)}>Check again</Button></div>}
+    </>:<><p>Sign in to have your places on every device you use.</p><Button disabled={busy||account.phase==='loading'} onClick={()=>act(account.signIn)}>{busy?'Opening Google':'Sign in with Google'}</Button>{account.error&&<p className="settings-notice">{account.error}</p>}</>}
+    {!account.owner&&!!account.unfinishedRemovals&&<><p>An account removal is not confirmed yet.</p><Word disabled={busy} onClick={()=>act(account.checkRemovals)}>Check again</Word></>}
     {account.removalNotice&&<p role="status">{account.removalNotice}</p>}
-    {error&&error!==account.error&&<p className="notice error" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+    {error&&error!==account.error&&<p className="settings-notice" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   </section>;
 }

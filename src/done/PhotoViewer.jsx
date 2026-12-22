@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "../ui";
+import { Word } from "../ui";
 
 // One photo, full screen. Arrows and Escape work; swipe left/right moves.
 export default function PhotoViewer({ photos, index, name, onIndex, onClose }) {
@@ -10,6 +10,12 @@ export default function PhotoViewer({ photos, index, name, onIndex, onClose }) {
     ref.current.focus();
     const key = (e) => {
       if (e.key === "Escape") onClose();
+      if (e.key === "Tab") {
+        // Tab stays among the viewer's own words.
+        const words = [...ref.current.querySelectorAll("button:not(:disabled)")], at = words.indexOf(document.activeElement);
+        e.preventDefault();
+        words[(at + (e.shiftKey ? -1 : 1) + words.length) % words.length]?.focus();
+      }
       if (e.key === "ArrowRight") onIndex((i) => Math.min(photos.length - 1, i + 1));
       if (e.key === "ArrowLeft") onIndex((i) => Math.max(0, i - 1));
     };
@@ -26,14 +32,14 @@ export default function PhotoViewer({ photos, index, name, onIndex, onClose }) {
         start.current = null;
       }}>
       <div className="viewer-top">
-        <span className="t-tab">{index + 1} / {photos.length}</span>
-        <Button variant="text" icon="close" aria-label="Close" onClick={onClose} />
+        <span className="t-tab" aria-live="polite">{photos.length > 1 && `${index + 1} of ${photos.length}`}</span>
+        <Word side="right" onClick={onClose}>Close</Word>
       </div>
       <img src={photos[index]} alt={`Photo ${index + 1} from ${name}`} draggable={false} />
       {photos.length > 1 && (
         <div className="viewer-nav">
-          <Button variant="text" icon="back" aria-label="Previous photo" disabled={index === 0} onClick={() => onIndex(index - 1)} />
-          <Button variant="text" icon="forward" aria-label="Next photo" disabled={index === photos.length - 1} onClick={() => onIndex(index + 1)} />
+          <Word side="left" aria-label="Previous photo" disabled={index === 0} onClick={() => onIndex(index - 1)}>Previous</Word>
+          <Word side="right" aria-label="Next photo" disabled={index === photos.length - 1} onClick={() => onIndex(index + 1)}>Next</Word>
         </div>
       )}
     </div>,

@@ -5,12 +5,12 @@ import { outingTypeOptions, pickView, tonightContext, tonightSaves } from "./ton
 
 // Tonight's Three for the map. The three stay put while you act on them:
 // going, saving or marking one done does not reshuffle the list under your
-// thumb; the dials, "Not tonight", "Three more", a new location, events
+// thumb; the choices, "Not tonight", "Three others", a new location, events
 // arriving or the city changing do. (Leaving the map and coming back reads
 // the journal afresh.)
 // Only this city's placed saves are candidates (tonightSaves): a save counts
 // when its place is one of the city's or lies within the city's reach. A note
-// with no place yet stays on the Pile. Distance is measured from you, else from the city's centre,
+// with no place yet stays under Saved. Distance is measured from you, else from the city's centre,
 // so a save 280 km away is never tonight's pick.
 export default function useTonight({ cityId, places, placeById, saves, outings, ready, here, events, center, radiusKm = 10 }) {
   const [company, setCompany] = useState(null), [energy, setEnergy] = useState(null);
@@ -45,8 +45,8 @@ export default function useTonight({ cityId, places, placeById, saves, outings, 
   return {
     picks, now, family, types: outingTypeOptions(result), pool: result?.pool || 0, explain: result?.explain,
     setFamily: value => setSelection({ cityId, family: value, exclude: [] }),
-    company, setCompany: (v) => setCompany((c) => (c === v ? null : v)),
-    energy, setEnergy: (v) => setEnergy((e) => (e === v ? null : v)),
+    company, setCompany,
+    energy, setEnergy,
     notTonight: (id) => setSelection(current => ({ ...active, exclude: [...(current.cityId === cityId && current.family === family ? current.exclude : []), id] })),
     more: () => { setSelection(current => ({ ...active, exclude: [...new Set([...(current.cityId === cityId && current.family === family ? current.exclude : []), ...picks.map(p => p.id)])] })); setSeed(n => n + 1); },
   };

@@ -1,107 +1,101 @@
-// The city's album: every stamp to collect, how far along you are, and the
-// one to go for next.
-import React, { useEffect, useMemo, useState } from "react";
+// The list: every place of the open city, one per line, by the part of town
+// it is in, under a piece of the map that shows where they all are.
+import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useApp } from "../app/AppContext";
-import { directions } from "../app/routes";
 import useHashTarget from "../app/useHashTarget";
-import CitySwitcher from "../city/CitySwitcher";
-import { distanceText } from "../city/placeText";
-import { nextStamps, setCounts, standing } from "../album/album.js";
-import { likedSets, rankedVisits, RANK_GROUPS } from "../album/ranks.js";
-import LevelBar from "../album/LevelBar";
-import Stamp from "../album/Stamp";
-import StampSheet from "../album/StampSheet";
+import { distanceM } from "../cityBoard.js";
+import { districts } from "../album/districts.js";
+import { SETS } from "../album/kinds.js";
+import { standings } from "../album/ranks.js";
+import ListMap from "../album/ListMap";
+import PlaceLine from "../album/PlaceLine";
+import MapCredit from "../album/MapCredit";
 import useHere from "../tonight/useHere";
-import { Button, Icon } from "../ui";
-import "../album/album.css";
+import { Choice, SegmentedControl, Word } from "../ui";
+import "./ListPage.css";
+
+const CityPanel = lazy(() => import("../city/CityPanel"));
+const LICENCE = <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>;
 
 export default function ListPage() {
-  const { album, states, outings, ranks, cities, cityId, setCityId, cityError } = useApp();
-  const { stamps, visits } = album;
-  const { here, status: hereStatus, locate } = useHere();
-  const [set, setSet] = useState("all"), [open, setOpen] = useState(null), [skip, setSkip] = useState([]);
+  const { album, states, outings, ranks, city, cityError, navigate, openPlace } = useApp();
+  const { stamps: places, visits } = album;
+  const [choosing, setChoosing] = useState(false), [left, setLeft] = useState(false), [pointed, setPointed] = useState(null);
+  const [kind, setKind] = useState(""), [asking, setAsking] = useState(false);
+  // Only when location was already allowed on the map; the list never asks.
+  const { here } = useHere(), [from, setFrom] = useState(null);
   const [target, clearTarget] = useHashTarget("list");
-  useEffect(() => { setSet("all"); setOpen(null); setSkip([]); }, [album.id]);
+  useEffect(() => { setLeft(false); setKind(""); setAsking(false); setFrom(null); setPointed(null); }, [album.id]);
+  // "#list/<place id>" opens that place's page.
   useEffect(() => {
-    if (!target || !stamps.length) return;
-    if (stamps.some((s) => s.id === target)) setOpen(target);
+    if (!target || !places.length) return;
+    const place = places.find((p) => p.id === target);
     clearTarget();
-  }, [target, stamps]);
-  const byId = useMemo(() => new Map(outings.map((o) => [o.id, o])), [outings]);
-  const visitOf = (stamp) => byId.get(visits.get(stamp.id)?.outingId) || null;
-  // Going back with a camera counts: the stamp shows the first visit that has a photo.
-  const shownVisit = (stamp) => {
-    const first = visitOf(stamp);
-    if (!first || first.photos.length) return first;
-    return outings.find((o) => o.status === "visited" && o.photos.length && o.place?.id === first.place.id) || first;
-  };
-  const counts = useMemo(() => setCounts(stamps, states), [stamps, states]);
-  const level = standing(visits.size, stamps.length);
-  const next = useMemo(() => nextStamps(stamps, states, { here, liked: likedSets(outings), skip })[0], [stamps, states, here, outings, skip]);
-  const scores = useMemo(() => new Map(RANK_GROUPS.flatMap((g) => rankedVisits(ranks, outings, g.id)).map((row) => [row.outing.id, row.score])), [ranks, outings]);
-  const shown = set === "all" ? stamps : stamps.filter((s) => s.set === set);
-  const picked = open && stamps.find((s) => s.id === open);
-  const far = next?.km > 60;
+    if (place) openPlace(place);
+  }, [target, places]);
+
+  const middle = useMemo(() => {
+    const mid = (key) => places.map((p) => p[key]).sort((a, b) => a - b)[places.length >> 1];
+    return places.length ? { lat: mid("lat"), lng: mid("lng") } : null;
+  }, [places]);
+  // The part you are in comes first. Set once, before you start reading, so
+  // the lines never move under your finger as you walk.
+  useEffect(() => { if (here && middle && !from && scrollY < 40 && distanceM(here, middle) < 40000) setFrom(here); }, [here, middle, from]);
+  const parts = useMemo(() => (places.length ? districts(places, from || middle) : []), [places, from, middle]);
+  const spotOf = useMemo(() => {
+    const { spot } = standings(ranks, outings), byId = new Map(outings.map((o) => [o.id, o]));
+    return (place) => spot(byId.get(visits.get(place.id)?.outingId));
+  }, [ranks, outings, visits]);
+  const isDone = (place) => states.get(place.id) === "done";
+  // A short list from the map stands in for a written one that did not load.
+  const done = visits.size, toGo = places.length - done, onlyLeft = left && toGo > 0;
+  // One kind at a time, with how many of what shows now it would leave.
+  const showing = (place) => (!kind || place.set === kind) && !(onlyLeft && isDone(place)), counted = onlyLeft ? places.filter((p) => !isDone(p)) : places;
+  const kinds = [{ value: "", label: "Anything", count: counted.length }, ...SETS.filter((set) => places.some((p) => p.set === set.id)).map((set) => ({ value: set.id, label: set.name, count: counted.filter((p) => p.set === set.id).length }))];
+  const parted = parts.map((part) => ({ ...part, shown: part.places.filter(showing) })).filter((part) => part.shown.length);
 
   return (
-    <div className="album">
-      <CitySwitcher cities={cities} cityId={cityId} onChange={setCityId} />
-      {album.status === "loading" && <p className="page-status" role="status">Opening the album…</p>}
-      {album.status === "error" && <p className="page-status" role="alert">{cityError || "This list didn't load."}<button type="button" onClick={album.retry}>Retry</button></p>}
-      {album.status === "empty" && <p className="empty-line">No places are mapped here yet. Try a bigger town nearby.</p>}
-      {stamps.length > 0 && <>
-        <header className="album-head">
-          <h1><span className="t-num album-done">{level.done}</span><span className="album-of"> of {level.total} stamps</span></h1>
-          <p className="album-level">{level.complete ? "Album finished. You're a local." : <><b>{level.name}</b> · {level.toNext} to {level.next === level.total ? "finish the album" : "the next level"}</>}</p>
-          <LevelBar standing={level} />
-        </header>
+    <div className="map-page">
+      <h1 className="sr-only">{`Places in ${album.name}`}</h1>
+      <ListMap places={places} states={states} center={album.center || city.center} pointed={pointed}>
+        <Word side="left" over className="list-city" aria-haspopup="dialog" aria-label={`${album.name}${places.length ? `, ${done} of ${places.length}` : ""}. Change city`} onClick={() => setChoosing(true)}>
+          {album.name}{places.length > 0 && <b>{done} of {places.length}</b>}
+        </Word>
+      </ListMap>
+      <Word side="right" over className="map-page-back" onClick={() => navigate("map")}>Map</Word>
 
-        {next && (
-          <section className="next" aria-label="Next stamp">
-            <button type="button" className="next-main" onClick={() => setOpen(next.stamp.id)}>
-              <Stamp size="sm" place={next.stamp} />
-              <span className="next-text">
-                <span className="t-caps">Go here next</span>
-                <span className="next-name">{next.stamp.name}</span>
-                <span className="next-why">{[next.why, !far && distanceText(next.km)].filter(Boolean).join(" · ") || next.stamp.line}</span>
-              </span>
-            </button>
-            <div className="next-actions">
-              <Button variant="primary" icon="directions" href={directions(next.stamp)}>Directions</Button>
-              <Button variant="quiet" icon="shuffle" aria-label="Suggest another" onClick={() => setSkip((ids) => (ids.length + 1 >= stamps.length - visits.size ? [] : [...ids, next.stamp.id]))} />
-              {!here && hereStatus !== "denied" && <Button variant="quiet" icon="locate" onClick={locate}>{hereStatus === "asking" ? "Finding you" : "Near me"}</Button>}
-            </div>
-          </section>
-        )}
-
-        <div className="set-chips" role="radiogroup" aria-label="Show">
-          <button type="button" role="radio" aria-checked={set === "all"} onClick={() => setSet("all")}>All</button>
-          {counts.map((row) => (
-            <button key={row.id} type="button" role="radio" aria-checked={set === row.id} onClick={() => setSet(row.id)}>
-              {row.done === row.total && <Icon name="check" size={14} />}{row.name} <span className="t-tab">{row.done}/{row.total}</span>
-            </button>
+      <div className="map-page-side">
+        {album.status === "loading" && <p className="list-status" role="status">Getting the list for {album.name}.</p>}
+        {album.status === "error" && <div className="list-status" role="alert"><p>{cityError || "This list didn't load."}</p><Word onClick={album.retry}>Try again</Word></div>}
+        {album.status === "empty" && <div className="list-status"><p>The map has no places to go in {album.name} yet. Pick a bigger town nearby.</p><Word onClick={() => setChoosing(true)}>Change city</Word></div>}
+        {album.standIn && <div className="list-status" role="alert"><p>The full list for {album.name} didn't load. This is a shorter one from the map.</p><Word onClick={album.retry}>Try again</Word></div>}
+        {places.length > 0 && <>
+          {toGo === 0 ? <p className="set list-finished">You have been to all {places.length}</p>
+            : done > 0 && <SegmentedControl className="list-show" label="Show" value={onlyLeft ? "left" : "all"} onChange={(value) => setLeft(value === "left")}
+              options={[{ value: "all", label: `All ${places.length}` }, { value: "left", label: `Left ${toGo}` }]} />}
+          {kinds.length > 2 && <Choice label="Kind" options={kinds} value={kind} open={asking} onOpen={setAsking} onChange={(value) => { setKind(value); setAsking(false); }} />}
+          {!parted.length && <p className="list-status">You have been to all of those.</p>}
+          {parted.map((part, i) => (
+            <section key={part.name || i} aria-label={part.name || undefined}>
+              {part.name && <h2 className="t-caps">{part.lead || part.name}<small>{part.lead && "and nearby, "}{part.places.filter(isDone).length} of {part.places.length}</small></h2>}
+              <ul className="lines">
+                {part.shown.map((place) => (
+                  <li key={place.id}><PlaceLine place={place} state={states.get(place.id)} spot={spotOf(place)} onClick={() => openPlace(place)}
+                    onPointerEnter={(e) => e.pointerType === "mouse" && setPointed(place.id)} onPointerLeave={() => setPointed(null)} onFocus={() => setPointed(place.id)} onBlur={() => setPointed(null)} /></li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </div>
-
-        <ul className="stamp-grid">
-          {shown.map((stamp) => {
-            const visit = shownVisit(stamp), state = states.get(stamp.id);
-            return (
-              <li key={stamp.id}>
-                <button type="button" onClick={() => setOpen(stamp.id)} aria-label={`${stamp.number}, ${stamp.name}, ${visit ? "stamped" : state ? "saved" : "not yet"}`}>
-                  <Stamp place={stamp} photo={visit?.photos[0]} date={visits.get(stamp.id)?.visitDate} saved={!!state && !visit} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="album-source">
-          {album.source === "wikipedia" ? <>Picked from Wikipedia articles about {album.name}, by their volunteer writers, shortened, under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. It knows the sights better than the food, so add the places you eat under Saved.</>
-            : album.status === "ready" ? <>Picked from the <a href={stamps[0].sourceUrl} target="_blank" rel="noreferrer">Wikivoyage guide to {album.name}</a> by its volunteer writers, shortened, under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. Places close and move, so check before a long trip.</>
-            : <>Nobody has written a guide to {album.name} yet, so this is a shorter list made from nearby places on the map. Check details before going.</>}
-        </p>
-      </>}
-      {picked && <StampSheet key={picked.id} place={picked} visit={shownVisit(picked)} score={scores.get(visits.get(picked.id)?.outingId)} here={here} onClose={() => setOpen(null)} />}
+          <p className="map-page-note">
+            {album.source === "wikipedia" ? <>Picked from Wikipedia articles about {album.name}, by their volunteer writers, shortened, under {LICENCE}. It knows the sights better than the food, so add the places you eat under Saved.</>
+              : album.status === "ready" ? <>Picked from the <a href={places[0].sourceUrl} target="_blank" rel="noreferrer">Wikivoyage guide to {album.name}</a> by its volunteer writers, shortened, under {LICENCE}. Places close and move, so check before a long trip.</>
+              : album.standIn ? <>These are nearby places on the map. Check details before going.</>
+              : <>Nobody has written a guide to {album.name} yet, so this is a shorter list made from nearby places on the map. Check details before going.</>}
+          </p>
+        </>}
+        <MapCredit />
+      </div>
+      {choosing && <Suspense fallback={null}><CityPanel onClose={() => setChoosing(false)} /></Suspense>}
     </div>
   );
 }

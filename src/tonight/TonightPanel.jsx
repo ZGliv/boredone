@@ -1,165 +1,106 @@
 import React, { useEffect, useRef, useState } from "react";
 import { directions } from "../app/routes";
 import { sheetDragAction } from "../sheetGesture.js";
-import { Button, Icon, PlaceThumb, SegmentedControl, kindIcon } from "../ui";
+import Shape from "../shapes/Shape";
+import { Button, Choice, Word } from "../ui";
 import { shortDay } from "../done/boardView";
+import { awayText } from "../map/homeText.js";
 import { COMPANY, ENERGY, OUTING_TYPES, pickDay, sessionDate } from "./tonightModel.js";
 import "./tonight.css";
 
-// Tonight's three, over the bottom of the map, opened from the Map's round
-// Tonight button. "peek" is closed (the Map shows the button only), "dock"
-// shows the three names and "open" the dials, reasons and actions. Swipe the
-// top edge up or down to move between them; tap it to close the three.
-//   tonight: useTonight(); mode/setMode; openId/setOpenId (the pick shown as a card)
-//   planOf(pick): the plan standing for the pick's venue, or null
-//   factOf(pick): a board fact for a pick decide gave no reason for
-//   onGo(pick), onDone(plan), onHeight(px)
-const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const WEEKDAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const weekdayOf = (day) => WEEKDAY_LONG[new Date(`${day}T12:00:00`).getDay()];
-const when = (d) => `${WEEKDAY[d.getDay()]} ${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")} ${d.getHours() < 12 ? "am" : "pm"}`;
-const UP = { peek: "dock", dock: "open", open: "open" };
-const DOWN = { open: "dock", dock: "peek", peek: "peek" };
-const TAP = { peek: "dock", dock: "peek", open: "dock" };
+// Tonight's three, where the foot of the map was: the band's one place become
+// three. Press one and it opens where it stands, with what you can do about it.
+// "Narrow it down" puts three questions in their place. Swipe the top down, or
+// "Close", for the map.
+//   tonight: useTonight(); openId/setOpenId: the pick that is open
+//   placeOf(pick): the place to draw for it, or null; planOf(pick): the plan standing for the pick's venue, or null
+//   onGo(pick), onSave(pick), onDone(plan), onHeight(px), onClose()
+const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const weekdayOf = (day) => WEEKDAY[new Date(`${day}T12:00:00`).getDay()];
+const when = (d) => `${WEEKDAY[d.getDay()]}, ${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")} ${d.getHours() < 12 ? "am" : "pm"}`;
 
-export default function TonightPanel({ tonight, mode, setMode, openId, setOpenId, planOf, factOf, canEdit, states, pendingPick, onSave, onGo, onDone, onHeight }) {
+export default function TonightPanel({ tonight, openId, setOpenId, placeOf, planOf, canEdit, states, pendingPick, miles, onSave, onGo, onDone, onHeight, onClose }) {
   const root = useRef(null), drag = useRef(null);
-  const [offset, setOffset] = useState(0);
-  const { picks } = tonight;
-  const today = sessionDate(tonight.now);
+  const [offset, setOffset] = useState(0), [choosing, setChoosing] = useState(false), [asked, setAsked] = useState("");
+  const { picks } = tonight, today = sessionDate(tonight.now), busy = !canEdit || !!pendingPick;
   useEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => onHeight?.(el.offsetHeight));
-    observer.observe(el);
+    const observer = new ResizeObserver(() => onHeight?.(root.current?.offsetHeight || 0));
+    observer.observe(root.current);
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => { root.current.querySelector(".is-open")?.scrollIntoView({ block: "nearest" }); }, [openId]);
+
   function down(event) {
-    if (event.button > 0 || event.target.closest("button:not(.tn-grip),a")) return;
+    if (event.button > 0 || event.target.closest("button")) return;
     drag.current = { x: event.clientX, y: event.clientY, t: performance.now() };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
-  function move(event) {
-    if (drag.current) setOffset(event.clientY - drag.current.y);
-  }
+  function move(event) { if (drag.current) setOffset(Math.max(0, event.clientY - drag.current.y)); }
   function up(event) {
     if (!drag.current) return;
     const { x, y, t } = drag.current;
-    drag.current = null;
-    setOffset(0);
-    const dx = event.clientX - x, dy = event.clientY - y;
-    if (Math.abs(dx) < 6 && Math.abs(dy) < 6) { setMode(TAP[mode]); return; }
-    const action = sheetDragAction({ dx, dy, elapsed: performance.now() - t, expanded: mode === "open" });
-    if (action === "expand") setMode(UP[mode]);
-    else if (action === "collapse" || action === "dismiss") setMode(DOWN[mode]);
+    drag.current = null; setOffset(0);
+    if (sheetDragAction({ dx: event.clientX - x, dy: event.clientY - y, elapsed: performance.now() - t }) === "dismiss") onClose();
   }
 
-  const style = offset ? { transform: `translateY(${Math.max(-40, offset)}px)`, transition: "none" } : undefined;
+  // One of the questions; answering it folds it up again.
+  const question = (id, label, value, choose, options) => (
+    <Choice label={label} value={value} options={options} open={asked === id} onOpen={(open) => setAsked(open ? id : "")} onChange={(next) => { choose(next); setAsked(""); }} />
+  );
+
   return (
-    <section ref={root} className={`tn tn-${mode}`} style={style} aria-label="Tonight">
+    <section ref={root} className="tn" style={offset ? { transform: `translateY(${offset}px)` } : undefined} aria-label="Tonight">
       <header className="tn-head" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-        <span className="tn-handle" aria-hidden="true" />
-        <div className="tn-title-row">
-          <button type="button" className="tn-grip" aria-expanded={mode === "open"} onClick={(e) => { if (e.detail === 0) setMode(TAP[mode]); }}>
-            <h2 className="tn-title">Tonight</h2>
-          </button>
-          {mode === "open"
-            ? <button type="button" className="tn-more" disabled={!tonight.pool} onClick={tonight.more}><Icon name="shuffle" size={18} /><span>{picks.length < 3 ? "More ideas" : "Three more"}</span></button>
-            : <span className="tn-when t-tab">{when(tonight.now)}</span>}
-        </div>
+        <div><h2 className="set">Tonight</h2><p className="t-tab">{when(tonight.now)}</p></div>
+        <Word side="right" onClick={onClose}>Close</Word>
       </header>
-
-      {mode === "dock" && (
-        <ol className="tn-dock-list">
-          {!picks.length && <li className="tn-summary">No matching ideas in this guide right now. <Button variant="text" onClick={() => setMode("open")}>See options</Button></li>}
-          {picks.map((pick) => (
-            <li key={pick.id}>
-              <button type="button" className="tn-dock-row" onClick={() => { setOpenId(pick.id); setMode("open"); }}>
-                <Icon name={pickIcon(pick)} size={20} className={pick.save ? "tn-ic-blue" : "tn-ic"} />
-                <span className="tn-dock-name">{pick.title}</span>
-                <span className="tn-dist t-tab">{pick.distance}</span>
-              </button>
-            </li>
-          ))}
+      {choosing ? <div className="tn-body tn-choose" id="tn-choose">
+        {question("kind", "Kind", tonight.family, tonight.setFamily, [...tonight.types, ...(tonight.types.some((type) => type.value === tonight.family) ? [] : [{ ...OUTING_TYPES.find((type) => type.value === tonight.family), count: 0 }])])}
+        {question("with", "With", tonight.company, tonight.setCompany, COMPANY)}
+        {question("mood", "Mood", tonight.energy, tonight.setEnergy, ENERGY)}
+      </div> : <div className="tn-body">
+        {!picks.length && <p className="tn-none" role="status">{tonight.family !== "all" ? "Nothing of that kind left for tonight." : "Nothing left to suggest here tonight."}</p>}
+        <ol className="tn-list">
+          {picks.map((pick) => {
+            const open = pick.id === openId, plan = planOf(pick);
+            // The pick's day: tonight, or the later date a save is for.
+            const day = pickDay(pick, tonight.now), later = day !== today, onDay = !!plan && plan.planDate === day;
+            const planLine = plan && (onDay ? (later ? `Planned ${shortDay(day)}` : "On tonight's plan") : plan.planDate ? `Planned ${shortDay(plan.planDate)}` : "Planned");
+            const state = pick.place ? states.get(pick.place.id) : null, doing = pendingPick?.id === pick.id ? pendingPick.action : "";
+            const canSave = pick.kind === "place" && pick.place && !plan && state !== "done";
+            const away = pick.km == null ? "" : `${awayText(pick.km, miles)} away`;
+            const reasons = pick.reasons.map((r) => r.text);
+            // Closed, one reason. Open, all there is to say.
+            const lines = open ? [planLine, [pick.line, away].filter(Boolean).join(", "), ...reasons] : [planLine || reasons[0] || pick.line || away];
+            const spot = placeOf(pick);
+            return (
+              <li key={pick.id} className={`${open ? "is-open" : ""}${spot ? "" : " is-bare"}`}>
+                <button type="button" className="tn-pick" aria-expanded={open} onClick={() => setOpenId(open ? null : pick.id)}>
+                  {spot && <Shape place={spot} state={open ? state || (pick.save ? "saved" : null) : null} size={open ? 64 : 54} />}
+                  <span><span className={`set${pick.title.length > 22 ? " is-long" : ""}`}>{pick.title}</span>{lines.filter(Boolean).map((line) => <span key={line} className="tn-line">{line}</span>)}</span>
+                </button>
+                {open && <>
+                  {onDay
+                    ? !later && <Button disabled={busy} onClick={() => onDone(plan)}>I went</Button>
+                    : <Button disabled={busy} onClick={() => onGo(pick)}>{doing === "plan" ? "Planning" : later ? `Go ${weekdayOf(day)}` : "Go tonight"}</Button>}
+                  <div className="tn-acts">
+                    {canSave && <Word className={state === "saved" ? "word-saved" : ""} disabled={busy || state === "saved"} onClick={() => onSave(pick)}>{state === "saved" ? "Saved" : doing === "save" ? "Saving" : "Save"}</Word>}
+                    {pick.spot && <Word href={directions({ ...pick.spot, name: pick.place?.name || pick.event?.venueName || pick.title, address: pick.place?.address || "" })}>Directions</Word>}
+                    {pick.event?.url ? <Word href={pick.event.url}>Event page</Word> : !pick.spot && pick.save?.source?.url && <Word href={pick.save.source.url}>Open link</Word>}
+                    <Word onClick={() => { tonight.notTonight(pick.id); setOpenId(null); }}>Not tonight</Word>
+                  </div>
+                </>}
+              </li>
+            );
+          })}
         </ol>
-      )}
-
-      {mode === "open" && (
-        <div className="tn-body">
-          <label className="tn-type">
-            <span>Outing type</span>
-            <select value={tonight.family} onChange={event => { tonight.setFamily(event.target.value); setOpenId(null); }}>
-              {tonight.types.map(type => <option key={type.value} value={type.value}>{type.label} · {type.count}</option>)}
-              {!tonight.types.some(type => type.value === tonight.family) && <option value={tonight.family} disabled>{OUTING_TYPES.find(type => type.value === tonight.family)?.label || 'This type'} · 0</option>}
-            </select>
-          </label>
-          <div className="tn-dials">
-            <div className="tn-dial"><span className="t-caps" aria-hidden="true">Who</span>
-              <SegmentedControl label="Who" options={COMPANY} value={tonight.company} onChange={tonight.setCompany} /></div>
-            <div className="tn-dial"><span className="t-caps" aria-hidden="true">Energy</span>
-              <SegmentedControl label="Energy" className="tn-energy" options={ENERGY} value={tonight.energy} onChange={tonight.setEnergy} /></div>
-          </div>
-          <p className="tn-summary" role="status">{tonight.pool ? tonight.explain?.summary : 'No matching ideas in this guide right now.'}</p>
-          {!tonight.pool && tonight.family !== 'all' && <Button variant="text" onClick={() => tonight.setFamily('all')}>Show all types</Button>}
-          <ol className="tn-list">
-            {picks.map((pick) => {
-              const open = pick.id === openId, plan = planOf(pick);
-              // The pick's day: tonight, or the later date a save is for.
-              const day = pickDay(pick, tonight.now), later = day !== today;
-              const onDay = !!plan && plan.planDate === day;
-              const planLine = plan && (onDay ? (later ? `Planned ${shortDay(day)}` : "On tonight's plan") : plan.planDate ? `Planned ${shortDay(plan.planDate)}` : "Planned");
-              const placeState = pick.place ? states?.get(pick.place.id) : null;
-              const canSave = pick.kind === 'place' && pick.place && !plan && placeState !== 'done';
-              const reasons = pick.reasons.length ? pick.reasons : open && factOf(pick) ? [{ text: factOf(pick), tone: "" }] : [];
-              return (
-                <li key={pick.id} className={`tn-pick${open ? " tn-pick-open" : ""}`}>
-                  <button type="button" className="tn-pick-head" aria-expanded={open} onClick={() => setOpenId(open ? null : pick.id)}>
-                    {pick.place
-                      ? <PlaceThumb place={pick.place} state={pick.save || placeState === "saved" ? "saved" : null} size={open ? 44 : 36} />
-                      : <span className={`tn-badge${pick.save ? " tn-badge-blue" : ""}${open ? " tn-badge-on" : ""}`}><Icon name={pickIcon(pick)} size={open ? 24 : 20} /></span>}
-                    <span className="tn-main">
-                      <span className="tn-name">{pick.title}</span>
-                      {pick.line && <span className="tn-line">{pick.line}</span>}
-                      {!open && reasons[0] && <span className={`tn-reason-lead${reasons[0].tone ? ` tn-${reasons[0].tone}` : ""}`}>{reasons[0].text}</span>}
-                    </span>
-                    <span className="tn-dist t-tab">{pick.distance}</span>
-                  </button>
-                  {open && (
-                    <div className="tn-card">
-                      {(reasons.length > 0 || plan) && (
-                        <ul className="tn-reasons">
-                          {plan && <li className="tn-blue"><Icon name="check" size={16} />{planLine}</li>}
-                          {reasons.map((r) => <li key={r.text} className={r.tone ? `tn-${r.tone}` : ""}><span className="tn-tick" aria-hidden="true" />{r.text}</li>)}
-                        </ul>
-                      )}
-                      <div className="tn-actions">
-                        {onDay
-                          ? (!later && <Button variant="primary" icon="check" disabled={!canEdit || !!pendingPick} onClick={() => onDone(plan)}>Done</Button>)
-                          : <Button variant="primary" disabled={!canEdit || !!pendingPick} onClick={() => onGo(pick)}>{pendingPick?.id === pick.id && pendingPick.action === 'plan' ? 'Planning' : later ? `Go ${weekdayOf(day)}` : "Go tonight"}</Button>}
-                        {pick.spot
-                          ? <Button variant="quiet" icon="directions" href={directions({ ...pick.spot, name: pick.place?.name || pick.event?.venueName || pick.title, address: pick.place?.address || "" })}>Directions</Button>
-                          : pick.event?.url ? <Button variant="quiet" icon="link" href={pick.event.url}>Event page</Button>
-                          : pick.save?.source?.url ? <Button variant="quiet" icon="link" href={pick.save.source.url}>Open</Button> : null}
-                      </div>
-                      {pick.spot && pick.event?.url && <a className="tn-source" href={pick.event.url} target="_blank" rel="noreferrer">Event page</a>}
-                      <div className="tn-secondary">
-                        {canSave && <Button variant="text" icon={placeState === 'saved' ? 'check' : 'pile'} disabled={!canEdit || placeState === 'saved' || !!pendingPick} onClick={() => onSave(pick)}>{placeState === 'saved' ? 'Saved' : pendingPick?.id === pick.id && pendingPick.action === 'save' ? 'Saving' : 'Save'}</Button>}
-                      <button type="button" className="tn-skip" onClick={() => { tonight.notTonight(pick.id); setOpenId(null); }}>Not tonight</button>
-                      </div>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-          <p className="tn-hours">Opening hours are not checked; confirm before you go.</p>
-        </div>
-      )}
+        <p className="tn-hours">Opening hours are not checked, so look before you go.</p>
+      </div>}
+      <footer className="tn-foot">
+        {choosing ? <span /> : <Word side="left" disabled={!tonight.pool} onClick={() => { tonight.more(); setOpenId(null); }}>{picks.length < 3 ? "More" : "Three others"}</Word>}
+        <Word side="right" aria-expanded={choosing} onClick={() => { setChoosing(!choosing); setAsked(""); setOpenId(null); }}>{choosing ? picks.length ? "Show the places" : "Done" : "Narrow it down"}</Word>
+      </footer>
     </section>
   );
-}
-
-function pickIcon(pick) {
-  return pick.place ? kindIcon(pick.place.category) : "clock";
 }

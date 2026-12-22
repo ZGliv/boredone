@@ -1,16 +1,16 @@
-// The Pile's sheets and the flow behind them, shared by the Pile and the Map's
-// add button: paste a link or words -> store the save -> ask the resolver ->
-// "Is this the place?" / "What was it?" -> placed, or kept as a note; and a
-// save's own sheet (dates, find the place, go tonight, done, remove).
+// Saved's sheets and the flow behind them, shared by Saved, the Map's "Add a
+// place" and a place's own page: paste a link or words -> store the save ->
+// ask the resolver -> "Is this the place?" / "What was it?" -> placed, or kept
+// as a note; and finding the place for a save without one, or a better one.
 // Adding stores the save first, then asks POST /api/resolve-save and matches
 // the answer against the city's places; whatever the resolver does, the save
 // is already kept.
 //   position: {lat, lng} of the person, or null (never asks for it)
-// Returns { open(sheet), element }: open({type: "add"}), open({type: "save",
-// id, finding?}); render `element` once.
+// Returns { open(sheet), isOpen, element, dates(save, change), tonight(save),
+// goLabel(save) }: open({type: "add"}), open({type: "save", id, finding?});
+// render `element` once.
 import React, { useRef, useState } from "react";
 import { useApp } from "../app/AppContext";
-import { placeForOuting } from "../city/cityPlaces";
 import { validateOuting } from "../model";
 import { clipText } from "../saveSource";
 import { attachPlace, findDuplicate, makeSave } from "../saves";
@@ -18,8 +18,9 @@ import { pickDay, planFromPick } from "../tonight/tonightModel";
 import { AddSheet, CaptionSheet } from "./AddSheet";
 import ConfirmSheet from "./ConfirmSheet";
 import SaveSheet from "./SaveSheet";
+import { usesMiles } from "../map/homeText.js";
 import { ERROR_TEXT, candidateQueue, captionDates, fromLine, readInput, requestResolve, tonightDate } from "./pile";
-// The sheets' own styles live with the Pile page.
+// The sheets' own styles live with the Saved page.
 import "../pages/PilePage.css";
 
 const stamp = () => new Date().toISOString();
@@ -29,10 +30,10 @@ function goLabel(save, now) {
   const day = pickDay({ save }, now);
   return day === tonightDate(now) ? "Go tonight" : `Go ${DAYS[new Date(`${day}T12:00:00`).getDay()]}`;
 }
-const DUPLICATE = { saved: "Already saved", planned: "Already planned", visited: "Already done" };
+const DUPLICATE = { saved: "Already saved", planned: "Already planned", visited: "You have been there" };
 
 export default function usePileFlow(position = null) {
-  const { outings, places, placeById, city, cityStatus, actions, canEdit, toast } = useApp();
+  const { outings, places, placeById, album, city, cityStatus, actions, canEdit, toast } = useApp();
   const [sheet, setSheet] = useState(null);
   const [busy, setBusy] = useState(false);
   const flow = useRef(0);
@@ -40,7 +41,7 @@ export default function usePileFlow(position = null) {
   outingsRef.current = outings;
   // The session day: until 5 am a save for "tonight" is still tonight.
   const now = new Date(), today = tonightDate(now);
-  const placeOf = (save) => (save.place ? placeForOuting(save, places, placeById) || save.place : null);
+  const miles = usesMiles(city, album.index);
   const searchNear = position ? { ...position, city: city.name } : city.center ? { ...city.center, city: city.name } : null;
   const current = sheet ? outings.find((o) => o.id === sheet.id) : null;
 
@@ -85,7 +86,7 @@ export default function usePileFlow(position = null) {
     const twin = findDuplicate(outings, save);
     if (twin) {
       toast(DUPLICATE[twin.status]);
-      setSheet(twin.status === "saved" ? { type: "save", id: twin.id } : null);
+      setSheet(twin.status === "saved" && !twin.place ? { type: "save", id: twin.id } : null);
       return;
     }
     await store(save);
@@ -98,13 +99,13 @@ export default function usePileFlow(position = null) {
     const dates = captionDates(next, entry.candidate);
     if (dates) next = withSource(next, dates);
     try { await store(next); } catch { return; }
-    toast("Placed");
+    toast("Saved with its place");
     close();
   }
 
   async function pick(save, place) {
     try { await store(attachPlace(save, place)); } catch { return false; }
-    toast("Placed");
+    toast("Saved with its place");
     return true;
   }
 
@@ -137,19 +138,18 @@ export default function usePileFlow(position = null) {
         <CaptionSheet key={`caption-${current.id}`} source={fromLine(current, now)} onSubmit={(text) => caption(current, text)} onClose={close} />
       )}
       {sheet?.type === "confirm" && current && (
-        <ConfirmSheet key={`confirm-${current.id}-${sheet.index}`} from={fromLine(current, now)} hasLink={!!current.source?.url}
-          entry={sheet.queue[sheet.index]} index={sheet.index} total={sheet.queue.length} near={position}
+        <ConfirmSheet key={`confirm-${current.id}`} from={fromLine(current, now)}
+          entry={sheet.queue[sheet.index]} index={sheet.index} total={sheet.queue.length} near={position} miles={miles}
           onYes={confirmYes} onKeep={close} onClose={close}
           onNext={() => setSheet(sheet.index + 1 < sheet.queue.length ? { ...sheet, index: sheet.index + 1 } : { type: "save", id: current.id, finding: true })} />
       )}
       {sheet?.type === "save" && current && (
-        <SaveSheet key={`save-${current.id}`} save={current} place={placeOf(current)} near={position} now={now} cityName={city.name} places={places}
+        <SaveSheet key={`save-${current.id}`} save={current} near={position} miles={miles} now={now} cityName={city.name} places={places}
           canEdit={canEdit && current.status === "saved"} finding={sheet.finding} busy={busy}
           onDates={(change) => dates(current, change)} onPick={(place) => pick(current, place)} onLookUp={() => lookUp(current)}
-          goLabel={goLabel(current, now)} onTonight={() => tonight(current)} onDone={() => { close(); actions.visit(current); }}
           onRemove={async () => { if (await actions.remove(current)) close(); }} onClose={close} />
       )}
     </>
   );
-  return { open: setSheet, element };
+  return { open: setSheet, isOpen: !!sheet, element, dates, tonight, goLabel: (save) => goLabel(save, now) };
 }

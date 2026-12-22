@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {cityFromPack, enrichPlaces, placeStates, placeForOuting} from '../src/city/cityPlaces.js';
-import {kindLabel, placeLine, ageText, distanceText, count} from '../src/city/placeText.js';
+import {kindLabel, placeLine, streetOf, count} from '../src/city/placeText.js';
 import {kindIcon, ICONS} from '../src/ui/icons.js';
 import {boardProgress} from '../src/cityBoard.js';
 import {pageFromHash} from '../src/app/routes.js';
@@ -54,16 +54,15 @@ test('place text is short and factual', () => {
   assert.equal(kindLabel(''), '');
   assert.equal(placeLine({category: 'bar', neighborhood: 'Polish Hill'}), 'Bar in Polish Hill');
   assert.equal(placeLine({category: 'bar', neighborhood: 'Elsewhere'}), 'Bar');
-  const now = new Date(2026, 10, 12, 20);
-  assert.equal(ageText(new Date(2026, 10, 12, 1).toISOString(), now), 'today');
-  assert.equal(ageText(new Date(2026, 10, 11, 23).toISOString(), now), 'yesterday');
-  assert.equal(ageText(new Date(2026, 10, 2).toISOString(), now), '10 days ago');
-  assert.equal(ageText(new Date(2026, 9, 22).toISOString(), now), '3 weeks ago');
-  assert.equal(ageText('nope', now), '');
-  assert.equal(distanceText(0.55), '550 m');
-  assert.equal(distanceText(1.24), '1.2 km');
-  assert.equal(distanceText(14.4), '14 km');
+  assert.equal(placeLine({category: 'bar', district: 'Baixa'}), 'Bar in Baixa');
   assert.equal(count(1622), '1,622');
+});
+
+test('the street under "Directions" is a street, never the start of a sentence', () => {
+  assert.equal(streetOf('800 Vinial Street, Pittsburgh'), '800 Vinial Street');
+  assert.equal(streetOf('Via Bolzano, 7'), 'Via Bolzano, 7');
+  assert.equal(streetOf('Under Street 5'), '');
+  for (const words of ['between 5th Avenue, and Forbes', 'near the station', 'to the east of Squirrel Hill', 'Southwest corner of the intersection', 'on the river', '']) assert.equal(streetOf(words), '', words);
 });
 
 test('every kind in every pack has a drawn icon', () => {
@@ -74,7 +73,6 @@ test('every kind in every pack has a drawn icon', () => {
       assert.notEqual(name, 'place', `${kind} falls back to the generic pin`);
     }
   }
-  for (const nav of ['map', 'list', 'passport', 'pile', 'journal', 'add', 'check', 'directions', 'shuffle', 'clock', 'link', 'close', 'back', 'settings']) assert.ok(ICONS[nav], nav);
 });
 
 test('routes land old links on the new tabs and the switcher lists every pack', () => {

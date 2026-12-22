@@ -1,44 +1,47 @@
 import React, { useState } from "react";
 import { directions } from "../app/routes";
-import { placeLine } from "../city/placeText";
-import { Button } from "../ui";
+import { placeLine, streetOf } from "../city/placeText";
+import MapCredit from "../album/MapCredit";
+import Ground from "../shapes/Ground";
+import { Button, PageHead, Word } from "../ui";
 import PhotoViewer from "./PhotoViewer";
-import { longDay, verdictLabel } from "./boardView";
+import { longDay, visitFacts } from "./boardView";
 import "./done.css";
 
-// One memory, full page, inside the Journal.
-export default function MemoryDetail({ memory, canEdit, actions, onBack }) {
+// One visit, a page of its own inside the Journal: when it was and what you
+// wrote, its photos edge to edge, and where it is, in green on the map (down
+// the left side on a wide screen).
+export default function MemoryDetail({ memory, place, canEdit, actions, onBack }) {
   const [viewing, setViewing] = useState(null);
-  const [cover, ...rest] = memory.photos;
-  const year = memory.visitDate.slice(0, 4) !== String(new Date().getFullYear()) ? ` ${memory.visitDate.slice(0, 4)}` : "";
+  const { name } = memory.place, onMap = Number.isFinite(place.lat) && Number.isFinite(place.lng);
+  const where = placeLine(place), way = <Word side="right" href={directions(memory.place)} sub={streetOf(place.address)}>Directions</Word>;
   return (
-    <article className="memory">
-      <Button variant="text" icon="back" className="memory-back" onClick={onBack}>Journal</Button>
-      {cover && (
-        <div className="memory-cover">
-          <button type="button" aria-label="Open photo 1" onClick={() => setViewing(0)}><img src={cover} alt={`Photo 1 from ${memory.place.name}`} /></button>
-        </div>
-      )}
-      <h1 id="memory-heading" className="memory-title" tabIndex={-1}>{memory.place.name}</h1>
-      {verdictLabel(memory.rating) && <p className="memory-verdict">{verdictLabel(memory.rating)}</p>}
-      <p className="memory-facts">
-        {[`${longDay(memory.visitDate)}${year}`, memory.with && `With ${memory.with}`, placeLine(memory.place) || memory.place.address].filter(Boolean).join(" · ")}
-      </p>
-      {memory.notes && <p className="memory-notes">{memory.notes}</p>}
-      {rest.length > 0 && (
-        <div className="memory-strip">
-          {rest.map((src, i) => (
-            <button key={i} type="button" aria-label={`Open photo ${i + 2}`} onClick={() => setViewing(i + 1)}><img src={src} loading="lazy" alt={`Photo ${i + 2} from ${memory.place.name}`} /></button>
-          ))}
-        </div>
-      )}
-      <div className="memory-actions">
-        <Button variant="quiet" disabled={!canEdit} onClick={() => actions.edit(memory)}>Edit</Button>
-        <Button variant="quiet" disabled={!canEdit} onClick={() => actions.addPlan(memory.place)}>Plan again</Button>
-        {(memory.place.lat != null || memory.place.address) && <Button variant="quiet" icon="directions" href={directions(memory.place)} aria-label="Directions" />}
-        <Button variant="text" className="memory-delete" disabled={!canEdit} onClick={async () => { if (await actions.remove(memory)) onBack(); }}>Delete</Button>
+    <article className="map-page memory">
+      <div className="map-page-map memory-place">
+        {onMap ? <Ground place={place} state="done" foot={84}><div className="memory-way">{way}</div></Ground> : place.address && way}
       </div>
-      {viewing != null && <PhotoViewer photos={memory.photos} index={viewing} name={memory.place.name} onIndex={setViewing} onClose={() => setViewing(null)} />}
+      <div className="map-page-side">
+        <PageHead title={name} back={["journal", "Journal"]} onBack={onBack} />
+        <div className="memory-words">
+          <p className="memory-facts">{visitFacts(memory, longDay(memory.visitDate))}</p>
+          {where && <p className="memory-where">{where}</p>}
+          {memory.notes && <p className="memory-notes">{memory.notes}</p>}
+        </div>
+        {memory.photos.length > 0 && <div className="memory-photos">
+          {memory.photos.map((src, i) => (
+            <button key={i} type="button" aria-label={`Open photo ${i + 1}`} onClick={() => setViewing(i)}><img src={src} loading={i ? "lazy" : undefined} alt={`Photo ${i + 1} from ${name}`} /></button>
+          ))}
+        </div>}
+        <div className="memory-do">
+          <Button disabled={!canEdit} onClick={() => actions.edit(memory)}>Edit</Button>
+          <div className="words">
+            <Word disabled={!canEdit} onClick={() => actions.addPlan(memory.place)}>Plan it again</Word>
+            <Word disabled={!canEdit} onClick={async () => { if (await actions.remove(memory)) onBack(); }}>Delete</Word>
+          </div>
+          <MapCredit />
+        </div>
+      </div>
+      {viewing != null && <PhotoViewer photos={memory.photos} index={viewing} name={name} onIndex={setViewing} onClose={() => setViewing(null)} />}
     </article>
   );
 }

@@ -2,7 +2,7 @@
 // Pure: no React, no storage, no clock unless one is passed in.
 import { sameVenue } from "../cityBoard.js";
 import { placeForOuting } from "../city/cityPlaces.js";
-import { distanceText, placeLine } from "../city/placeText.js";
+import { placeLine } from "../city/placeText.js";
 import { distance } from "../recommendations.js";
 import { makeOuting, validateOuting, nightDate } from "../model.js";
 import { makeSave, saveToPlan } from "../saves.js";
@@ -13,23 +13,25 @@ const RESET_HOURS = 5;
 // The dials decideTonight reads (context.companions, context.energy). The
 // labels are ours; the values are the engine's.
 export const COMPANY = [
+  { value: null, label: "Anyone" },
   { value: "solo", label: "Just me" },
   { value: "date", label: "Two of us" },
   { value: "friends", label: "Group" },
 ];
 export const ENERGY = [
+  { value: null, label: "Any" },
   { value: "low", label: "Low-key" },
   { value: "high", label: "Up for it" },
 ];
 
 export const OUTING_TYPES = [
   { value: 'food', label: 'Food' }, { value: 'coffee', label: 'Coffee' },
-  { value: 'drinks', label: 'Drinks' }, { value: 'outdoors', label: 'Outdoors' },
-  { value: 'culture', label: 'Arts & culture' }, { value: 'play', label: 'Activities' },
+  { value: 'drinks', label: 'Bars' }, { value: 'outdoors', label: 'Outdoors' },
+  { value: 'culture', label: 'Culture' }, { value: 'play', label: 'Things to do' },
   { value: 'event', label: 'Events' },
 ];
 export function outingTypeOptions(result) {
-  return [{ value: 'all', label: 'All types', count: result?.totalPool || 0 },
+  return [{ value: 'all', label: 'Anything', count: result?.totalPool || 0 },
     ...OUTING_TYPES.filter(type => result?.familyCounts?.[type.value] > 0)
       .map(type => ({ ...type, count: result.familyCounts[type.value] }))];
 }
@@ -106,14 +108,14 @@ const spotOf = (pick) => {
 
 // The saves Tonight may pick from: only ones with a real place in this city,
 // its place one of the city's or within `reach` km of `center`. A note with
-// no place yet stays on the Pile; it is never one of tonight's three.
+// no place yet stays under Saved; it is never one of tonight's three.
 export function tonightSaves(saves, { places = [], placeById = new Map(), center = null, reach = Infinity } = {}) {
   return (saves || []).filter((save) => save?.place && (placeForOuting(save, places, placeById)
     || (center && Number.isFinite(save.place.lat) && Number.isFinite(save.place.lng) && distance(center, save.place) <= reach)));
 }
 
 // One pick as the screen shows it. Reasons are decide's own words; the
-// distance moves to its own column and the kind line is not repeated.
+// distance is said apart (km) and the kind line is not repeated.
 // placeOf(place) returns the city's record for a place a save or plan kept
 // from an older guide, so the line under the name matches the map sheet.
 export function pickView(pick, { location = null, placeOf = null } = {}) {
@@ -133,7 +135,7 @@ export function pickView(pick, { location = null, placeOf = null } = {}) {
     // "Guide entry updated 2024-12-22" is bookkeeping about the old guide, not a reason to go.
     .filter((r) => !/^Guide entry updated/.test(r))
     .map((text) => ({ text, tone: /^Saved|^Already in your plans|^At a place you saved/.test(text) ? "blue" : "" }));
-  return { id: pick.id, kind: pick.kind, title, line, km, distance: km == null ? "" : distanceText(km), reasons, place, event, save, spot };
+  return { id: pick.id, kind: pick.kind, title, line, km, reasons, place, event, save, spot };
 }
 
 // The plan already standing for this pick's venue, if any. A plan saved
@@ -188,22 +190,7 @@ export function planFromPick(pick, { outings = [], now = new Date(), places = []
   return validateOuting({ ...makeOuting(pick.place), planDate: day, createdAt: stamp, updatedAt: stamp });
 }
 
-// The finishable set you are closest to finishing. Only sets you have
-// started: an untouched set is not "close". `states` is the map's place-state
-// map, so the count agrees with the Board.
-export function closestSet(sets, states) {
-  let best = null;
-  for (const set of sets || []) {
-    const done = set.members.filter((id) => states.get(id) === "done").length;
-    const remaining = set.goal - done;
-    if (!done || remaining <= 0) continue;
-    const row = { id: set.id, name: set.name, done: Math.min(done, set.goal), goal: set.goal, remaining };
-    if (!best || remaining < best.remaining || (remaining === best.remaining && (row.done / row.goal > best.done / best.goal || (row.done / row.goal === best.done / best.goal && row.name < best.name)))) best = row;
-  }
-  return best;
-}
-
-// The save on your pile that points at this place, newest first.
+// Your save that points at this place, newest first.
 export function saveForPlace(place, saves, places, placeById) {
   if (!place) return null;
   return saves.find((save) => save.place && placeForOuting(save, places, placeById)?.id === place.id) || null;

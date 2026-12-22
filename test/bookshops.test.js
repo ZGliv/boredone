@@ -7,7 +7,6 @@ import {kindLabel} from '../src/city/placeText.js';
 import {kindPlural,makeBoard} from '../src/cityBoard.js';
 import {kindIcon} from '../src/ui/icons.js';
 import {decideTonight} from '../src/decide.js';
-import {filterPlaceNames} from '../src/done/boardView.js';
 import {validateGuide} from '../src/city/worldCities.js';
 import {makeSave} from '../src/saves.js';
 import {directions} from '../src/app/routes.js';
@@ -42,7 +41,6 @@ test('bookshops use existing culture grouping, readable labels, and Tonight elig
  assert.equal(venueGroup('books'),'culture');assert.equal(kindIcon('books'),'columns');
  assert.equal(kindLabel('books'),'Bookshop');assert.equal(kindPlural('books'),'bookshops');
  const board=makeBoard({cityId:'lisbon',edition:'fixture',places});assert.deepEqual(board.kinds,['books']);
- assert.deepEqual(filterPlaceNames(places,'bertrand').map(p=>p.name),['Livraria Bertrand - Chiado']);
  const picks=decideTonight({places,family:'culture',seed:'bookshop-fixture',context:{now:'2026-11-15T18:00:00+00:00',location:lisbon}});
  assert.equal(picks.familyCounts.culture,places.length);assert.equal(picks.pool,places.length);
  assert.ok(picks.picks.every(p=>p.kind==='place'&&p.place.category==='books'));

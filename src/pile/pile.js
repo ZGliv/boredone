@@ -1,4 +1,4 @@
-// The Pile's pure logic: grouping, the short facts each row shows, reading a
+// Saved's pure logic: grouping, the short facts each row shows, reading a
 // pasted share, and turning resolver answers into "Is this the place?" picks.
 // No React, no storage, no network.
 import { localDate, nightDate } from "../model.js";
@@ -75,27 +75,17 @@ export function ageWords(fromIso, now = new Date()) {
   return years === 1 ? "a year ago" : `${years} years ago`;
 }
 
-// The compact age at the end of a row: "today", "9 d", "2 wk", "3 mo", "1 yr".
-export function shortAge(fromIso, now = new Date()) {
-  const from = new Date(fromIso);
-  if (!Number.isFinite(from.getTime())) return "";
-  const days = Math.max(0, Math.round((Date.parse(localDate(now)) - Date.parse(localDate(from))) / DAY));
-  if (days === 0) return "today";
-  if (days < 14) return `${days} d`;
-  if (days < 60) return `${Math.floor(days / 7)} wk`;
-  if (days < 365) return `${Math.floor(days / 30)} mo`;
-  return `${Math.floor(days / 365)} yr`;
-}
-
 // "Saved 3 weeks ago", "Saved today": one wording on every sheet and on Tonight.
 export function savedText(save, now = new Date()) {
   const age = ageWords(savedAt(save), now);
   return age ? `Saved ${age}` : "";
 }
 
-// "Instagram Reel · Saved today".
+// "Instagram Reel, saved today". One saved from the map came from nowhere else,
+// so it is just "Saved today".
 export function fromLine(save, now = new Date()) {
-  return [sourceName(save), savedText(save, now)].filter(Boolean).join(" · ");
+  const saved = savedText(save, now), from = save?.source?.url || save?.source?.text ? sourceName(save) : "";
+  return from && saved ? `${from}, ${saved.toLowerCase()}` : from || saved;
 }
 
 // What to call a save that has no place yet: its words with @handles and
@@ -125,10 +115,10 @@ export function clockText(save, today = localDate()) {
   return ends ? `Ends ${name}` : name;
 }
 
-// Splits the pile into what the screen shows, in order:
+// Splits the saves into what the screen shows:
 //   soon      a clock within a week (soonest first)
-//   unplaced  no place yet (newest first)
 //   placed    closest first when `near` is known, otherwise newest first
+//   unplaced  no place yet (newest first)
 //   past      the clock ran out; kept, never deleted (most recent first)
 // placeOf(save) returns the place to measure from (city record or the save's own).
 export function groupPile(saves = [], { today = localDate(), near = null, placeOf = (s) => s.place } = {}) {
@@ -152,8 +142,8 @@ export function kmFrom(near, place) {
 
 // The one fact from saveMatch's reason that tells this candidate apart:
 // "One of 3 locations", "Different kind of place", or nothing. "Same name"
-// is what the card already shows; the distance is measured from the search
-// centre, not the user; a chain count equal to the card's own counter
+// is what the screen already shows; the distance is measured from the search
+// centre, not the user; a chain count equal to the screen's own counter
 // (`total`) says nothing new.
 export function reasonText(reason = "", total = 0) {
   const parts = String(reason).split(" · ");

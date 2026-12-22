@@ -1,139 +1,148 @@
-/* Primitives. Hairlines over boxes; no shadows, no gradients. */
+/* Primitives. Square, flat and lettered like the map (tokens.css). */
 .icon { flex: none; }
 
-/* Button */
+/* Word: a word you press, standing on a thick straight line. From a side of
+   the screen the line runs in from that edge. */
+.word { display: inline-flex; align-items: flex-end; min-width: 48px; min-height: 48px; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; text-decoration: none; cursor: pointer; font-size: 21px; touch-action: manipulation; }
+.word-line { display: block; padding-bottom: 6px; border-bottom: var(--rule) solid currentColor; transition: padding var(--t-med) var(--ease); }
+.word .set { display: block; white-space: nowrap; }
+.word small { display: block; margin-top: 3px; font: 600 15px/18px var(--font-text); }
+.word-left, .word-right { font-size: 24px; }
+.word-left .word-line { padding-left: var(--gutter); padding-right: 6px; }
+.word-right .word-line { padding-left: 6px; padding-right: var(--gutter); }
+.word-right { justify-content: flex-end; }
+.word-left:active .word-line { padding-right: 18px; } .word-right:active .word-line { padding-left: 18px; }
+/* Focus: the line it stands on thickens. */
+.word:focus-visible, .sheet-close:focus-visible { outline: none; }
+.word:focus-visible .word-line, .sheet-close:focus-visible > span { box-shadow: 0 5px 0 currentColor; }
+.word:disabled { opacity: 0.45; cursor: not-allowed; }
+.word-over .set { paint-order: stroke; -webkit-text-stroke: 6px var(--land); }
+.word-over small { paint-order: stroke; -webkit-text-stroke: 4px var(--land); }
+.word-over:not(:focus-visible) .word-line { box-shadow: 0 3px 0 var(--land); }
+.word-saved { color: var(--blue); }
+/* Words under each other or side by side, each on its own line. */
+.words { display: flex; flex-wrap: wrap; gap: 2px 24px; }
+
+/* Button: a solid slab across the full width, green for the one main thing,
+   ink for writing down what you typed. It covers its container's gutters;
+   where there are none, set --bleed to 0px. */
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
-  min-height: 48px; padding: 0 var(--s5);
-  border: 1px solid var(--line); border-radius: var(--r-md);
-  background: transparent; color: var(--ink);
-  font-size: var(--text-md); font-weight: 600; letter-spacing: 0.005em; text-decoration: none;
-  cursor: pointer; white-space: nowrap;
-  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+  display: flex; align-items: center; min-height: 64px;
+  width: calc(100% + 2 * var(--bleed, var(--gutter))); margin: 0 calc(var(--bleed, var(--gutter)) * -1); padding: 8px var(--gutter);
+  border: 0; border-radius: 0; background: var(--gold); color: var(--road);
+  font: 800 28px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; text-align: left;
+  cursor: pointer; touch-action: manipulation; transition: background var(--t-fast) var(--ease);
 }
-.btn:active:not(:disabled) { transform: scale(0.98); }
-.btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.btn-primary { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
-.btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
-.btn-quiet:hover:not(:disabled) { border-color: var(--muted); }
-.btn-text { border-color: transparent; padding: 0 var(--s2); min-height: var(--touch); color: var(--muted); }
-.btn-text:hover:not(:disabled) { color: var(--ink); }
-.btn-block { display: flex; width: 100%; }
-.btn-icon { width: var(--touch); min-height: var(--touch); padding: 0; border-color: transparent; color: var(--muted); }
-.btn-icon:hover:not(:disabled) { color: var(--ink); }
-.btn-quiet.btn-icon { width: 48px; min-height: 48px; border-color: var(--line); color: var(--ink); }
-.btn-danger { background: var(--ink); border-color: var(--ink); color: var(--body); }
+.btn-ink { background: var(--ink); }
+.btn:active:not(:disabled) { background: var(--ink); }
+.btn-ink:active:not(:disabled) { background: var(--gold); }
+@media (hover: hover) { .btn:not(.btn-ink):hover:not(:disabled) { background: var(--ink); } }
+.btn:focus-visible { outline-color: var(--road); outline-offset: -7px; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-/* Confirm */
-.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin-top: var(--s4); }
-
-/* Row */
+/* Row: a name in the map's lettering, what it is beside or under it. No
+   lines between rows; the lettering keeps them apart. */
 .row {
-  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s3);
-  width: 100%; min-height: 60px; padding: var(--s3) 0;
-  border: 0; border-bottom: var(--hair); background: none; color: var(--ink); text-align: left;
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; min-height: 48px; padding: 5px 0;
+  border: 0; background: none; color: var(--ink); text-align: left;
 }
-.row:not(:has(> .row-icon, > .thumb, > .rank-no)) { grid-template-columns: 1fr auto; }
-.row-button { cursor: pointer; }
-/* Rows never underline: a tap dims the row while pressed, like every list row. */
-.row-button { transition: opacity var(--t-fast) var(--ease); }
-.row-button:active { opacity: 0.6; }
-.row-icon { display: grid; place-items: center; width: 36px; height: 36px; color: var(--muted); }
-.row-icon-gold { color: var(--gold); }
-.row-icon-blue { color: var(--blue); }
-.row-main { display: grid; gap: 2px; min-width: 0; }
-.row-title { font-size: var(--text-lg); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.row-detail { font-size: var(--text-sm); color: var(--muted); }
-.row-trail { font-size: var(--text-sm); color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.row-button { cursor: pointer; transition: opacity var(--t-fast) var(--ease); }
+.row-button:active { opacity: 0.55; }
+.row-main { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.row-title { font: 800 26px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; overflow-wrap: anywhere; text-wrap: pretty; }
+.row-detail { font-size: 15px; line-height: 1.3; color: var(--muted); }
+.row-detail > * { display: block; }
+.row-trail { flex: none; max-width: 42%; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 
-/* Place thumb: a rounded square (circles are the map's pins). A photo cut
-   from the pin atlas, or the kind icon on a tint. Gold ring and check when
-   done, blue ring on your pile. --thumb-cut matches what it sits on. */
-.thumb {
-  --thumb-cut: var(--paper);
-  position: relative; display: grid; place-items: center; flex: none;
-  width: var(--thumb); height: var(--thumb); border-radius: calc(var(--thumb) * 0.24);
-  background: color-mix(in srgb, var(--blue) 9%, var(--raised)); color: color-mix(in srgb, var(--blue) 40%, var(--muted));
-}
-.thumb::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(23 56 43 / 0.12); }
-.thumb-img { position: absolute; inset: 0; border-radius: inherit; background-color: var(--raised); background-repeat: no-repeat; }
-.thumb-pile { background: color-mix(in srgb, var(--blue) 20%, var(--paper)); color: var(--blue); }
-.thumb-pile::after { box-shadow: inset 0 0 0 2px var(--blue); }
-.thumb-done { background: color-mix(in srgb, var(--gold) 18%, var(--paper)); color: var(--gold); }
-.thumb-done::after { box-shadow: inset 0 0 0 2px var(--gold); }
-.thumb-photo.thumb-pile::after, .thumb-photo.thumb-done::after { box-shadow: inset 0 0 0 2px currentColor, inset 0 0 0 3px rgb(255 253 240 / 0.7); }
-.thumb-check {
-  position: absolute; z-index: 1; right: -5px; bottom: -5px; display: grid; place-items: center;
-  width: 19px; height: 19px; border-radius: 50%; border: 2px solid var(--thumb-cut);
-  background: var(--gold); color: var(--on-gold);
-}
-.thumb-check .icon { stroke-width: 3.2; }
-.row .thumb { margin-right: var(--s1); }
+/* Fields: what it is for, then what you wrote, standing on a line. */
+.field { display: grid; gap: 0; }
+.field > span { font-size: 15px; font-weight: 600; color: var(--muted); }
+.field :is(input, textarea) { width: 100%; min-height: 44px; padding: 8px 0; border: 0; border-bottom: var(--hair); border-radius: 0; background: none; font-size: 17px; resize: none; }
+.field ::placeholder { color: var(--faint); opacity: 1; }
+/* Being written in: the line itself thickens, no box around the words. */
+.field :is(input, textarea):focus { outline: none; box-shadow: inset 0 -3px 0 var(--ink); }
 
-/* Fields: a caps label and a hairline. .field-inline shows its value as a
-   fact and lays a transparent native input (date) over the whole row. */
-.field { display: grid; gap: var(--s1); }
-.field > span, .field-label { font-size: var(--text-xs); font-weight: 600; letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--muted); }
-.field-inline { position: relative; grid-template-columns: auto 1fr; align-items: center; column-gap: var(--s4); min-height: 52px; border-bottom: var(--hair); cursor: pointer; }
-.field-inline input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; color-scheme: light; }
-.field-inline:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
-.field-fact { font-style: normal; font-size: var(--text-lg); font-weight: 600; text-align: right; }
-.field-fact.is-empty { color: var(--faint); font-weight: 400; }
+/* Choices: words side by side; the chosen one stands on the line. */
+.segmented { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.segmented button { display: flex; align-items: flex-end; min-width: 44px; min-height: 48px; padding: 0 0 5px; border: 0; border-bottom: var(--rule) solid transparent; background: none; color: var(--muted); font: 800 21px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; cursor: pointer; }
+.segmented button[aria-checked="true"] { border-color: var(--ink); color: var(--ink); }
+.segmented button:focus-visible { outline: none; box-shadow: 0 5px 0 var(--ink); }
 
-/* Segmented control */
-/* One hairline bar; the chosen option is the only one drawn in ink. */
-.segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: var(--hair); border-radius: var(--r-md); padding: 0; gap: 0; overflow: hidden; }
-.segmented button { min-height: var(--touch); border: 0; border-left: var(--hair); border-radius: 0; background: none; color: var(--muted); font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
-.segmented button:first-child { border-left: 0; }
-.segmented button:hover { color: var(--ink); }
-.segmented button[aria-checked="true"] { background: var(--ink); color: var(--body); }
+/* Choice: a question with its answer on one line, "Kind: anything". Press it
+   and the answers stand under it, one to a line, with how many each has. */
+.choice-line { display: flex; align-items: baseline; gap: 8px; width: calc(100% + 2 * var(--gutter)); min-height: 52px; margin: 0 calc(var(--gutter) * -1); padding: 18px var(--gutter) 7px; border: 0; border-bottom: var(--rule) solid currentColor; background: none; color: inherit; text-align: left; cursor: pointer; }
+.choice-line > span { font-size: 17px; font-weight: 600; }
+.choice-line .set { font-size: 24px; }
+.choice-line:focus-visible { outline: none; box-shadow: inset 0 -5px 0 currentColor; }
+.choice-answers { margin: 4px 0 14px; padding: 0; list-style: none; }
+.choice-answers button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.choice-answers .set { padding: 3px 0; border-bottom: var(--rule) solid transparent; font-size: 24px; opacity: 0.72; }
+.choice-answers small { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.choice-answers [aria-checked="true"] .set { border-color: currentColor; opacity: 1; }
+.choice-answers button:focus-visible { outline-color: currentColor; outline-offset: -3px; }
+.choice-answers button:disabled { opacity: 0.45; cursor: not-allowed; }
 
-/* Progress dots and ring */
-.dots { display: inline-flex; gap: 4px; align-items: center; }
-.dot { width: 8px; height: 8px; border-radius: 50%; border: 1.4px solid color-mix(in srgb, var(--blue) 45%, var(--muted)); }
-.dot-done { background: var(--gold); border-color: var(--gold); }
-.ring { flex: none; }
-
-/* Sheet */
-.sheet-layer { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; }
-.sheet-scrim { position: absolute; inset: 0; background: var(--scrim); pointer-events: auto; animation: fade-in var(--t-med) var(--ease); }
+/* Sheet: a slab of land with a thick edge that covers the foot of the screen,
+   or on a wide one the whole left side. Its name is lettered on it and the
+   way out is a word. */
+.sheet-layer { position: fixed; inset: 0; z-index: 44; display: flex; align-items: flex-end; }
+.sheet-scrim { position: absolute; inset: 0; background: var(--scrim); animation: fade-in var(--t-med) var(--ease); }
 .sheet {
-  position: relative; pointer-events: auto;
-  width: 100%; max-width: 560px; max-height: calc(100dvh - var(--safe-top) - 48px);
+  position: relative; width: 100%; max-height: calc(100dvh - var(--safe-top) - 48px);
   display: flex; flex-direction: column;
-  background: var(--paper); border-top: var(--hair); border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--land); border-top: 6px solid var(--ink);
   padding-bottom: var(--safe-bottom);
   animation: sheet-in var(--t-slow) var(--ease);
   transition: transform var(--t-med) var(--ease);
   outline: none;
 }
-/* Map sheets leave the page usable and sit under the floating tab bar, which
-   floats over their foot. */
-.sheet-layer:not(.sheet-modal) { z-index: 25; }
-.sheet-layer:not(.sheet-modal) .sheet { padding-bottom: var(--tabbar-space); border-radius: 20px 20px 0 0; }
 .sheet-leaving .sheet { transform: translateY(105%); }
 .sheet-leaving .sheet-scrim { opacity: 0; transition: opacity var(--t-med) var(--ease); }
-.sheet-head { flex: none; padding: var(--s2) var(--gutter) var(--s3); touch-action: none; cursor: grab; }
-.sheet-handle { display: block; width: 36px; height: 4px; margin: 0 auto var(--s3); border-radius: 2px; background: var(--line); }
-.sheet-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
-.sheet-title { font-family: var(--font-display); font-weight: 800; font-size: var(--display-sm); line-height: 1; }
+.sheet-head { flex: none; min-height: 60px; padding: 18px 110px 10px var(--gutter); touch-action: none; }
+.sheet-title { font: 800 34px/0.98 var(--font-display); letter-spacing: 0.03em; text-transform: uppercase; overflow-wrap: anywhere; text-wrap: balance; }
 .sheet-body { overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--gutter) var(--s5); }
-.sheet-close { position: absolute; top: var(--s2); right: var(--gutter); min-height: var(--touch); padding: 0 var(--s3); border: var(--hair); border-radius: var(--r-md); background: var(--paper); color: var(--ink); opacity: 0; pointer-events: none; }
-.sheet-close:focus-visible { opacity: 1; pointer-events: auto; }
+/* The slab that ends a sheet lies along its foot, always in reach. */
+.sheet-body .btn { position: sticky; z-index: 2; bottom: calc(var(--s5) * -1); margin-bottom: calc(var(--s5) * -1); }
+/* The way out, a word on a line from the right edge, level with the name. */
+.sheet-close { position: absolute; top: 0; right: 0; display: flex; align-items: flex-end; min-height: 50px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; font: 800 24px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; }
+.sheet-close > span { padding: 0 var(--gutter) 6px 6px; border-bottom: var(--rule) solid currentColor; }
+
+/* A yes or no: ink, with the question, what goes, and the way to keep it. */
+.sheet.confirm { background: var(--ink); color: var(--road); }
+.confirm .sheet-head { min-height: 0; padding-right: var(--gutter); }
+.confirm p { font-size: 17px; }
+.confirm .word { color: inherit; margin: 6px 0 18px calc(var(--gutter) * -1); }
+.confirm .btn, .confirm .btn:is(:hover, :active):not(:disabled) { background: var(--road); color: var(--ink); }
+.confirm .btn:focus-visible { outline-color: var(--ink); }
+
 @media (min-width: 900px) {
-  .sheet-layer:not(.sheet-modal) .sheet { margin-bottom: var(--s4); margin-left: var(--rail-w); padding-bottom: 0; border: var(--hair); border-radius: var(--r-lg); }
-  .sheet-modal .sheet { margin-bottom: var(--s6); border: var(--hair); border-radius: var(--r-lg); }
+  .sheet-layer { align-items: stretch; }
+  .sheet-scrim { background: none; }
+  .sheet { width: var(--col); max-height: none; border-top: 0; border-right: 6px solid var(--ink); animation-name: sheet-in-side; }
+  /* Over a page with the map at its left, a sheet covers exactly the map. */
+  body:has(.map-page):not(:has(.place)) .sheet { width: calc(100vw - var(--side)); }
+  .sheet-leaving .sheet { transform: translateX(-105%); }
+  .sheet-head { padding-top: 28px; }
+  .sheet-title { font-size: 44px; }
+  .sheet-close { top: 20px; }
+  .sheet-body .btn { position: static; margin-bottom: 0; }
+  /* A question stands where you pressed. */
+  .sheet-layer .sheet.confirm { position: absolute; left: var(--at-x, 0); bottom: var(--at-y, 0); width: var(--col); border: 0; animation-name: fade-in; }
+  .sheet-leaving .sheet.confirm { transform: none; opacity: 0; }
+  .confirm .sheet-head { padding-top: 20px; }
+  .confirm .sheet-body .btn { margin-bottom: calc(var(--s5) * -1); }
 }
 
-/* Toast */
-.toast-slot { position: fixed; z-index: 60; left: 0; right: 0; bottom: calc(var(--tabbar-space) + var(--s2)); display: flex; justify-content: center; padding: 0 var(--gutter); pointer-events: none; }
-.toast { display: flex; align-items: center; gap: var(--s4); max-width: 480px; min-height: 48px; padding: var(--s2) var(--s2) var(--s2) var(--s4); background: var(--ink); color: var(--body); border-radius: var(--r-md); font-size: var(--text-sm); font-weight: 600; pointer-events: auto; animation: toast-in var(--t-med) var(--ease); }
-.toast button { min-height: 36px; padding: 0 var(--s3); border: 0; border-radius: var(--r-sm); background: none; color: var(--body); font-weight: 700; text-decoration: underline; cursor: pointer; }
-@media (min-width: 900px) { .toast-slot { bottom: calc(var(--safe-bottom) + var(--s5)); padding-left: var(--rail-w); } }
+/* Toast: a dark band across the foot of the screen. Only its word takes a
+   press, so what lies under it still works. */
+.toast-slot { position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; pointer-events: none; }
+.toast { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 64px; padding: var(--s2) var(--gutter) calc(var(--s2) + var(--safe-bottom)); background: var(--ink); color: var(--road); font: 800 24px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; animation: toast-in var(--t-med) var(--ease); }
+.toast .word { color: inherit; margin-right: calc(var(--gutter) * -1); pointer-events: auto; }
+.is-raised .toast { padding-bottom: var(--s2); }
+@media (min-width: 900px) { .toast { max-width: var(--col); } }
 
 @keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-in-side { from { transform: translateX(-100%); } }
 @keyframes fade-in { from { opacity: 0; } }
-@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
-.toast:not(:has(button)) { padding-right: var(--s4); }
-
-img.thumb-img { width:100%; height:100%; object-fit:cover; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(100%); } }

@@ -1,5 +1,4 @@
-import { displayDate, localDate } from "../model.js";
-import { outingLabel } from "../saves.js";
+import { localDate } from "../model.js";
 
 // Pure helpers shared by the journal pages. No React, no storage.
 export function sortPlans(outings) {
@@ -20,12 +19,13 @@ export function sortMemories(outings) {
         b.updatedAt.localeCompare(a.updatedAt),
     );
 }
-export function searchOutings(outings, query) {
-  return outings.filter((o) =>
-    `${outingLabel(o)} ${o.place?.category || ""} ${o.place?.address || ""} ${o.notes} ${o.with} ${o.visitDate} ${displayDate(o.visitDate)}`
-      .toLowerCase()
-      .includes(query.toLowerCase()),
-  );
+// What there is, in words: "5 visits, 7 saved places and 2 plans"; "" for
+// nothing. more: other counted things to say after them.
+const some = (n, one, many = `${one}s`) => (n ? [`${n.toLocaleString("en-US")} ${n === 1 ? one : many}`] : []);
+export function tally(outings, more = []) {
+  const of = (status) => outings.filter((o) => o.status === status).length;
+  const parts = [...some(of("visited"), "visit"), ...some(of("saved"), "saved place"), ...some(of("planned"), "plan"), ...more.flatMap((args) => some(...args))];
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0] || "";
 }
 export function manualOuting(memory = false) {
   const stamp = new Date().toISOString();

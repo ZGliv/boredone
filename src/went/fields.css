@@ -1,0 +1,22 @@
+/* Lines to write on, shared by a plan and a visit (Fields.jsx). */
+.on-line { display: block; width: 100%; min-height: 48px; margin: 0; padding: 13px var(--gutter) 9px 0; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: none; color: var(--ink); font: 600 17px/24px var(--font-text); }
+textarea.on-line { resize: none; overflow: hidden; }
+.on-line::placeholder { color: var(--muted); opacity: 1; }
+.on-line.set { padding-bottom: 6px; font: 800 38px/1.1 var(--font-display); }
+.on-line.set::placeholder { font-weight: 800; }
+.day-line { position: relative; cursor: pointer; }
+.day-line .is-empty { color: var(--muted); }
+.day-line input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; color-scheme: light; }
+/* Being written on: the line itself thickens. */
+.on-line:is(:focus, :focus-within) { outline: none; box-shadow: inset 0 -3px 0 var(--ink); }
+
+.with-line { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 18px; color: var(--muted); font-size: 17px; font-weight: 600; }
+.with-line > span { padding-bottom: 7px; line-height: 24px; }
+.with-line button { display: flex; align-items: flex-end; min-width: 44px; min-height: 48px; padding: 0 0 5px; border: 0; border-bottom: var(--rule) solid transparent; background: none; color: var(--muted); font-size: 21px; cursor: pointer; overflow-wrap: anywhere; }
+.with-line button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); }
+.with-line button:focus-visible { outline: none; box-shadow: 0 5px 0 var(--ink); }
+.with-line input:focus { outline: none; box-shadow: inset 0 -3px 0 var(--ink); }
+.with-line input { flex: 1 1 7em; min-width: 7em; min-height: 48px; padding: 15px 0 6px; border: 0; border-radius: 0; background: none; color: var(--ink); font: 600 17px/24px var(--font-text); }
+.with-line input::placeholder { color: var(--muted); opacity: 1; }
+
+.form-error { padding: 12px var(--gutter); background: var(--road); color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.35; }

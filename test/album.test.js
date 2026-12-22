@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { albumPlaces, albumRowFor, albumRowNear, albumView, levelReached, levels, mergePlaces, nearbyAlbumPlaces, nextStamps, spareFor, stampEffect, stampVisits, standing } from "../src/album/album.js";
-import { answerRanking, finishRanking, rankOrder, rankedVisits, startRanking } from "../src/album/ranks.js";
+import { albumPlaces, albumRowFor, albumRowNear, albumView, mergePlaces, nearbyAlbumPlaces, nextStamps, spareFor, stampEffect, stampVisits } from "../src/album/album.js";
+import { likedSets, openingSpot, placeAt, rankOrder, rankRows, verdictAt } from "../src/album/ranks.js";
+import { districts } from "../src/album/districts.js";
 import { ALBUM_KINDS, SETS, setOf } from "../src/album/kinds.js";
-import { sceneFor, stampSvg } from "../src/album/art.js";
 import { placeStates } from "../src/city/cityPlaces.js";
 import { validateOuting } from "../src/model.js";
 import { VENUE_KINDS } from "../src/venues.js";
@@ -57,17 +57,32 @@ test("the guide's copy of a stamp is folded in, not listed twice", () => {
   assert.equal(mergePlaces([], guide), guide);
 });
 
-test("levels sit at 10, 25 and the whole album, whatever its size", () => {
-  assert.deepEqual(levels(50), [10, 25, 50]);
-  assert.deepEqual(levels(20), [10, 20]);
-  assert.deepEqual(levels(10), [10]);
-  assert.deepEqual(levels(37), [10, 25, 37]);
-  assert.equal(standing(0, 50).name, "Visitor");
-  assert.equal(standing(12, 50).toNext, 13);
-  assert.equal(standing(50, 50).name, "Local");
-  assert.equal(levelReached(9, 10, 50).at, 10);
-  assert.equal(levelReached(10, 11, 50), null);
-  assert.equal(levelReached(9, 10, 10).complete, true);
+test("putting a place at a spot keeps everyone else's order, and the verdict follows the spot", () => {
+  const food = (id, rating) => visit(id, { id: `r-${id}`, name: `Diner ${id}`, category: "restaurant", ...at(1) }, rating);
+  const outings = [food("a", 5), food("b", 5), food("c", 3), food("d", 1)], mine = food("m", 3);
+  let ranks = { food: { 5: ["a", "b"], 3: ["c"], 1: ["d"] } };
+  const rows = rankRows(ranks, outings, mine), ids = () => rankRows(ranks, [...outings, mine], food("none", 5)).map((r) => r.outing.id);
+  assert.deepEqual(rows.map((r) => r.outing.id), ["a", "b", "c", "d"]);
+  assert.equal(openingSpot(rows, 5), 1);
+  assert.equal(openingSpot(rows, 1), 3);
+  assert.equal(verdictAt(rows, 0, 3), 5);
+  assert.equal(verdictAt(rows, 2, 3), 3);
+  assert.equal(verdictAt(rows, 4, 3), 1);
+  for (let spot = 0; spot <= 4; spot++) {
+    mine.rating = verdictAt(rows, spot, 3);
+    ranks = placeAt(ranks, [...outings, mine], mine, spot);
+    const want = ["a", "b", "c", "d"]; want.splice(spot, 0, "m");
+    assert.deepEqual(ids(), want);
+  }
+});
+
+test("a list falls into named parts that together hold every place once", () => {
+  const near = (i, district) => ({ id: `d${i}`, number: i, set: "eat", district, lat: 40.44 + (i % 5) * 0.001 + (district === "North" ? 0.03 : 0), lng: -80 });
+  const places = [...Array.from({ length: 8 }, (_, i) => near(i + 1, "Old Town")), ...Array.from({ length: 5 }, (_, i) => near(i + 9, "North")), { ...near(14, "Island"), lat: 41.4 }];
+  const parts = districts(places, { lat: 40.44, lng: -80 });
+  assert.deepEqual(parts.map((p) => [p.name, p.places.length]), [["Old Town", 8], ["North", 5], ["Further out", 1]]);
+  assert.equal(new Set(parts.flatMap((p) => p.places.map((x) => x.id))).size, 14);
+  assert.deepEqual(districts(places.slice(0, 5), { lat: 40.44, lng: -80 }).map((p) => p.name), [""]);
 });
 
 test("a visit reports the stamp it fills once", () => {
@@ -105,35 +120,24 @@ test("the next stamp weighs fame, distance and saves, says why, and never repeat
   states.set("al:town:p1", "done");
   assert.ok(nextStamps(stamps, states).every((row) => row.stamp.id !== "al:town:p1"));
   assert.equal(nextStamps(stamps, states, { skip: ["al:town:p2", "al:town:p30"] }).length, 0);
+  const lovedOne = visit("x", { id: "x", name: "Point State Park", category: "bar", ...at(3) });
+  assert.equal(nextStamps(stamps.filter((s) => s.set === "drink"), new Map(), { liked: likedSets([lovedOne]) })[0].why, "Because you loved Point State Park");
 });
 
-test("comparisons put a visit in its true place with few questions", () => {
-  const truth = Array.from({ length: 15 }, (_, i) => `v${String(i).padStart(2, "0")}`), quality = new Map(truth.map((id, i) => [id, -i]));
-  let ranks = {}, outings = [], most = 0;
-  for (const id of ["v07", "v02", "v11", "v00", "v14", "v05", "v09", "v01", "v13", "v03", "v06", "v12", "v04", "v10", "v08"]) {
-    const mine = visit(id, { id: `p-${id}`, name: `Bar ${id}`, category: "bar", ...at(1) });
-    outings = [mine, ...outings];
-    let state = startRanking(ranks, outings, mine), asked = 0;
-    while (state.against) { state = answerRanking(state, quality.get(id) > quality.get(state.against.id)); asked++; }
-    most = Math.max(most, asked);
-    ranks = finishRanking(ranks, state);
-  }
-  assert.deepEqual(rankOrder(ranks, outings, "food", 5).map((o) => o.id), truth);
-  assert.ok(most <= 4, `${most} questions`);
-  const scores = rankedVisits(ranks, outings, "food").map((row) => row.score);
-  assert.equal(scores[0], 10);
-  assert.ok(scores.every((s, i) => s >= 6.7 && s <= 10 && (!i || s <= scores[i - 1])));
+test("a glasshouse is not drawn as the park around it", () => {
+  const [phipps, park] = albumPlaces({ id: "t", guide: "T", spares: [], places: [{ ...stamp(1, "park"), n: "Phipps Conservatory", o: "0,0,9,9" }, { ...stamp(2, "park"), n: "Schenley Park", o: "0,0,9,9" }] });
+  assert.equal("outline" in phipps, false);
+  assert.equal(park.outline, "0,0,9,9");
 });
 
 test("rankings keep food apart from sights, follow a changed verdict and forget deleted visits", () => {
   const bar = visit("a", { id: "1", name: "A", category: "bar", ...at(1) }), museum = visit("b", { id: "2", name: "B", category: "museum", ...at(2) });
-  assert.equal(startRanking({}, [bar, museum], museum).against, null);
-  assert.equal(startRanking({}, [bar], { ...bar, rating: 0 }), null);
+  assert.deepEqual(rankRows({}, [bar, museum], museum), []);
   const ranks = { food: { 5: ["gone", "a"], 3: [], 1: [] } };
   assert.deepEqual(rankOrder(ranks, [bar], "food", 5).map((o) => o.id), ["a"]);
   const worse = { ...bar, rating: 1 };
-  assert.equal(rankedVisits(ranks, [worse], "food")[0].score, 3.3);
-  const moved = finishRanking(ranks, startRanking(ranks, [worse], worse));
+  assert.deepEqual([5, 1].map((tier) => rankOrder(ranks, [worse], "food", tier).map((o) => o.id)), [[], ["a"]]);
+  const moved = placeAt(ranks, [worse], worse, 0);
   assert.deepEqual(moved.food[5], ["gone"]);
   assert.deepEqual(moved.food[1], ["a"]);
 });
@@ -142,8 +146,6 @@ test("every kind has one set, a drawing and an icon", () => {
   assert.equal(new Set(ALBUM_KINDS).size, ALBUM_KINDS.length);
   for (const kind of [...ALBUM_KINDS, ...VENUE_KINDS]) {
     assert.ok(SETS.some((set) => set.id === setOf(kind)), kind);
-    assert.match(stampSvg(kind), /^<svg [^>]*>.*<\/svg>$/);
-    assert.doesNotMatch(stampSvg(kind), /undefined|NaN/, sceneFor(kind));
     assert.ok(ICONS[kindIcon(kind)]);
   }
   for (const kind of ALBUM_KINDS) assert.notEqual(kindIcon(kind), "place", kind);

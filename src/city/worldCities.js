@@ -12,7 +12,7 @@ const SAVED_KEY = 'boredone.world-cities.v1';
 const MAX_SAVED = 8, MAX_BYTES = 1500000;
 export const MAX_GUIDE_PLACES = 1200;
 export const MAX_GUIDE_AREAS = 8;
-export const GUIDE_RADIUS = 3000;
+const GUIDE_RADIUS = 3000;
 // Keep neighborhood discoveries attached to the selected metro, including
 // near the date line. Farther exploration starts by choosing another city.
 export function withinCityArea(city, center) {
@@ -45,7 +45,8 @@ try { countryDisplayNames=new Intl.DisplayNames(['en'],{type:'region'}); } catch
 // Presentation only: stored detail keeps its ISO suffix for image identity.
 // Curated labels can end in a state code (PA), so never reinterpret those.
 export function cityLocationLabel(city) {
-  const detail = city?.detail || '';
+  // Some countries number their regions; "14, Portugal" says less than "Portugal".
+  const detail = (city?.detail || '').replace(/^\d+, /, '');
   if (!/^geonames-\d+$/.test(city?.id || '')) return detail;
   const parts = detail.split(', '), code = parts.at(-1);
   if (!/^[A-Z]{2}$/.test(code)) return detail;

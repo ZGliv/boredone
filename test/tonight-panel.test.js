@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { saveFromPick, outingTypeOptions, closestSet, eventsQuery, isoWithOffset, linkEvents, pickDay, pickView, planFor, planFromPick, saveForPlace, sessionDate, tonightContext, tonightEnd, tonightSaves } from "../src/tonight/tonightModel.js";
+import { saveFromPick, outingTypeOptions, eventsQuery, isoWithOffset, linkEvents, pickDay, pickView, planFor, planFromPick, saveForPlace, sessionDate, tonightContext, tonightEnd, tonightSaves } from "../src/tonight/tonightModel.js";
 import { decideTonight } from "../src/decide.js";
 import { makeSave } from "../src/saves.js";
 
@@ -60,10 +60,10 @@ test("pickView keeps decide's reasons but moves distance out and drops the repea
   const view = pickView(picks[0], { location: here });
   assert.equal(view.title, "Gooski's");
   assert.equal(view.line, "Bar in Polish Hill");
-  assert.match(view.distance, /^\d+ m$/);
+  assert.ok(view.km > 0 && view.km < 1);
   assert.ok(view.reasons.every((r) => !/ away$/.test(r.text)));
   const noLoc = pickView(decideTonight({ places: [bar], context: tonightContext({ now }) }).picks[0]);
-  assert.equal(noLoc.distance, "");
+  assert.equal(noLoc.km, null);
   assert.deepEqual(noLoc.reasons, []);
 });
 
@@ -77,7 +77,7 @@ test("an unplaced note is never one of tonight's three; a placed save is", () =>
   assert.deepEqual(kept.map((s) => s.id), [placed.id]);
   const { picks } = decideTonight({ saves: kept, places: [cafe], context: tonightContext({ now, location: here }) });
   const views = picks.map((p) => pickView(p, { location: here }));
-  assert.ok(views.every((v) => v.place && v.spot && v.distance), "every pick has a place, a spot and a distance");
+  assert.ok(views.every((v) => v.place && v.spot && v.km != null), "every pick has a place, a spot and a distance");
   const view = views.find((v) => v.save?.id === placed.id);
   assert.equal(view.title, "Gooski's");
   assert.equal(view.reasons[0].tone, "blue");
@@ -126,20 +126,6 @@ test("Go on an event plans its venue with the event as the note", () => {
   assert.equal(unlocated.place.lat, undefined);
   const linked = planFromPick({ id: "event:tm-1", kind: "event", event, place: bar }, { now });
   assert.equal(linked.place.id, "p-bar");
-});
-
-test("closestSet is the started set with the fewest left (ties go to the bigger share), and ignores untouched sets", () => {
-  const sets = [
-    { id: "a", name: "Polish Hill bars", goal: 4, members: ["1", "2", "3", "4"] },
-    { id: "b", name: "Lawrenceville cafes", goal: 10, members: ["5", "6", "7", "8", "9", "10", "11", "12", "13", "14"] },
-    { id: "c", name: "Tiny", goal: 4, members: ["20", "21", "22", "23"] },
-    { id: "d", name: "Done already", goal: 4, members: ["30", "31", "32", "33"] },
-  ];
-  const states = new Map([["1", "done"], ["2", "done"], ["5", "done"], ["6", "done"], ["7", "done"], ["8", "done"], ["9", "done"], ["10", "done"], ["11", "done"], ["12", "done"], ["3", "saved"], ["30", "done"], ["31", "done"], ["32", "done"], ["33", "done"]]);
-  assert.deepEqual(closestSet(sets, states), { id: "b", name: "Lawrenceville cafes", done: 8, goal: 10, remaining: 2 });
-  states.set("3", "done");
-  assert.equal(closestSet(sets, states).id, "a");
-  assert.equal(closestSet(sets, new Map()), null);
 });
 
 test("saveForPlace finds the pile entry behind a place, by id or same venue", () => {
@@ -218,7 +204,7 @@ test('Save never turns events or unresolved source wrappers into a place, and ex
 
 test('outing choices expose only eligible families with actual counts, keeping Events separate', () => {
   assert.deepEqual(outingTypeOptions({ totalPool: 6, familyCounts: { food: 3, outdoors: 2, event: 1, culture: 0 } }), [
-    { value: 'all', label: 'All types', count: 6 }, { value: 'food', label: 'Food', count: 3 },
+    { value: 'all', label: 'Anything', count: 6 }, { value: 'food', label: 'Food', count: 3 },
     { value: 'outdoors', label: 'Outdoors', count: 2 }, { value: 'event', label: 'Events', count: 1 },
   ]);
 });

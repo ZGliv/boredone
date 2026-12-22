@@ -7,16 +7,16 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
 // confirm over a sheet closes alone.
 const open = [];
 
-// Bottom sheet. Dismisses by swiping down on its top edge, Escape, the scrim,
-// or a close button that only appears for keyboard focus.
-// modal (default): scrim, focus trapped, focus returns to the opener on close.
-// modal={false}: the page behind stays usable (map sheets).
+// A slab over the foot of the screen. Goes away with its word "Close", Escape,
+// a press outside it, or a swipe down on its top edge.
+// Focus is trapped and returns to the opener on close.
 // Render it only while open: {place && <Sheet onClose={...}>}.
 // children may be a function of close, for buttons that end the sheet.
-// media: shown at the very top, under the handle (a place's photo).
 // Mark the field to focus on open with data-autofocus (not autoFocus: React
 // focuses that before the sheet can see who opened it).
-export default function Sheet({ title, label, onClose, modal = true, canDismiss = true, className = "", headerExtra, media = null, children }) {
+// plain: no "Close", for a question whose answers are its ways out.
+// at: a style for where it stands (Confirm).
+export default function Sheet({ title, label, onClose, canDismiss = true, plain = false, at, className = "", children }) {
   const sheet = useRef(null), drag = useRef(null);
   // Read during the first render, before any child takes focus.
   const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
@@ -25,16 +25,16 @@ export default function Sheet({ title, label, onClose, modal = true, canDismiss 
   const close = () => { if (canDismiss) setLeaving(true); };
 
   useLayoutEffect(() => {
-    if (modal) (sheet.current.querySelector("[data-autofocus]") || sheet.current).focus({ preventScroll: true });
-    return () => { if (modal && opener?.isConnected) opener.focus({ preventScroll: true }); };
-  }, [modal]);
+    (sheet.current.querySelector("[data-autofocus]") || sheet.current).focus({ preventScroll: true });
+    return () => { if (opener?.isConnected) opener.focus({ preventScroll: true }); };
+  }, []);
   useEffect(() => {
     const self = sheet.current;
     open.push(self);
     const key = (event) => {
       if (open.at(-1) !== self) return;
       if (event.key === "Escape") { event.stopPropagation(); close(); }
-      if (modal && event.key === "Tab") {
+      if (event.key === "Tab") {
         const items = [...sheet.current.querySelectorAll(FOCUSABLE)].filter((el) => el.getClientRects().length);
         if (!items.length) return;
         const first = items[0], last = items[items.length - 1];
@@ -48,7 +48,7 @@ export default function Sheet({ title, label, onClose, modal = true, canDismiss 
       document.removeEventListener("keydown", key);
       open.splice(open.indexOf(self), 1);
     };
-  }, [modal, canDismiss]);
+  }, [canDismiss]);
   useEffect(() => {
     if (!leaving) return;
     const done = setTimeout(onClose, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200);
@@ -58,7 +58,8 @@ export default function Sheet({ title, label, onClose, modal = true, canDismiss 
   useEffect(() => { if (!canDismiss) { drag.current = null; setOffset(0); } }, [canDismiss]);
 
   function down(event) {
-    if (!canDismiss || event.button > 0 || event.target.closest("button,a,input,select,textarea")) return;
+    // A sheet down the side of a wide screen has nowhere to swipe to.
+    if (!canDismiss || matchMedia("(min-width: 900px)").matches || event.button > 0 || event.target.closest("button,a,input,select,textarea")) return;
     drag.current = { x: event.clientX, y: event.clientY, t: performance.now() };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
@@ -75,19 +76,17 @@ export default function Sheet({ title, label, onClose, modal = true, canDismiss 
     else setOffset(0);
   }
 
-  const style = leaving ? undefined : offset ? { transform: `translateY(${offset}px)`, transition: "none" } : undefined;
+  const style = !leaving && offset ? { ...at, transform: `translateY(${offset}px)`, transition: "none" } : at;
   return createPortal(
-    <div className={`sheet-layer${modal ? " sheet-modal" : ""}${leaving ? " sheet-leaving" : ""}`}>
-      {modal && <div className="sheet-scrim" onClick={close} />}
-      <section ref={sheet} className={`sheet ${className}`} role={modal ? "dialog" : "region"} aria-modal={modal || undefined}
+    <div className={`sheet-layer${leaving ? " sheet-leaving" : ""}`}>
+      <div className="sheet-scrim" onClick={close} />
+      <section ref={sheet} className={`sheet ${className}`} role="dialog" aria-modal="true"
         aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : label} tabIndex={-1} style={style}>
         <header className="sheet-head" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-          <span className="sheet-handle" aria-hidden="true" />
-          {media}
-          {(title || headerExtra) && <div className="sheet-title-row">{title && <h2 id={titleId} className="sheet-title">{title}</h2>}{headerExtra}</div>}
+          {title && <h2 id={titleId} className="sheet-title">{title}</h2>}
         </header>
         <div className="sheet-body">{typeof children === "function" ? children(close) : children}</div>
-        <button type="button" className="sheet-close" onClick={close}>Close</button>
+        {!plain && <button type="button" className="sheet-close" onClick={close}><span>Close</span></button>}
       </section>
     </div>,
     document.body,

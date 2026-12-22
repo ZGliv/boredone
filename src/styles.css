@@ -1,46 +1,18 @@
-/* The account panel and its removal dialog (Settings, signed-in only), drawn
-   with the design tokens. Everything else uses src/ui primitives. */
+/* The account (Settings, only when signing in is set up) and the moment before
+   the app knows whose places to show. Everything else uses src/ui. */
+.account-panel .account-email { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.account-words { margin-top: 8px; }
+.account-panel details { width: 100%; }
+.account-panel summary { display: flex; align-items: center; min-height: 48px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.account-panel summary::-webkit-details-marker { display: none; }
+.account-conflict { display: grid; gap: 4px; width: 100%; margin-top: 14px; }
+.account-conflict h3 { font-size: 31px; overflow-wrap: anywhere; }
+.account-photos { display: flex; gap: 3px; margin-top: 8px; overflow-x: auto; }
+.account-photos img { width: 120px; height: 90px; object-fit: cover; }
+.account-removal .sheet-body { display: grid; justify-items: start; gap: var(--s4); }
+.account-removal p { overflow-wrap: anywhere; font-size: 17px; }
+.account-removal .field { width: 100%; }
 
-/* The dialog's close control; every other button is the Button primitive. */
-dialog button.icon-button { display: inline-grid; place-items: center; width: var(--touch); min-height: var(--touch); padding: 0; border: 0; border-radius: var(--r-md); background: none; color: var(--muted); cursor: pointer; }
-dialog button.icon-button:hover { color: var(--ink); }
-.button-row, .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-.dialog-actions { justify-content: flex-end; margin-top: var(--s5); }
-
-/* Dialog (Editor.Modal) */
-dialog {
-  width: min(560px, calc(100% - 2 * var(--gutter))); max-height: calc(100dvh - 48px);
-  padding: var(--s5); border: var(--hair); border-radius: var(--r-lg);
-  background: var(--paper); color: var(--ink);
-}
-dialog.wide { width: min(960px, calc(100% - 2 * var(--gutter))); }
-dialog::backdrop { background: var(--scrim); }
-.dialog-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s4); }
-.dialog-top h2 { font-family: var(--font-display); font-weight: 800; font-size: var(--display-sm); line-height: 1; }
-@media (max-width: 600px) {
-  dialog { width: 100%; max-width: none; margin: auto 0 0; max-height: 94dvh; border-radius: var(--r-lg) var(--r-lg) 0 0; padding: var(--s5) var(--gutter) calc(var(--s5) + var(--safe-bottom)); }
-}
-
-.account-removal-confirm label { display: grid; gap: var(--s2); font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
-:where(dialog, .account-panel, .account-removal-confirm) :is(input, select, textarea) {
-  width: 100%; min-height: var(--touch); padding: var(--s2) var(--s3);
-  border: var(--hair); border-radius: var(--r-md); background: var(--night); color: var(--ink);
-  font-size: var(--text-md); font-weight: 400;
-}
-.quiet-details summary { min-height: var(--touch); display: flex; align-items: center; color: var(--muted); font-weight: 600; cursor: pointer; }
-/* Notices */
-.account-panel .notice, dialog .notice { margin: var(--s3) 0; padding: var(--s3) var(--s4); border: var(--hair); border-radius: var(--r-md); background: var(--raised); font-size: var(--text-sm); }
-.account-count { color: var(--muted); font-size: var(--text-sm); margin-right: auto; }
-
-/* Account (Settings) */
-.account-panel { display: grid; gap: var(--s3); margin-top: var(--s4); padding: var(--s4) 0; border-top: var(--hair); border-bottom: var(--hair); }
-.account-panel h2 { font-size: var(--text-lg); }
-.account-panel p { color: var(--muted); font-size: var(--text-sm); }
-.account-photo-strip { display: flex; gap: var(--s2); overflow-x: auto; }
-.account-photo-strip img { width: 64px; height: 64px; object-fit: cover; border-radius: var(--r-sm); }
-.account-conflict { padding: var(--s3) 0; border-top: var(--hair); }
-.account-removal-options { margin-top: var(--s4); padding-top: var(--s3); border-top: var(--hair); }
-.account-removal-confirm { display: grid; gap: var(--s4); }
-.account-removal-confirm p { overflow-wrap: anywhere; }
-.account-removal-progress { margin-top: var(--s4); }
-.account-loading { min-height: 100dvh; }
+/* Lettered where the city's name will stand; only seen when opening is slow. */
+.account-loading { min-height: 100dvh; padding: calc(var(--safe-top) + 24px) var(--gutter); }
+.account-loading p { font-size: 34px; animation: fade-in var(--t-med) 500ms both; }
