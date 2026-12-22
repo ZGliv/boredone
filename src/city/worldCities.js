@@ -4,10 +4,12 @@ export const SMALL_TOWN_DOWNLOAD_MB = (townInfo.gzipBytes / 1000000).toFixed(1);
 import { CITY_PACKS } from './packs.js';
 import { validatePlace } from '../model.js';
 import { validPhoto } from './worldImagery.js';
-import { sameVenue } from '../cityBoard.js';
+import { normalizeName, sameVenue } from '../cityBoard.js';
+import { albumRowFor } from '../album/album.js';
 import { venueGroup } from '../venues.js';
 import { distance } from '../recommendations.js';
 
+const CITY_ID = /^(geonames-\d+|list-[\p{L}\d-]+)$/u;
 const SAVED_KEY = 'boredone.world-cities.v1';
 const MAX_SAVED = 8, MAX_BYTES = 1500000;
 export const MAX_GUIDE_PLACES = 1200;
@@ -31,6 +33,21 @@ export function cityFromRow(row) {
   return { id: `geonames-${row[0]}`, name: row[1], detail: [row[3], row[4]].filter(Boolean).join(', '), center: { lat: row[5], lng: row[6] }, radiusKm: Math.abs(row[5]) >= 65 ? 1.5 : 3, nearby: true };
 }
 
+// A city from the index of written lists: [slug, name, region, country, lat,
+// lng, count, GeoNames id]. That id is the nearest town on record, so where two
+// lists share one (Songdo has Incheon's), or there is none, or it is known to be
+// some other town's (own = false), the city goes by its list's slug instead.
+const sharedIds = new WeakMap();
+export function cityFromList(row, index, own = true) {
+  if (!sharedIds.has(index)) {
+    const seen = new Set(), shared = new Set();
+    for (const { 7: id } of index) if (seen.has(id)) shared.add(id); else seen.add(id);
+    sharedIds.set(index, shared);
+  }
+  const city = cityFromRow([row[7] || '0', row[1], '', row[2], row[3], row[4], row[5]]);
+  return own && row[7] && !sharedIds.get(index).has(row[7]) ? city : { ...city, id: `list-${row[0]}` };
+}
+
 // USPS Publication 28, Appendix B: https://pe.usps.com/text/pub28/28apb.htm
 // These aliases apply only to US regions; CA/MA/GA also retain country/name matches.
 const US_STATE_CODES = Object.fromEntries(`Alabama:AL|Alaska:AK|Arizona:AZ|Arkansas:AR|California:CA|Colorado:CO|Connecticut:CT|Delaware:DE|District of Columbia:DC|Florida:FL|Georgia:GA|Hawaii:HI|Idaho:ID|Illinois:IL|Indiana:IN|Iowa:IA|Kansas:KS|Kentucky:KY|Louisiana:LA|Maine:ME|Maryland:MD|Massachusetts:MA|Michigan:MI|Minnesota:MN|Mississippi:MS|Missouri:MO|Montana:MT|Nebraska:NE|Nevada:NV|New Hampshire:NH|New Jersey:NJ|New Mexico:NM|New York:NY|North Carolina:NC|North Dakota:ND|Ohio:OH|Oklahoma:OK|Oregon:OR|Pennsylvania:PA|Rhode Island:RI|South Carolina:SC|South Dakota:SD|Tennessee:TN|Texas:TX|Utah:UT|Vermont:VT|Virginia:VA|Washington:WA|West Virginia:WV|Wisconsin:WI|Wyoming:WY`.split('|').map(pair=>{const [name,code]=pair.split(':');return [name,code.toLowerCase()];}));
@@ -47,7 +64,7 @@ try { countryDisplayNames=new Intl.DisplayNames(['en'],{type:'region'}); } catch
 export function cityLocationLabel(city) {
   // Some countries number their regions; "14, Portugal" says less than "Portugal".
   const detail = (city?.detail || '').replace(/^\d+, /, '');
-  if (!/^geonames-\d+$/.test(city?.id || '')) return detail;
+  if (!CITY_ID.test(city?.id || '')) return detail;
   const parts = detail.split(', '), code = parts.at(-1);
   if (!/^[A-Z]{2}$/.test(code)) return detail;
   try {
@@ -73,14 +90,46 @@ function directoryIndex(rows) {
   }
   return directoryIndexes.get(rows);
 }
+// The lists, as rows of the directory: found under their own English names
+// (the directory has Köln and Brugge), with the size of the town on record.
+const listIndexes=new WeakMap();
+// Letters that have no plain letter inside them, as people type them.
+const LETTERS={ø:'o',ł:'l',đ:'d',ð:'d',þ:'th',ß:'ss',æ:'ae',œ:'oe',ı:'i'};
+const plain=value=>normalizeName(value).replace(/[øłđðþßæœı]/g,letter=>LETTERS[letter]);
+function listIndex(index,sources) {
+  const known=listIndexes.get(index);
+  if(known?.of===sources.length)return known.entries;
+  const towns=new Map(index.map(list=>[list[7],null]));
+  for(const rows of sources)for(const row of rows)if(towns.get(String(row[0]))===null)towns.set(String(row[0]),row);
+  const entries=index.map(list=>{
+    const [,name,region,country,lat,lng,,id]=list,town=towns.get(id);
+    indexCountry(country);
+    return {list,town:town&&plain(town[1]),own:!!town&&distance({lat,lng},{lat:town[5],lng:town[6]})<=8,row:[id,name,name,region,country,lat,lng,town?.[7]||0],
+      names:[fold(name).split(/[\s,]+/).join(' '),plain(name)],haystack:fold([name,plain(name),region,country].join(' '))};
+  });
+  listIndexes.set(index,{of:sources.length,entries,towns:new Map(entries.map(entry=>[entry.list,entry.town]))});
+  return entries;
+}
+// The list that is a city's own, as opening the city would show it: under its
+// name, or under the English one (Köln has Cologne's).
+function ownList(entry,index) {
+  if(entry.list)return entry.list;
+  const list=albumRowFor(cityFromRow(entry.row),index),name=plain(entry.row[1]);
+  return list&&(plain(list[1])===name||listIndexes.get(index).towns.get(list)===name)?list:null;
+}
+
 export function searchCities(rows, query, limit = 12) {
   return searchCityDirectories([rows], query, limit);
 }
 
-export function searchCityDirectories(sources, query, limit = 12) {
+// index: the written lists, found by their names too. Of the cities with the
+// very name typed, those with a list by that name come first, and no city
+// comes twice.
+export function searchCityDirectories(sources, query, limit = 12, index = null) {
   const terms=fold(query).split(/[\s,]+/).filter(Boolean),text=terms.join(' ');
   if(text.length<2)return [];
-  const indexes=sources.filter(Boolean).map(directoryIndex);
+  sources=sources.filter(Boolean);
+  const indexes=sources.map(directoryIndex);
   const parts=terms.map(term=>{
     // A short location token can match a word prefix or an exact code, never
     // the middle of a different region: “Springfield MO” must not find Vermont.
@@ -93,25 +142,45 @@ export function searchCityDirectories(sources, query, limit = 12) {
   const locationMatch=(entry,part,region)=>part.countries.has(entry.row[4])||
     (entry.row[4]==='US'&&US_STATE_CODES[entry.row[3]]===part.location)||
     (part.prefix?part.prefix.test(region):region.includes(part.term));
-  const matches=[],seen=new Set();
+  const matches=[],seen=new Set(),typed=plain(query);
   // Reuse each source index; never copy and re-index a merged 172k-row array.
-  for(const index of indexes)for(const entry of index){
+  for(const entries of index?[...indexes,listIndex(index,sources)]:indexes)for(const entry of entries){
     if(!parts.every(part=>(part.prefix?part.prefix.test(entry.haystack):entry.haystack.includes(part.term))||
       part.countries.has(entry.row[4])||(entry.row[4]==='US'&&US_STATE_CODES[entry.row[3]]===part.location)))continue;
-    if(seen.has(String(entry.row[0])))continue;
-    seen.add(String(entry.row[0]));
+    if(!entry.list){
+      if(seen.has(String(entry.row[0])))continue;
+      seen.add(String(entry.row[0]));
+    }
     const qualifiedExact=entry.names.some(name=>name&&text.startsWith(name+' ')&&parts.slice(name.split(/\s+/).length).every(part=>locationMatch(entry,part,fold(entry.row[3]))));
     const exactLocation=countryNames.get(entry.row[4])===text||fold(entry.row[3])===text;
-    matches.push({...entry,rank:entry.names.includes(text)?0:qualifiedExact?1:exactLocation?2:entry.names.some(name=>name.startsWith(text))?3:4});
+    const rank=entry.names.includes(text)||(entry.list&&entry.names.includes(typed))?0:qualifiedExact?1:exactLocation?2:entry.names.some(name=>name.startsWith(text))?3:4;
+    matches.push({...entry,rank:index&&rank<2&&normalizeName(ownList(entry,index)?.[1])===normalizeName(entry.row[1])?rank-0.5:rank});
   }
-  return matches.sort((a,b)=>a.rank-b.rank||(b.row[7]||0)-(a.row[7]||0)).slice(0,limit).map(({row})=>{
-    return preferredCity(row);
-  });
+  matches.sort((a,b)=>a.rank-b.rank||(b.row[7]||0)-(a.row[7]||0));
+  if(!index)return matches.slice(0,limit).map(({row})=>preferredCity(row));
+  const cities=[],taken=new Set();
+  for(const entry of matches){
+    if(cities.length>=limit)break;
+    // A city is its list, or the town on record when it has none.
+    const list=ownList(entry,index)?.[0],city=preferredCity(entry.row,entry.list&&cityFromList(entry.list,index,entry.own));
+    if(taken.has(city.id)||taken.has(list))continue;
+    taken.add(city.id);if(list)taken.add(list);
+    cities.push(city);
+  }
+  return cities;
 }
 
+// What people type for a few big cities that no directory name begins with.
+export const CITY_ALIASES={nyc:'New York City',la:'Los Angeles',sf:'San Francisco',dc:'Washington, D.C.',philly:'Philadelphia',vegas:'Las Vegas',nola:'New Orleans',rio:'Rio de Janeiro',cdmx:'Mexico City',
+  bombay:'Mumbai',calcutta:'Kolkata',madras:'Chennai',bangalore:'Bengaluru',saigon:'Ho Chi Minh City',peking:'Beijing',rangoon:'Yangon',kiev:'Kyiv',
+  roma:'Rome',firenze:'Florence',venezia:'Venice',napoli:'Naples',wien:'Vienna',praha:'Prague',lisboa:'Lisbon'};
+// What the city panel shows for what you typed.
+export function findCities(sources, index, query, limit = 12) {
+  const alias=CITY_ALIASES[fold(query)],[city]=alias?searchCityDirectories(sources,alias,1,index):[],cities=searchCityDirectories(sources,query,limit,index);
+  return city?[city,...cities.filter(({id})=>id!==city.id)].slice(0,limit):cities;
+}
 
-function preferredCity(row) {
-  const city=cityFromRow(row);
+function preferredCity(row,city=cityFromRow(row)) {
   const curated=CITY_PACKS.find(pack=>fold(pack.name)===fold(city.name)&&Math.abs(pack.center.lat-city.center.lat)<0.1&&Math.abs(pack.center.lng-city.center.lng)<0.1);
   return curated?{...city,...curated,nearby:false}:city;
 }
@@ -140,7 +209,7 @@ export function surpriseCities(rows, excludedIds = [], random = Math.random) {
       if (index < 3) chosen[index] = row;
     }
   }
-  return chosen.map(preferredCity);
+  return chosen.map(row => preferredCity(row));
 }
 
 // Six nearest directory locations outside the home guide. Keep only six rows,
@@ -179,8 +248,8 @@ export function loadTowns() {
   return loadCityDirectory('/towns.json', townInfo).then(rows => { loadedTowns = rows; return rows; });
 }
 
-function validCity(city) {
-  return city && /^geonames-\d+$/.test(city.id) && typeof city.name === 'string' && city.name.length <= 180 && typeof city.detail === 'string' && city.detail.length <= 200 && Number.isFinite(city.center?.lat) && Math.abs(city.center.lat) <= 85 && Number.isFinite(city.center?.lng) && Math.abs(city.center.lng) <= 180;
+export function validCity(city) {
+  return city && CITY_ID.test(city.id) && typeof city.name === 'string' && city.name.length <= 180 && typeof city.detail === 'string' && city.detail.length <= 200 && Number.isFinite(city.center?.lat) && Math.abs(city.center.lat) <= 85 && Number.isFinite(city.center?.lng) && Math.abs(city.center.lng) <= 180;
 }
 
 export function validateGuide(guide) {

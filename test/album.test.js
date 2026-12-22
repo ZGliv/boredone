@@ -87,6 +87,17 @@ test("a list falls into named parts that together hold every place once", () => 
   assert.deepEqual(districts(places.slice(0, 5), { lat: 40.44, lng: -80 }).map((p) => p.name), [""]);
 });
 
+test("a district named only in another script is left out", () => {
+  const named = (h) => albumPlaces({ ...album, places: [{ ...album.places[0], h }] })[0].district;
+  assert.deepEqual(["Polish Hill", "Þingholt", "智德社区", undefined].map(named), ["Polish Hill", "Þingholt", "", ""]);
+});
+
+test("places joined under one district are near each other", () => {
+  const at = (i, district, lat) => ({ id: `d${i}`, number: i, set: "eat", district, lat, lng: -80 });
+  const places = [...Array.from({ length: 12 }, (_, i) => at(i + 1, "Centre", 40.44)), at(13, "Close", 40.45), at(14, "Across town", 40.485)];
+  assert.deepEqual(districts(places, places[0]).map((p) => [p.name, p.places.length]), [["Centre and Close", 13], ["Further out", 1]]);
+});
+
 test("a visit reports the stamp it fills once", () => {
   const stamps = albumPlaces(album), first = visit("v1", stamps[0]);
   const effect = stampEffect(stamps, [first], first);

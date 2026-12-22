@@ -39,10 +39,13 @@ export function albumRowNear(point, index, within = 30) {
 }
 
 const wikiUrl = (site, title) => `https://en.${site}.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
+// A district the map names only in the script used there is left out: the app is
+// in English, and a heading nobody can read says nothing.
+const LATIN = /\p{Script=Latin}/u;
 const stampPlace = (album, stamp) => ({
   id: `al:${album.id}:${stamp.i}`, name: stamp.n, category: stamp.k, kind: stamp.k, set: setOf(stamp.k),
   lat: stamp.lat, lng: stamp.lng, address: stamp.a || "", website: stamp.u || "", line: stamp.t || "", weight: stamp.s || 5,
-  ...("o" in stamp ? { outline: stamp.o } : {}), district: stamp.h || "",
+  ...("o" in stamp ? { outline: stamp.o } : {}), district: LATIN.test(stamp.h || "") ? stamp.h : "",
   // A Wikipedia list credits each place's own article; a guide list its guide.
   ...(album.source === "wikipedia" ? { source: "Wikipedia", sourceUrl: wikiUrl("wikipedia", stamp.w || stamp.n) } : { source: "Wikivoyage", sourceUrl: wikiUrl("wikivoyage", album.guide) }),
 });
@@ -170,7 +173,7 @@ export function nextStamps(stamps, states, { here = null, liked = new Map(), ski
     ];
     const best = reasons.reduce((a, b) => (b[0] > a[0] ? b : a));
     const score = reasons.reduce((sum, [n]) => sum + n, 0) + stamp.weight * 0.4 - (away == null ? 0 : Math.min(away, 12) * 0.25);
-    return { stamp, score, why: best[0] > 0 ? best[1] : "", km: away };
+    return { stamp, score, why: best[0] > 0 ? best[1] : "", km: away, planned: saved === "planned" };
   });
   return rows.sort((a, b) => b.score - a.score || a.stamp.number - b.stamp.number);
 }

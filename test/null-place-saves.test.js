@@ -77,7 +77,7 @@ test('outing actions handle a null-place save in the library and in the delete p
   const {default: useOutingActions} = await loadModule('src/app/useOutingActions.js');
   let committed = null, editor = 'unset', prompt = '';
   const ref = {current: {outings: library}};
-  const journal = {library: {outings: library}, libraryRef: ref, commit: async rows => { committed = rows; }, demoMode: false, setStorageError: e => { throw Error(e); }};
+  const journal = {library: {outings: library}, libraryRef: ref, commit: async rows => { committed = rows; }, dropDrafts: async () => {}, demoMode: false, setStorageError: e => { throw Error(e); }};
   const confirm = async message => { prompt = message; return true; };
   const actions = useOutingActions({journal, account: null, navigate() {}, setEditor: v => { editor = v; }, toast() {}, confirm});
   actions.addPlan(place('p1', 'Planned Bar'));
@@ -88,6 +88,43 @@ test('outing actions handle a null-place save in the library and in the delete p
   assert.equal(prompt, "Delete this note?", "a caption never becomes the sentence");
   assert.deepEqual(committed.map(o => o.id), library.filter(o => o.id !== noteSave.id).map(o => o.id));
   await assert.rejects(actions.saveOuting(outing('new-plan', 'planned', place('p1', 'Planned Bar')), stamp, true), /Already planned/);
+});
+
+test('deleting says what goes, and a plan that began as a save goes back to being one', async () => {
+  const {default: useOutingActions} = await loadModule('src/app/useOutingActions.js');
+  const source = {url: '', app: 'note', text: 'from Sam', savedAt: stamp, eventDate: '', expiresAt: ''};
+  const kept = {...outing('kept', 'planned', place('p9', 'Lark')), planDate: '2026-12-24', notes: 'bring cash', source};
+  const ref = {current: {outings: [kept, ...library]}}, asked = [], said = [], errors = [], dropped = [];
+  const journal = {library: ref.current, libraryRef: ref, commit: async rows => { ref.current = {outings: rows}; }, dropDrafts: async o => { dropped.push(o.id); }, setStorageError: e => errors.push(e)};
+  const actions = useOutingActions({journal, account: null, setEditor() {}, toast: t => said.push(t), confirm: async (title, o) => { asked.push([title, o.detail]); return true; }});
+  await actions.remove(kept);
+  const back = ref.current.outings.find(o => o.id === 'kept');
+  assert.deepEqual([back.status, back.planDate, back.source.text], ['saved', '', 'from Sam']);
+  await actions.remove(back);
+  await actions.remove(library.find(o => o.id === 'plan'));
+  await actions.remove(library.find(o => o.id === 'visit'));
+  assert.deepEqual(ref.current.outings.filter(o => ['kept', 'plan', 'visit'].includes(o.id)), []);
+  assert.deepEqual(asked.slice(0, 3), [['Delete the plan for Lark?', 'The place stays in Saved.'], ['Delete Lark from Saved?', ''], ['Delete the plan for Planned Bar?', '']]);
+  assert.match(asked[3][0], /^Delete this visit to /);
+  assert.deepEqual(said, ['Still saved', 'Deleted', 'Deleted', 'Deleted']);
+  assert.deepEqual(dropped, ['kept', 'kept', 'plan', 'visit']);
+  // Asked about a plan, but another tab has made it a visit since.
+  ref.current = {outings: [{...kept, status: 'visited', visitDate: '2026-12-01'}]};
+  assert.equal(await actions.remove(kept), false);
+  assert.equal(ref.current.outings.length, 1);
+  assert.deepEqual(errors, ['Changed in another tab']);
+});
+
+test('a new visit takes the place of the save or past plan for it, and leaves a later plan', async () => {
+  const {default: useOutingActions} = await loadModule('src/app/useOutingActions.js');
+  const spot = place('p9', 'Heinz Hall'), going = outing('new', 'visited', spot, {visitDate: '2026-12-22'});
+  const kept = makeSave({text: 'from Sam', place: spot, now}), today = outing('today', 'planned', spot, {planDate: '2026-12-22'}), later = outing('later', 'planned', spot, {planDate: '2026-12-30'});
+  const ref = {current: {outings: [kept, today, later, library[3]]}};
+  const journal = {library: ref.current, libraryRef: ref, commit: async (outings) => { ref.current = {outings}; }, setStorageError() {}, dropDrafts: async () => {}};
+  const actions = useOutingActions({journal, account: null, setEditor() {}, toast() {}, confirm: async () => true, visited() {}});
+  await actions.saveOuting(going, '', true);
+  assert.deepEqual(ref.current.outings.map(o => o.id), ['new', 'later', 'visit']);
+  assert.equal(ref.current.outings[0].source.text, 'from Sam');
 });
 
 test('draft recovery labels an unresolved save draft without crashing', async () => {

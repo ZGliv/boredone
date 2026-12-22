@@ -1,3 +1,5 @@
+/* The plain map a damaged journal leaves takes the room your cities have. */
+@media (max-width: 899px) { .you-page > .list-map { min-height: 330px; } }
 .you-start { margin-top: 22px; font-size: 17px; }
 .word.you-all { margin-left: calc(var(--gutter) * -1); }
 /* Three ways on, each a line across the page with what is behind it. */

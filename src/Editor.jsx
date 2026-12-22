@@ -30,7 +30,7 @@ function PlanForm(props) {
           <DayLine label="When" words={draft.planDate === tonightDate() ? "Tonight" : visitDay(draft.planDate)} empty="Any day" value={draft.planDate} onChange={(planDate) => update({ planDate })} />
           <WithLine value={draft.with} people={people} onChange={(value) => update({ with: value })} />
           <NoteLine value={draft.notes} onChange={(notes) => update({ notes })} />
-          {onDelete && <Word side="left" onClick={async () => { if (await onDelete(outing)) dismiss(); }}>Delete</Word>}
+          {onDelete && <Word side="left" onClick={async () => { if (await onDelete(outing)) dismiss(false); }}>Delete</Word>}
         </fieldset>
         {error && <p className="form-error" role="alert">{error}</p>}
         <Button type="submit" ink disabled={busy}>{busy ? "Saving" : "Save plan"}</Button>

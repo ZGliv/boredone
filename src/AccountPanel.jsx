@@ -37,7 +37,12 @@ export default function AccountPanel({account,library,onChanged,onExport}){
     await account.signOut();
   }
   async function resolve(id,choice){await store.resolveConflict(id,choice,review.revision);setReview(await store.conflicts());await onChanged();}
-  async function useCloud(id){if(await confirm('Use the account’s version?',{action:'Use it',keep:'Not now'}))await resolve(id,'use-cloud');}
+  // The question says what this device loses by it.
+  async function useCloud({id,local,cloud}){
+    const ask=cloud?confirm('Use the account’s version?',{action:'Use it',keep:'Not now',detail:local?'What you changed on this device is lost. There is no undo.':'You deleted it here. It comes back.'})
+      :confirm('Delete it here too?',{action:'Delete',keep:'Not now',detail:'It was deleted on another device. There is no undo.'});
+    if(await ask)await resolve(id,'use-cloud');
+  }
   const again=account.localOnly||account.phase==='session';
   return <section className="account-panel" aria-label="Account">
     <h2 className="t-caps">Account</h2>
@@ -53,7 +58,7 @@ export default function AccountPanel({account,library,onChanged,onExport}){
         {item.cloud&&<details><summary>See the account’s version</summary><p>{displayDate(item.cloud.visitDate||item.cloud.planDate)}{item.cloud.with&&`, with ${item.cloud.with}`}</p>{item.cloud.notes&&<p>{item.cloud.notes}</p>}{item.cloud.photos.length>0&&<div className="account-photos">{item.cloud.photos.map((photo,i)=><img key={i} src={photo} alt={`Account version photo ${i+1}`}/>)}</div>}</details>}
         <div className="words">
           {item.local&&<Word disabled={busy} onClick={()=>act(()=>resolve(item.id,'keep-both'))}>Keep both</Word>}
-          <Word disabled={busy} onClick={()=>act(()=>useCloud(item.id))}>{item.cloud?'Use account’s':'Accept deletion'}</Word>
+          <Word disabled={busy} onClick={()=>act(()=>useCloud(item))}>{item.cloud?'Use account’s':'Accept deletion'}</Word>
         </div>
       </div>)}
       {again&&<Button disabled={busy} onClick={()=>act(account.signIn)}>Sign in again</Button>}

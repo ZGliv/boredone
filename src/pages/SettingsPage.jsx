@@ -33,7 +33,7 @@ export default function SettingsPage() {
   const { account, journal, backup, ready, canEdit, outings, city, store, drafts, toast, confirm, forgetAlbums } = useApp();
   const [erasing, setErasing] = useState(false);
   const owner = !!account?.owner;
-  const here = tally(outings), any = outings.length || drafts.length || journal.retainedOriginal;
+  const here = tally(outings), any = outings.length || drafts.length || journal.draftError || journal.retainedOriginal;
 
   async function eraseDevice() {
     try {
@@ -72,7 +72,7 @@ export default function SettingsPage() {
           <Choose slab onChange={backup.importFile}>Choose a backup</Choose>
           <Word side="left" onClick={backup.exportOriginal}>Download the original</Word>
         </> : <>
-          <p>{here && `${syncLabel(account, journal.library.sync)}. `}A backup is one file with every visit, plan, saved place and photo.</p>
+          <p>{here && `${syncLabel(account, journal.library.sync)}. `}A backup is one file with every visit, plan, saved place and photo, your ranking, and the places you swapped.</p>
           {here && <Button disabled={!ready} onClick={backup.exportJournal}>Save a backup</Button>}
           <Choose disabled={!canEdit} onChange={backup.importFile}>Add from a backup</Choose>
           {journal.retainedOriginal && <>

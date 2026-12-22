@@ -3,6 +3,7 @@ import { directions } from "../app/routes";
 import { sheetDragAction } from "../sheetGesture.js";
 import Shape from "../shapes/Shape";
 import { Button, Choice, Word } from "../ui";
+import useBackStep from "../ui/useBackStep.js";
 import { shortDay } from "../done/boardView";
 import { awayText } from "../map/homeText.js";
 import { COMPANY, ENERGY, OUTING_TYPES, pickDay, sessionDate } from "./tonightModel.js";
@@ -10,8 +11,8 @@ import "./tonight.css";
 
 // Tonight's three, where the foot of the map was: the band's one place become
 // three. Press one and it opens where it stands, with what you can do about it.
-// "Narrow it down" puts three questions in their place. Swipe the top down, or
-// "Close", for the map.
+// "Narrow it down" puts three questions in their place. Swipe the top down,
+// "Close" or Back, for the map.
 //   tonight: useTonight(); openId/setOpenId: the pick that is open
 //   placeOf(pick): the place to draw for it, or null; planOf(pick): the plan standing for the pick's venue, or null
 //   onGo(pick), onSave(pick), onDone(plan), onHeight(px), onClose()
@@ -23,6 +24,13 @@ export default function TonightPanel({ tonight, openId, setOpenId, placeOf, plan
   const root = useRef(null), drag = useRef(null);
   const [offset, setOffset] = useState(0), [choosing, setChoosing] = useState(false), [asked, setAsked] = useState("");
   const { picks } = tonight, today = sessionDate(tonight.now), busy = !canEdit || !!pendingPick;
+  useBackStep(onClose);
+  // The word that opened it is gone while it is open, so focus is handed over,
+  // and back once the word is there again.
+  useEffect(() => {
+    root.current.focus({ preventScroll: true });
+    return () => { setTimeout(() => { if (document.activeElement === document.body) document.querySelector(".home-top > .word-right")?.focus({ preventScroll: true }); }); };
+  }, []);
   useEffect(() => {
     const observer = new ResizeObserver(() => onHeight?.(root.current?.offsetHeight || 0));
     observer.observe(root.current);
@@ -50,7 +58,7 @@ export default function TonightPanel({ tonight, openId, setOpenId, placeOf, plan
   );
 
   return (
-    <section ref={root} className="tn" style={offset ? { transform: `translateY(${offset}px)` } : undefined} aria-label="Tonight">
+    <section ref={root} tabIndex={-1} className="tn" style={offset ? { transform: `translateY(${offset}px)` } : undefined} aria-label="Tonight">
       <header className="tn-head" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <div><h2 className="set">Tonight</h2><p className="t-tab">{when(tonight.now)}</p></div>
         <Word side="right" onClick={onClose}>Close</Word>

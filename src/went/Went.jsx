@@ -4,7 +4,7 @@
 // a draft, listed in the Journal; only the slab writes the journal.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../app/AppContext";
-import { openingSpot, ordinal, placeAt, RANK_GROUPS, rankGroup, rankRows, spotOf, tierOf, verdictAt } from "../album/ranks.js";
+import { openingSpot, ordinal, overruled, placeAt, RANK_GROUPS, rankGroup, rankRows, spotOf, tierOf, verdictAt } from "../album/ranks.js";
 import { placeForOuting } from "../city/cityPlaces";
 import { VERDICTS } from "../done/boardView";
 import { MAX_PHOTOS, localDate } from "../model";
@@ -13,6 +13,7 @@ import { PlacesMap, useWide } from "../album/SidePage";
 import Ground from "../shapes/Ground";
 import Shape from "../shapes/Shape";
 import { Button, SegmentedControl, Word } from "../ui";
+import useBackStep from "../ui/useBackStep.js";
 import { visitDay } from "./days.js";
 import { DayLine, NoteLine, TypedPlace, WithLine } from "./Fields";
 import useOutingForm, { canEdit } from "./useOutingForm";
@@ -30,17 +31,22 @@ function Visit({ people = [], ranks, onRanks, preserveDate = false, ...props }) 
   const { outing } = props, { outings, places, placeById } = useApp();
   const chosen = useRef(0);
   const { draft, update, error, busy, photoBusy, dismiss, addPhotos, submit, conflict } = useOutingForm({ ...props,
-    onSaved: (saved) => { if (saved.rating) onRanks(placeAt(ranks, outings, saved, chosen.current)); } });
+    onSaved: (saved) => { if (chosen.current >= 0) onRanks((now) => placeAt(now, outings, saved, chosen.current)); } });
+  useBackStep(() => { if (busy) return false; dismiss(); });
   const { place, rating } = draft, typed = place.source === "You", wide = useWide(), editing = outings.some((o) => o.id === outing.id && o.status === "visited");
   // The city's copy of a place knows its outline; a visit's own does not.
   const drawn = (o) => placeForOuting(o, places, placeById) || o.place;
   const group = rankGroup(place), rows = useMemo(() => rankRows(ranks, outings, draft), [ranks, outings, place]);
 
-  // Where a verdict puts it: back where it was, or the middle of that verdict's.
-  const opening = (value) => (tierOf(value) === tierOf(outing.rating) ? spotOf(ranks, outings, outing) : null) ?? openingSpot(rows, value);
-  const [spot, setSpot] = useState(() => (rating ? opening(rating) : 0));
-  // The rows can change under it (another tab, a kind typed by hand).
-  const held = Math.min(spot, rows.length), at = !rating ? -1 : verdictAt(rows, held, rating) === rating ? held : openingSpot(rows, rating);
+  // Where a verdict puts it until you move it (spot null): back where the place
+  // was, or the middle of that verdict's.
+  const opening = useMemo(() => (rating ? spotOf(ranks, outings, draft) ?? openingSpot(rows, rating) : -1), [rows, rating]);
+  const [spot, setSpot] = useState(null);
+  // A newer visit here says something else: this one gets no spot, so none is offered.
+  const older = useMemo(() => overruled(outings, draft), [outings, place, rating, draft.visitDate]);
+  // The rows can change under a spot (another tab, a kind typed by hand). Once
+  // it is being saved it holds, whatever the journal then says.
+  const held = Math.min(spot ?? opening, rows.length), at = busy ? chosen.current : !rating || older ? -1 : verdictAt(rows, held, rating) === rating ? held : opening;
   chosen.current = at;
   const rank = at < 0 ? "Been" : ordinal(at + 1), locked = busy || photoBusy;
 
@@ -65,7 +71,7 @@ function Visit({ people = [], ranks, onRanks, preserveDate = false, ...props }) 
   function choose(value) {
     remember();
     if (tierOf(rating) === value) { update({ rating: 0 }); return; }
-    setSpot(opening(value));
+    setSpot(null);
     update({ rating: value });
   }
   function move(next, follow) {
@@ -105,7 +111,7 @@ function Visit({ people = [], ranks, onRanks, preserveDate = false, ...props }) 
       </div>
       <form className="went-form" onSubmit={submit}>
         <fieldset disabled={locked}>
-          {typed ? <TypedPlace place={place} onChange={(next) => update({ place: next })} /> : <h1 className="set went-ask">How was {place.name}?</h1>}
+          {typed ? <TypedPlace place={place} onChange={(next) => update({ place: next })} onListed={(next) => { setSpot(null); update({ place: next }); }} /> : <h1 className="set went-ask">How was {place.name}?</h1>}
           <SegmentedControl className="went-verdicts" label="How was it?" options={VERDICTS} value={tierOf(rating)} onChange={choose} />
           <div className="went-facts">
             {draft.photos.length ? photo(draft.photos[0], 0) : adder("Add a photo", "went-add")}
@@ -121,8 +127,8 @@ function Visit({ people = [], ranks, onRanks, preserveDate = false, ...props }) 
           {(rows.length > 0 || at >= 0) && <section className="went-order" aria-label={RANK_GROUPS.find((g) => g.id === group).name}>
             <h2 className="t-caps">{RANK_GROUPS.find((g) => g.id === group).name}</h2>
             {at >= 0 && props.recovery && rows.length > 0 && <p>An unfinished visit does not keep the spot you chose, so check it here.</p>}
-            {at < 0 && <p>Say how it was, or press the place it beats.</p>}
-            <ol ref={list}>
+            {at < 0 && <p>{older ? "Your newest visit here says otherwise, and that one sets the spot." : "Say how it was, or press the place it beats."}</p>}
+            {!older && <ol ref={list}>
               {rows.slice(0, Math.max(0, at)).map((row, i) => other(row, i, i))}
               {at >= 0 && (
                 <li key="slot" data-id="slot" className="is-slot">
@@ -133,7 +139,7 @@ function Visit({ people = [], ranks, onRanks, preserveDate = false, ...props }) 
                 </li>
               )}
               {rows.slice(Math.max(0, at)).map((row, i) => other(row, Math.max(0, at) + i, Math.max(0, at) + i + (at < 0 ? 0 : 1)))}
-            </ol>
+            </ol>}
             <span className="sr-only" role="status">{at < 0 ? "" : `${rank} of ${rows.length + 1}`}</span>
           </section>}
         </fieldset>

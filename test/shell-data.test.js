@@ -54,7 +54,7 @@ test('place text is short and factual', () => {
   assert.equal(kindLabel(''), '');
   assert.equal(placeLine({category: 'bar', neighborhood: 'Polish Hill'}), 'Bar in Polish Hill');
   assert.equal(placeLine({category: 'bar', neighborhood: 'Elsewhere'}), 'Bar');
-  assert.equal(placeLine({category: 'bar', district: 'Baixa'}), 'Bar in Baixa');
+  assert.equal(placeLine({category: 'bar', district: 'Baixa'}), 'Bar near Baixa');
   assert.equal(count(1622), '1,622');
 });
 

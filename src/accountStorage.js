@@ -2,6 +2,7 @@
 // saves or drafts. Call close() before replacing the authenticated UI/session.
 import {validateOuting, VERSION} from './model.js';
 import {validateDraft} from './drafts.js';
+import {dropUnread,readableDrafts} from './storage.js';
 import {photoBytes,describePhoto,verifyPhotoData} from './syncPhotos.js';
 import {accountId,blankAccount,validateAccount,validateAsset,canonicalAccountOuting,contentFromOuting,sameContent,
   saveDesired,claimJob,acknowledgeJob,failJob,receiveRemote,resolveConflict,remoteRecord,replaceRetiredJob} from './syncQueue.js';
@@ -150,7 +151,7 @@ export function createAccountJournal(ownerId){
       const finish=()=>{if(!fileMap||!drafts)return;done({version:VERSION,revision:state.revision,
         outings:state.records.filter(r=>r.desired).map(r=>({id:r.id,...r.desired.payload,photos:r.desired.photoIds.map(id=>fileMap.get(id))})),drafts,sync:summary(state)});};
       loadFiles(ids,stores,files=>{fileMap=files;finish();},abort);
-      const request=stores.drafts.getAll(scopeRange());request.onsuccess=()=>{try{drafts=request.result.map(r=>validateDraft(r,{preserveCalendarDate:true})).sort((a,b)=>b.savedAt.localeCompare(a.savedAt));finish();}catch(e){abort(e);}};
+      const request=stores.drafts.getAll(scopeRange());request.onsuccess=()=>{try{({drafts}=readableDrafts(request.result,{preserveCalendarDate:true}));finish();}catch(e){abort(e);}};
     });
   }
   async function save(outings,expectedRevision,{draftId,draftStamp,preserveCalendarDates=false}={}){
@@ -187,17 +188,21 @@ export function createAccountJournal(ownerId){
     if(current.revision!==expectedRevision)throw Error('Changed in another tab');
     const retired=new Set(await transaction('readonly',(state,_stores,done)=>done(state.records.filter(r=>!r.desired&&(r.base||r.job)).map(r=>r.id))));
     const merged=[...current.outings],existing=new Map(merged.map(o=>[o.id,o]));
-    let added=0,copies=0,alreadyHere=0;
+    // ids: where a visit's id in the file is not the one it has here.
+    let added=0,copies=0,alreadyHere=0;const ids=new Map();
     for(const outing of incoming){
       const prior=existing.get(outing.id);
-      if((prior||retired.has(outing.id))&&(sameContent(prior,outing)||merged.some(o=>o.id!==outing.id&&sameContent({...o,id:outing.id},outing)))){alreadyHere++;continue;}
+      if(prior||retired.has(outing.id)){
+        const twin=sameContent(prior,outing)?prior:merged.find(o=>o.id!==outing.id&&sameContent({...o,id:outing.id},outing));
+        if(twin){if(twin.id!==outing.id)ids.set(outing.id,twin.id);alreadyHere++;continue;}
+      }
       const needsCopy=prior||retired.has(outing.id);
       const copy=needsCopy?{...outing,id:crypto.randomUUID()}:outing;
-      if(needsCopy)copies++;
+      if(needsCopy){copies++;ids.set(outing.id,copy.id);}
       merged.push(copy);existing.set(copy.id,copy);added++;
     }
     const saved=added?await save(merged,expectedRevision,{preserveCalendarDates:true}):current;
-    return {...saved,imported:{added,copies,alreadyHere}};
+    return {...saved,imported:{added,copies,alreadyHere,ids}};
   }
   async function nextJob(excluded=[]){
     return transaction('readwrite',(state,stores,done,abort)=>{
@@ -273,9 +278,9 @@ export function createAccountJournal(ownerId){
     const safe=validateDraft(record,{preserveCalendarDate:true});
     return transaction('readwrite',(_state,stores,done,abort)=>{
       const request=stores.drafts.getAll(scopeRange());request.onsuccess=()=>{try{
-        const existing=request.result.find(r=>r.id===safe.id);
+        const existing=request.result.find(r=>r?.id===safe.id);
         if(existing&&existing.savedAt!==record.previousSavedAt)throw Error('Changed in another tab');
-        const others=request.result.filter(r=>r.id!==safe.id);
+        const others=request.result.filter(r=>r?.id!==safe.id);
         if(others.length>=10||new Blob([JSON.stringify([...others,safe])]).size>PHOTO_LIMIT)throw Error('10 drafts max');
         stores.drafts.put(safe,[owner,safe.id]);done(safe);
       }catch(e){abort(e);}};
@@ -287,13 +292,14 @@ export function createAccountJournal(ownerId){
       stores.drafts.delete([owner,id]);done();
     };
   });
+  const deleteUnreadDrafts=()=>transaction('readwrite',(_state,stores)=>dropUnread(stores.drafts,scopeRange(),{preserveCalendarDate:true}));
   const readDrafts=()=>transaction('readonly',(_state,stores,done,abort)=>{
-    const request=stores.drafts.getAll(scopeRange());request.onsuccess=()=>{try{done(request.result.map(r=>validateDraft(r,{preserveCalendarDate:true})).sort((a,b)=>b.savedAt.localeCompare(a.savedAt)));}catch(e){abort(e);}};
+    const request=stores.drafts.getAll(scopeRange());request.onsuccess=()=>done(readableDrafts(request.result,{preserveCalendarDate:true}));
   });
   const conflicts=()=>transaction('readonly',(state,stores,done,abort)=>{
     const records=state.records.filter(r=>r.conflict);
     loadFiles([...new Set(records.flatMap(r=>r.conflict.content?.photoIds||[]))],stores,files=>done({revision:state.revision,items:records.map(r=>({id:r.id,local:r.desired?{id:r.id,...r.desired.payload}:null,cloud:r.conflict.content?{id:r.id,...r.conflict.content.payload,photos:r.conflict.content.photoIds.map(id=>files.get(id))}:null}))}),abort);
   });
   function close(){closed=true;for(const tx of transactions){try{tx.abort();}catch{}}transactions.clear();}
-  return {owner,read,readDrafts,conflicts,save,importLegacy,nextJob,acknowledge,markError,receive,syncIndex,isCurrentJob,cachedPhoto,cacheVerifiedPhoto,replaceRetiredPhotos,finishCleanup,resolveConflict:resolve,writeDraft,deleteDraft,assertActive,close};
+  return {owner,read,readDrafts,conflicts,save,importLegacy,nextJob,acknowledge,markError,receive,syncIndex,isCurrentJob,cachedPhoto,cacheVerifiedPhoto,replaceRetiredPhotos,finishCleanup,resolveConflict:resolve,writeDraft,deleteDraft,deleteUnreadDrafts,assertActive,close};
 }

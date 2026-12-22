@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { awayText, nextWhy, shorten, usesMiles } from "../src/map/homeText.js";
+import { awayText, longestWord, nextWhy, shorten, usesMiles } from "../src/map/homeText.js";
 
 const at = (id, lat, extra = {}) => ({ id, name: id, category: "bar", lat, lng: -80, line: "", ...extra });
 
@@ -22,9 +22,15 @@ test("why it is next: near somewhere you have been, then near you, then its own 
   assert.equal(say({ why: "You saved this one" }), "Next: you saved this one");
   assert.equal(say({ stamp: { ...next, line: "Craft ales brewed on site." } }), "Next: Craft ales brewed on site.");
   assert.equal(say({}), "Next: bar");
+  // A plan is the reason, wherever else you have been.
+  assert.equal(say({ km: 3, planned: true }, been), "Next: you planned this one");
 });
 
 test("a long description is cut at a word", () => {
   assert.equal(shorten("Short."), "Short.");
   assert.equal(shorten("A museum of glass, steel and rivers", 18), "A museum of glass…");
+});
+
+test("a name is set by its longest word; scripts without spaces may break anywhere", () => {
+  assert.deepEqual(["Gyeongbokgung", "Le Vieux Bassin", "Aix-en-Provence", "東京国立博物館", ""].map(longestWord), [13, 6, 8, 1, 1]);
 });

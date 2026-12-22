@@ -1,10 +1,12 @@
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Word } from "../ui";
+import useBackStep from "../ui/useBackStep.js";
 
-// One photo, full screen. Arrows and Escape work; swipe left/right moves.
+// One photo, full screen. Arrows, Escape and Back work; swipe left/right moves.
 export default function PhotoViewer({ photos, index, name, onIndex, onClose }) {
   const ref = useRef(null), start = useRef(null);
+  useBackStep(onClose);
   useEffect(() => {
     const opener = document.activeElement;
     ref.current.focus();

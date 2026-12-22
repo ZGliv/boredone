@@ -40,6 +40,11 @@ function stillMeant(outings) {
     .filter((o) => { const last = newest.find((n) => alike(n, o)); if (!last) newest.push(o); return !last || tierOf(last.rating) === tierOf(o.rating); });
 }
 
+// A newer visit to the same place says something else, so this one has no spot.
+export function overruled(outings, visit) {
+  return tierOf(visit.rating) > 0 && !stillMeant([...outings.filter((o) => o.id !== visit.id), visit]).includes(visit);
+}
+
 // The order as it stands: placed visits first, then rated ones never placed
 // (newest first). Deleted, unrated and re-rated visits drop out.
 export function rankOrder(ranks, outings, group, tier) {
@@ -55,11 +60,13 @@ export function rankRows(ranks, outings, visit) {
   const group = rankGroup(visit.place), meant = stillMeant(outings);
   return onePerPlace([5, 3, 1].flatMap((tier) => rankOrder(ranks, meant, group, tier).map((outing) => ({ outing, tier }))).filter((r) => r.outing.id !== visit.id), [visit]);
 }
-// Where a visit already in the journal stands among those rows, or null.
+// Where a visit stands among those rows: its own spot, else the one an earlier
+// visit there got for the same verdict. Null when there is neither.
 export function spotOf(ranks, outings, visit) {
-  const tier = tierOf(visit.rating), order = tier ? rankOrder(ranks, outings, rankGroup(visit.place), tier).map((o) => o.id) : [], mine = order.indexOf(visit.id);
+  const tier = tierOf(visit.rating), order = tier ? rankOrder(ranks, outings, rankGroup(visit.place), tier) : [];
+  const own = order.findIndex((o) => o.id === visit.id), mine = own < 0 ? order.findIndex((o) => alike(o, visit)) : own;
   if (mine < 0) return null;
-  const before = new Set(order.slice(0, mine));
+  const before = new Set(order.slice(0, mine).map((o) => o.id));
   return rankRows(ranks, outings, visit).filter((r) => r.tier > tier || before.has(r.outing.id)).length;
 }
 // Where a verdict puts a place that has not been moved: the middle of the
@@ -84,6 +91,14 @@ export function placeAt(ranks, outings, visit, at) {
   for (const { id } of RANK_GROUPS) out[id] = Object.fromEntries([5, 3, 1].map((t) => [t, (ranks?.[id]?.[t] || []).filter((x) => x !== visit.id)]));
   out[group][tier] = order;
   return out;
+}
+
+// The order in a backup, added after the one here: a visit placed here keeps
+// its spot. ids: Map of a visit's id in the file -> the one it was given here.
+export function mergeRanks(ranks, kept, ids = new Map()) {
+  const list = (from, id, tier) => (Array.isArray(from?.[id]?.[tier]) ? from[id][tier].filter((x) => typeof x === "string") : []);
+  return Object.fromEntries(RANK_GROUPS.map(({ id }) => [id, Object.fromEntries([5, 3, 1].map((tier) => [tier,
+    [...new Set([...list(ranks, id, tier), ...list(kept, id, tier).map((x) => ids.get(x) || x)])]]))]));
 }
 
 // Every ranked visit, best first.

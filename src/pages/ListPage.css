@@ -2,7 +2,7 @@
 .list-head .word { pointer-events: auto; }
 .word.list-city { max-width: 100%; font-size: 34px; }
 .list-city .word-line { min-width: 0; }
-.list-city .set { white-space: normal; overflow-wrap: anywhere; }
+.word.list-city .set { white-space: normal; overflow-wrap: anywhere; }
 .list-city b { margin-left: 10px; font: 650 16px/1 var(--font-text); letter-spacing: 0; text-transform: none; white-space: nowrap; vertical-align: 3px; -webkit-text-stroke-width: 4px; }
 .shell-list .word.map-page-back { top: calc(var(--safe-top) + 26px); }
 .segmented.list-show { margin-top: 4px; }

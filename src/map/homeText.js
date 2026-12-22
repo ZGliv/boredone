@@ -29,10 +29,16 @@ export function shorten(text, max = 64) {
   return `${cut.slice(0, at > 0 ? at : max).replace(/[\s,;:.–-]+$/, "")}…`;
 }
 
-// Why this one is next. row: one of nextStamps(). A place you know nearby says
-// most, then how far you are, then its own reason, then what it is.
+// The letters in a name's longest word, so the name can be set small enough to
+// keep it whole. Scripts written without spaces may break anywhere.
+export const longestWord = (name) => Math.max(1, ...name.split(/[\s–-]+|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u).map((word) => word.length));
+
+// Why this one is next. row: one of nextStamps(). That you planned it comes
+// before anything, then a place you know nearby, then how far you are, then its
+// own reason, then what it is.
 const NEARBY_KM = 1.61;
-export function nextWhy({ stamp, why, km }, { stamps, visits, miles }) {
+export function nextWhy({ stamp, why, km, planned }, { stamps, visits, miles }) {
+  if (planned) return "Next: you planned this one";
   let near = null;
   for (const other of stamps) {
     if (other.id === stamp.id || !visits.has(other.id)) continue;

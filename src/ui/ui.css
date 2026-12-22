@@ -97,6 +97,7 @@
   transition: transform var(--t-med) var(--ease);
   outline: none;
 }
+.sheet-leaving { pointer-events: none; }
 .sheet-leaving .sheet { transform: translateY(105%); }
 .sheet-leaving .sheet-scrim { opacity: 0; transition: opacity var(--t-med) var(--ease); }
 .sheet-head { flex: none; min-height: 60px; padding: 18px 110px 10px var(--gutter); touch-action: none; }
@@ -121,7 +122,7 @@
   .sheet-scrim { background: none; }
   .sheet { width: var(--col); max-height: none; border-top: 0; border-right: 6px solid var(--ink); animation-name: sheet-in-side; }
   /* Over a page with the map at its left, a sheet covers exactly the map. */
-  body:has(.map-page):not(:has(.place)) .sheet { width: calc(100vw - var(--side)); }
+  body:has(.map-page):not(:has(.place)) .sheet:not(.confirm) { width: calc(100vw - var(--side)); }
   .sheet-leaving .sheet { transform: translateX(-105%); }
   .sheet-head { padding-top: 28px; }
   .sheet-title { font-size: 44px; }

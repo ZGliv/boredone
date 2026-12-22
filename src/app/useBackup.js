@@ -4,14 +4,20 @@ import { download } from "./routes";
 import { exactJournalJSON } from "../journalRecovery.js";
 import { localDate } from "../model.js";
 
-// Exporting the journal to a JSON file and merging one back in.
-export default function useBackup({ store, account, journal, setMessage }) {
+// The order comes on top of what a journal may hold, so a full one still fits.
+const ORDER_BYTES = 1024 * 1024;
+
+// Exporting the journal to a JSON file and merging one back in. Beside the
+// journal the file holds your order, {ranks, swaps}: two keys that older files
+// lack and older versions of the app pass over.
+//   addOrder(file, ids): puts a file's order after the one here
+export default function useBackup({ store, account, journal, setMessage, order, addOrder }) {
   const { library, libraryRef, commit, load, setStorageError } = journal;
   const [importing, setImporting] = useState(null),
     [importBusy, setImportBusy] = useState(false);
   async function exportJournal() {
     try {
-      download(store.backup(library),store.backupLimit);
+      download({ ...store.backup(library), ...order }, store.backupLimit + ORDER_BYTES);
       setMessage("Backup downloaded");
     } catch (e) {
       setStorageError(e.message);
@@ -32,14 +38,14 @@ export default function useBackup({ store, account, journal, setMessage }) {
     if (!file) return;
     const recovery = !account?.owner ? journal.recovery : null;
     try {
-      if (file.size > store.backupLimit)
+      if (file.size > store.backupLimit + ORDER_BYTES)
         throw new Error(`Backup is over ${store.backupLimit/1024/1024} MB.`);
-      const incoming = store.validateBackup(JSON.parse(await file.text()));
-      if (recovery) { setStorageError(''); setImporting({ incoming, count: incoming.length, recovery }); return; }
-      if(account?.owner){setImporting({incoming,count:incoming.length});return;}
+      const kept = JSON.parse(await file.text()), incoming = store.validateBackup(kept), order = { ranks: kept.ranks, swaps: kept.swaps };
+      if (recovery) { setStorageError(''); setImporting({ incoming, order, count: incoming.length, recovery }); return; }
+      if(account?.owner){setImporting({incoming,order,count:incoming.length});return;}
       const preview = mergeOutings(libraryRef.current.outings, incoming);
       setImporting({
-        incoming,
+        incoming, order,
         added: preview.added,
         updated: preview.updated,
         count: incoming.length,
@@ -57,17 +63,19 @@ export default function useBackup({ store, account, journal, setMessage }) {
     try {
       if (importing.recovery) {
         await journal.recover(importing.incoming, importing.recovery);
+        addOrder(importing.order);
         setImporting(null); setMessage('Journal restored. Original retained on this device.'); return;
       }
       if(account?.owner){
         const result=await store.importLegacy(importing.incoming,libraryRef.current.revision);
-        await load();setImporting(null);setStorageError('');setMessage(`Imported ${result.imported.added}`);return;
+        await load();addOrder(importing.order,result.imported.ids);setImporting(null);setStorageError('');setMessage(`Imported ${result.imported.added}`);return;
       }
       const merged = mergeOutings(
         libraryRef.current.outings,
         importing.incoming,
       );
       await commit(merged.outings);
+      addOrder(importing.order);
       setImporting(null);
       setStorageError("");
       setMessage(`Merged: ${merged.added} new, ${merged.updated} updated`);

@@ -12,7 +12,7 @@ const middle = (list) => ({ lat: list.reduce((n, p) => n + p.lat, 0) / list.leng
 // district is the name without its block number.
 const inJapan = (p) => p.lat > 24 && p.lat < 46 && p.lng > 122 && p.lng < 146;
 const nameOf = (p) => (inJapan(p) ? p.district.replace(/ \d+(-ch[oō]me)?$/, "") : p.district);
-export function districts(places, from, { least = 4, reach = 6000 } = {}) {
+export function districts(places, from, { least = 4, reach = 3000 } = {}) {
   const named = places.filter((p) => p.district);
   if (named.length * 2 < places.length || places.length < 12) {
     if (places.length < 12) return [{ name: "", places }];

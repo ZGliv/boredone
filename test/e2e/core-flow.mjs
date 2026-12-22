@@ -6,7 +6,8 @@
 //
 // It serves dist/ (or E2E_DIST) with `vite preview` on port 4401 (or E2E_PORT), uses a fresh
 // browser profile per viewport and blocks every non-local request. The two
-// API routes are stubbed so the run needs no keys and no network:
+// API routes are stubbed so the run needs no keys and no network, and the rest
+// answer that they are down:
 //   /api/resolve-save  answers with one candidate taken from the caption
 //   /api/events        answers with no events
 //
@@ -14,8 +15,14 @@
 // Yes -> it is saved on the List and in the Map's band -> in Tonight's three ->
 // Go tonight -> I went -> how was it -> Keep it 1st -> the band says so -> List
 // and You count up -> reload: all kept.
+//
+// Then at both sizes: Back closes the city panel -> two visits typed by the
+// names the list has count on the list -> Back closes the question over an open
+// visit, then the visit -> a backup, Delete everything and adding it back keep the
+// ranking -> Cologne is found and opens.
 import { spawn, execSync } from "node:child_process";
-import { mkdirSync, realpathSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -35,7 +42,7 @@ async function loadPlaywright() {
 }
 
 async function waitForServer(server) {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 600; i++) {
     if (server.exitCode != null) throw new Error("vite preview exited early");
     try { if ((await fetch(ORIGIN)).ok) return; } catch { /* Still starting. */ }
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -80,6 +87,7 @@ async function steps(browser, [width, height], out, full) {
   const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: "block", locale: "en-US", timezoneId: "America/New_York" });
   await context.route((url) => !url.href.startsWith(ORIGIN), (route) => route.abort());
   const page = await context.newPage();
+  await page.route("**/api/**", (route) => route.fulfill({ status: 503, json: {} }));
   await page.route("**/api/events?*", (route) => route.fulfill({ json: { events: [] } }));
   await page.route("**/api/resolve-save", (route) => {
     const { text = "" } = route.request().postDataJSON() || {};
@@ -108,6 +116,105 @@ async function steps(browser, [width, height], out, full) {
   const line = (name) => page.locator(".lines li", { hasText: name });
   const band = (text) => page.locator(".home-band", { hasText: text }).waitFor();
 
+  // What both sizes do last.
+  async function both() {
+    const layer = async (selector, open) => { await page.locator(selector).waitFor({ state: open ? "visible" : "detached" }); };
+    const at = async (hash) => { await page.waitForTimeout(300); const now = new URL(page.url()).hash; check(now === hash, `on ${now || "(none)"}, not ${hash}`); };
+    const ranking = () => page.locator(".line-numbered").allInnerTexts().then((lines) => lines.map((text) => text.replace(/\s+/g, " ").trim()).join(" | "));
+
+    // Back closes the city panel and nothing else.
+    await go("list"); await go("map"); await page.locator(".home-city").click();
+    await layer(".city-panel", true);
+    await page.goBack();
+    await layer(".city-panel", false);
+    await at("#map");
+    await record("back closes the city panel");
+
+    // A name typed by hand that the list has is offered, and then counts there.
+    await go("list");
+    const was = await beenCount();
+    const typed = async (name, moves) => {
+      await inside("Journal");
+      await button("Add a visit").click();
+      await page.getByLabel("Name of the place").fill(name.toLowerCase());
+      await page.locator(".went").getByRole("button", { name: `Use ${name}` }).click();
+      await page.getByRole("radio", { name: "Loved it" }).click();
+      for (let i = 0; i < moves; i++) await button("Move down").click();
+      await page.waitForTimeout(300);
+      await record(`typed ${name}`);
+      await page.locator(".went button[type=submit]:visible").last().click();
+      await layer(".went", false);
+    };
+    await typed("Heinz Hall", 0);
+    await typed("PNC Park", 0);
+    await typed("National Aviary", 1);
+    await go("list");
+    check((await beenCount()) === was + 3, "typed names did not count on the list");
+    await go("you");
+    await page.locator(".line-numbered", { hasText: "National Aviary" }).waitFor();
+    const before = await ranking();
+    await record("you with three typed");
+
+    // Back from a visit: the question over it, the visit, the Journal.
+    await inside("Journal");
+    await page.locator(".entry", { hasText: "PNC Park" }).click();
+    await layer(".memory", true);
+    await button("Delete").click();
+    await layer(".confirm", true);
+    await page.goBack();
+    await layer(".confirm", false);
+    check(await page.locator(".memory").count(), "Back closed the visit with the question");
+    await page.goBack();
+    await layer(".memory", false);
+    await at("#journal");
+    await record("back closes the visit");
+    await page.goBack();
+    await at("#you");
+
+    // A backup, everything deleted, the backup added again: the same ranking.
+    const folder = mkdtempSync(join(tmpdir(), "boredone-e2e-")), file = join(folder, "backup.json");
+    try {
+      await inside("Settings");
+      const [saved] = await Promise.all([page.waitForEvent("download"), button("Save a backup").click()]);
+      await saved.saveAs(file);
+      await button("Delete everything").click();
+      await page.locator(".confirm").getByRole("button", { name: "Delete", exact: true }).click();
+      await page.locator(".settings-here", { hasText: "Nothing kept yet" }).waitFor();
+      await go("you");
+      check(!(await ranking()), "the ranking outlived Delete everything");
+      await inside("Settings");
+      await page.locator(".choose input").setInputFiles(file);
+      await page.locator(".import-sheet").getByRole("button", { name: "Add", exact: true }).click();
+      await layer(".import-sheet", false);
+    } finally { rmSync(folder, { recursive: true, force: true }); }
+    await go("you");
+    await page.locator(".line-numbered", { hasText: "National Aviary" }).waitFor();
+    const after = await ranking();
+    check(after === before, `ranking was ${before}, is ${after}`);
+    await page.reload();
+    await page.locator(".line-numbered", { hasText: "National Aviary" }).waitFor();
+    check((await ranking()) === before, "ranking lost on reload");
+    await record("you after the backup");
+
+    // Cologne, by its English name, first and with its list.
+    await go("map");
+    await page.locator(".home-city").click();
+    await page.locator(".city-field").fill("Cologne");
+    const first = page.locator(".city-panel section", { hasText: "Cities" }).locator("button").first();
+    await first.filter({ hasText: "Cologne" }).waitFor();
+    check(/germany/i.test(await first.innerText()), `first for Cologne: ${await first.innerText()}`);
+    await record("searching Cologne");
+    await first.click();
+    await layer(".city-panel", false);
+    await go("list");
+    await page.locator(".list-city b", { hasText: /^0 of \d+/ }).waitFor();
+    check(/cologne/i.test(await page.locator(".list-city").innerText()), "Cologne did not open");
+    await record("the Cologne list");
+
+    out.push(`page errors: ${errors.length ? errors.join(" | ") : "none"}`, "");
+    check(!errors.length, `page errors: ${errors.join(" | ")}`);
+  }
+
   // Load: the map, with one place to go next in the band.
   await page.goto(ORIGIN + "/");
   await band("Next:");
@@ -121,8 +228,7 @@ async function steps(browser, [width, height], out, full) {
     await page.locator(".you-more").waitFor();
     await record("you");
     for (const name of ["Saved", "Journal", "Settings"]) { await inside(name); await record(name.toLowerCase()); }
-    out.push(`page errors: ${errors.length ? errors.join(" | ") : "none"}`, "");
-    check(!errors.length, `page errors: ${errors.join(" | ")}`);
+    await both();
     return;
   }
 
@@ -202,9 +308,7 @@ async function steps(browser, [width, height], out, full) {
   await record("saved after reload");
   await inside("Settings");
   await record("settings");
-
-  out.push(`page errors: ${errors.length ? errors.join(" | ") : "none"}`, "");
-  check(!errors.length, `page errors: ${errors.join(" | ")}`);
+  await both();
 }
 
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });

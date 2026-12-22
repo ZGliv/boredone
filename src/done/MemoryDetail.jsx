@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { directions } from "../app/routes";
 import { placeLine, streetOf } from "../city/placeText";
 import MapCredit from "../album/MapCredit";
 import Ground from "../shapes/Ground";
 import { Button, PageHead, Word } from "../ui";
+import useBackStep from "../ui/useBackStep.js";
 import PhotoViewer from "./PhotoViewer";
 import { longDay, visitFacts } from "./boardView";
 import "./done.css";
@@ -13,6 +14,15 @@ import "./done.css";
 // the left side on a wide screen).
 export default function MemoryDetail({ memory, place, canEdit, actions, onBack }) {
   const [viewing, setViewing] = useState(null);
+  useBackStep(onBack);
+  const back = useRef(onBack);
+  back.current = onBack;
+  // Escape is for the photo, question or form over the visit first.
+  useEffect(() => {
+    const onKey = (event) => { if (event.key === "Escape" && !document.querySelector(".sheet-layer, [role=dialog]")) back.current(); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const { name } = memory.place, onMap = Number.isFinite(place.lat) && Number.isFinite(place.lng);
   const where = placeLine(place), way = <Word side="right" href={directions(memory.place)} sub={streetOf(place.address)}>Directions</Word>;
   return (

@@ -2,7 +2,7 @@
 .place { position: fixed; inset: 0; z-index: 30; overflow-y: auto; overscroll-behavior: contain; background: var(--land); outline: none; }
 .place-back { position: absolute; z-index: 2; top: calc(var(--safe-top) + 4px); right: 0; }
 /* The first screenful, down to the words that begin the small things. */
-.place-top { display: flex; flex-direction: column; min-height: calc(100dvh - 62px); padding-top: calc(var(--safe-top) + 59px); }
+.place-top { display: flex; flex-direction: column; min-height: calc(100dvh - var(--alert, 0px) - 62px); padding-top: calc(var(--safe-top) + 59px); }
 .place-head { padding: 0 var(--gutter) 12px; }
 .place-name { line-height: 0.94; text-wrap: balance; overflow-wrap: anywhere; }
 .place-photo { width: 100%; height: clamp(160px, 23dvh, 230px); object-fit: cover; background: var(--raised); }
@@ -32,10 +32,10 @@
 /* Wide: the place in words at the left, its ground filling the rest. */
 @media (min-width: 900px) {
   .place-top { min-height: 0; width: var(--col); padding-top: 36px; }
-  .place-back { position: fixed; top: 20px; }
+  .place-back { position: fixed; top: calc(20px + var(--alert, 0px)); }
   .place-photo { height: 290px; }
   .place-line { font-size: 20px; }
-  .place .place-ground { position: fixed; left: var(--col); right: 0; top: 0; bottom: 0; }
+  .place .place-ground { position: fixed; left: var(--col); right: 0; top: var(--alert, 0px); bottom: 0; }
   .place-do { bottom: 32px; }
   .place-do .word small { max-width: 340px; }
   .place-more { width: var(--col); }

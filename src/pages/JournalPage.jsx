@@ -41,7 +41,7 @@ export default function JournalPage() {
     <SidePage title="Journal" empty={empty} map={<PlacesMap places={spots} state="done" />}>
       <Button disabled={!canEdit} onClick={() => actions.manual(true)}>Add a visit</Button>
       <Word side="left" className="under-slab" disabled={!canEdit} onClick={() => actions.manual(false)}>Add a plan</Word>
-      <DraftRecovery store={store} drafts={drafts} draftError={journal.draftError} setDraftError={journal.setDraftError} refreshDrafts={journal.refreshDrafts} canEdit={canEdit} setEditor={actions.openEditor} />
+      <DraftRecovery store={store} drafts={drafts} unread={journal.unread} draftError={journal.draftError} setDraftError={journal.setDraftError} refreshDrafts={journal.refreshDrafts} canEdit={canEdit} setEditor={actions.openEditor} />
       {empty && <p className="empty-line">When you have been somewhere, press “I went” on its page and it is kept here.</p>}
 
       {plans.length > 0 && (

@@ -18,7 +18,7 @@ const CityPanel = lazy(() => import("../city/CityPanel"));
 const LICENCE = <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>;
 
 export default function ListPage() {
-  const { album, states, outings, ranks, city, cityError, navigate, openPlace } = useApp();
+  const { album, states, outings, ranks, ready, city, cityError, navigate, openPlace } = useApp();
   const { stamps: places, visits } = album;
   const [choosing, setChoosing] = useState(false), [left, setLeft] = useState(false), [pointed, setPointed] = useState(null);
   const [kind, setKind] = useState(""), [asking, setAsking] = useState(false);
@@ -47,7 +47,7 @@ export default function ListPage() {
     return (place) => spot(byId.get(visits.get(place.id)?.outingId));
   }, [ranks, outings, visits]);
   const isDone = (place) => states.get(place.id) === "done";
-  // A short list from the map stands in for a written one that did not load.
+  // Nothing is counted before the journal is read, or if it can't be.
   const done = visits.size, toGo = places.length - done, onlyLeft = left && toGo > 0;
   // One kind at a time, with how many of what shows now it would leave.
   const showing = (place) => (!kind || place.set === kind) && !(onlyLeft && isDone(place)), counted = onlyLeft ? places.filter((p) => !isDone(p)) : places;
@@ -58,8 +58,8 @@ export default function ListPage() {
     <div className="map-page">
       <h1 className="sr-only">{`Places in ${album.name}`}</h1>
       <ListMap places={places} states={states} center={album.center || city.center} pointed={pointed}>
-        <Word side="left" over className="list-city" aria-haspopup="dialog" aria-label={`${album.name}${places.length ? `, ${done} of ${places.length}` : ""}. Change city`} onClick={() => setChoosing(true)}>
-          {album.name}{places.length > 0 && <b>{done} of {places.length}</b>}
+        <Word side="left" over className="list-city" aria-haspopup="dialog" aria-label={`${album.name}${ready && places.length ? `, ${done} of ${places.length}` : ""}. Change city`} onClick={() => setChoosing(true)}>
+          {album.name}{ready && places.length > 0 && <b>{done} of {places.length}</b>}
         </Word>
       </ListMap>
       <Word side="right" over className="map-page-back" onClick={() => navigate("map")}>Map</Word>
@@ -77,7 +77,7 @@ export default function ListPage() {
           {!parted.length && <p className="list-status">You have been to all of those.</p>}
           {parted.map((part, i) => (
             <section key={part.name || i} aria-label={part.name || undefined}>
-              {part.name && <h2 className="t-caps">{part.lead || part.name}<small>{part.lead && "and nearby, "}{part.places.filter(isDone).length} of {part.places.length}</small></h2>}
+              {part.name && <h2 className="t-caps">{part.lead || part.name}{(ready || part.lead) && <small>{[part.lead && "and nearby", ready && `${part.places.filter(isDone).length} of ${part.places.length}`].filter(Boolean).join(", ")}</small>}</h2>}
               <ul className="lines">
                 {part.shown.map((place) => (
                   <li key={place.id}><PlaceLine place={place} state={states.get(place.id)} spot={spotOf(place)} onClick={() => openPlace(place)}

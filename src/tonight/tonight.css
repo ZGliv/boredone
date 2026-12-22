@@ -4,6 +4,7 @@
 /* 230px of map stay above it: room for the open place's pin. */
 .tn { opacity: 0.999; position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; max-height: calc(100% - var(--safe-top) - 230px); padding-bottom: var(--safe-bottom); background: var(--ink); color: var(--road); animation: tn-in var(--t-slow) var(--ease); }
 @keyframes tn-in { from { transform: translateY(60%); } }
+.tn:focus { outline: none; }
 .tn .word { color: inherit; }
 .tn .word.word-saved { color: var(--blue); }
 .tn :focus-visible { outline-color: var(--road); outline-offset: -3px; }

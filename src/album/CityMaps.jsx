@@ -7,6 +7,8 @@ import { loadAlbum } from "./albumData.js";
 import { cityOfVisit, openVisits, visitedCities } from "./cities.js";
 import { cityMaps, cityView } from "./mapView.js";
 import PageMap, { useBox } from "./PageMap";
+import { PlacesMap } from "./SidePage";
+import { cityFromList } from "../city/worldCities.js";
 import "./cityMaps.css";
 
 const CORNER = { w: 96, h: 66 }; // the corner "Map" stands in
@@ -31,12 +33,12 @@ export function useTowns() {
   return { towns, settled };
 }
 function useOpenTown() {
-  const { cities, setCityId, navigate } = useApp();
+  const { album, cities, setCityId, navigate } = useApp();
   return (town) => {
     if (!town.open) {
-      const id = town.geonames ? `geonames-${town.geonames}` : town.id;
-      setCityId(cities.find((c) => c.id === id || (c.name === town.name && c.center && Math.abs(c.center.lat - town.center.lat) < 0.5))
-        || { id, name: town.name, detail: [town.region, town.country].filter(Boolean).join(", "), center: town.center, radiusKm: 3, nearby: true });
+      const row = album.index?.find((r) => r[0] === town.id), listed = row && cityFromList(row, album.index);
+      const city = cities.find((c) => c.name === town.name && c.center && Math.abs(c.center.lat - town.center.lat) < 0.5) || cities.find((c) => c.id === (listed?.id || town.id)) || listed;
+      if (city) setCityId(city);
     }
     navigate("list");
   };
@@ -49,7 +51,14 @@ function pack(town) {
   const lines = Math.ceil((town.name.length * 12.5) / 170);
   return { ...town, size, across, w: Math.max(96, Math.min(170, town.name.length * 12.5), Math.min(n, across) * (size + 3)), up: rows * (size + 3) + 14, down: lines * 20 + 14 };
 }
+// A journal that can't be read leaves no cities to show: then the open city's
+// map stands here, as on the Journal, with nothing said about your visits.
 export default function CityMaps({ towns }) {
+  const { ready, journal } = useApp();
+  return !ready && journal.storageError ? <PlacesMap places={NONE} /> : <TownMaps towns={towns} />;
+}
+const NONE = [];
+function TownMaps({ towns }) {
   const been = towns.filter((t) => t.places.length), shown = useMemo(() => (been.length ? been : towns.filter((t) => t.open)), [towns]);
   const [ref, box] = useBox(), wide = !!box && box.h > 500 && innerWidth >= 900;
   const maps = useMemo(() => {

@@ -9,7 +9,7 @@ import CityCoverage from "../city/CityCoverage";
 import { placeLine } from "../city/placeText";
 import WorldMap from "../map/WorldMap";
 import { NO_FILTER, filterPlaces, showing } from "../map/mapFilter.js";
-import { awayText, nextWhy, usesMiles } from "../map/homeText.js";
+import { awayText, longestWord, nextWhy, usesMiles } from "../map/homeText.js";
 import usePileFlow from "../pile/usePileFlow";
 import { tonightDate } from "../pile/pile";
 import { distance } from "../recommendations.js";
@@ -154,7 +154,7 @@ export default function MapPage() {
     finally { saving.current = false; setPendingPick(null); }
   }
 
-  const name = city.name || album.name, cityReady = cityStatus === "ready";
+  const name = city.name || album.name, end = name.lastIndexOf(" ") + 1, cityReady = cityStatus === "ready";
   const areaButton = !onList && city.nearby && viewport && viewport.zoom >= 12 && (areaStatus === "loading" || !(city.areas || []).some((area) => distance(area.center, viewport) < 1));
   const findNote = hereStatus === "denied" ? "Location is blocked" : !asked ? "" : hereStatus === "asking" ? "Looking" : hereStatus === "error" ? "Not found, try again" : here && !inCity ? `You are not in ${name}` : "";
 
@@ -191,6 +191,10 @@ export default function MapPage() {
     return new Set(done.map((o) => (mine.has(o.id) ? album : cityOfVisit(o, album.index, cities))?.id).filter(Boolean)).size;
   }, [done, album.id, album.index, album.stamps, cities]);
 
+  // A place typed by hand has no spot, so no city: then the visits are counted.
+  // Nothing is said of visits before the journal is read, or if it can't be.
+  const been = cityCount ? `${cityCount} ${cityCount === 1 ? "city" : "cities"}` : done.length ? `${done.length} ${done.length === 1 ? "visit" : "visits"}` : ready ? "No visits yet" : "";
+
   // News is said in the band while it shows: beside the place it is about
   // ("Been, 1st. 4 of 50 in Pittsburgh"), else in the band by itself.
   const news = useToastHere(page === "map" && !tonightOpen && !choosing && !pile.isOpen);
@@ -205,7 +209,7 @@ export default function MapPage() {
       <div className="home-top">
         <Word side="left" className={`home-city${name.length > 20 ? " is-longer" : name.length > 11 ? " is-long" : ""}`} aria-haspopup="dialog" aria-label={`${name}, change city or what the map shows`} onClick={openCities}
           sub={onList || !shown.length && !places.length ? "" : showing(shown.length, filter)}>
-          {name}<svg width="14" height="9" viewBox="0 0 14 9" aria-hidden="true"><path d="M0 0H14L7 9Z" /></svg>
+          {name.slice(0, end)}<span className={end && name.length - end < 15 ? "home-city-end" : undefined}>{name.slice(end)}<svg width="14" height="9" viewBox="0 0 14 9" aria-hidden="true"><path d="M0 0H14L7 9Z" /></svg></span>
         </Word>
         {!tonightOpen && <Word side="right" disabled={!places.length} onClick={() => { setSelected(null); setTonightOn(true); }}>Tonight</Word>}
       </div>
@@ -229,18 +233,18 @@ export default function MapPage() {
         <div className={`home-band${now.place ? "" : " is-plain"}`}>
           <button type="button" className="home-band-go" disabled={!now.run} onClick={now.run} aria-live="polite">
             {now.place && <Shape key={now.place.id} place={now.place} size={72} />}
-            <span><span className={`set${now.title.length > 22 ? " is-long" : ""}`}>{now.title}</span>{said && <span className="home-why">{said}</span>}</span>
+            <span><span className={`set${now.title.length > 22 ? " is-long" : ""}`} style={{ "--letters": longestWord(now.title) }}>{now.title}</span>{said && <span className="home-why">{said}</span>}</span>
           </button>
           {news?.action ? <Word side="right" onClick={news.action.run}>{news.action.label}</Word> : now.another && <Word side="right" aria-label="Another place to go next" onClick={pass}>Another</Word>}
         </div>
         <div className="home-ways">
           <button type="button" className="home-list" onClick={() => navigate("list")}>
-            <span className="home-way"><span className="set">List</span>{stamps.length > 0 && <span className="t-tab">{album.visits.size} of {stamps.length}</span>}</span>
+            <span className="home-way"><span className="set">List</span>{ready && stamps.length > 0 && <span className="t-tab">{album.visits.size} of {stamps.length}</span>}</span>
             <span className="home-run">{run.map((place) => <Shape key={place.id} place={place} state={states.get(place.id)} size={32} />)}</span>
           </button>
           <button type="button" className="home-you" onClick={() => navigate("you")}>
             <span className="home-way"><span className="set">You</span></span>
-            <span>{cityCount ? `${cityCount} ${cityCount === 1 ? "city" : "cities"}` : "No visits yet"}</span>
+            <span>{been}</span>
           </button>
         </div>
       </Foot>}

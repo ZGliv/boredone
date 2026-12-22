@@ -52,32 +52,21 @@ export default function useOutingForm({ outing, onClose, onSave, onSaved = () =>
     setDirty(true);
   }
   // Leaving keeps what was typed as a draft; an untouched form leaves nothing
-  // behind.
-  async function dismiss() {
+  // behind, nor does one whose plan was just deleted (keep false).
+  async function dismiss(keep = true) {
     if (busy) return;
     clearTimeout(timer.current);
     ended.current = true;
     try {
-      if (draftsEnabled && (dirty || photoBusy)) { await persist(draft); onDraftsChanged(); }
+      if (keep && draftsEnabled && (dirty || photoBusy)) { await persist(draft); onDraftsChanged(); }
       else {
         await writes.current.catch(() => {});
-        if (draftsEnabled && !recovery) await draftStore.deleteDraft(draftId.current, lastDraftStamp.current);
+        if (draftsEnabled && (!recovery || !keep)) await draftStore.deleteDraft(draftId.current, lastDraftStamp.current);
         onDraftsChanged();
       }
     } catch { /* The draft stays listed; nothing in the journal changed. */ }
     onClose();
   }
-  // Back, by button or by swipe, leaves the form the way its own way out does:
-  // it gets a step of its own in the history, taken back when it closes.
-  const leave = useRef(dismiss);
-  leave.current = dismiss;
-  useEffect(() => {
-    history.pushState({ form: true }, "");
-    let gone = false;
-    const back = () => { gone = true; leave.current(); };
-    window.addEventListener("popstate", back);
-    return () => { window.removeEventListener("popstate", back); if (!gone && history.state?.form) history.back(); };
-  }, []);
   async function addPhotos(event) {
     const files = [...event.target.files];
     event.target.value = "";
@@ -113,5 +102,5 @@ export default function useOutingForm({ outing, onClose, onSave, onSaved = () =>
       setBusy(false);
     }
   }
-  return { draft, update, error, busy, photoBusy, dismiss, addPhotos, submit, conflict: /another tab/.test(error) };
+  return { draft, update, error, busy, photoBusy, dismiss, addPhotos, submit, conflict: /another tab|since you started/.test(error) };
 }

@@ -50,7 +50,12 @@ export function createAccountRemoval({getSession,fetch:fetcher=globalThis.fetch,
     return exclusive(owner,async id=>{
       if(globalThis.navigator?.onLine===false)throw failure();
       await bounded(async signal=>{await access(id);if(signal.aborted)throw failure();});active();
-      const record=await storage.requestAccountRemoval(id,crypto.randomUUID());active();onChange(record);
+      // Asked before anything is written: from then on the journal is locked, so
+      // a service that is down or not set up must not get that far. A receipt it
+      // does not know is the right answer; "status" itself removes nothing.
+      const requestId=crypto.randomUUID();
+      try{await post({owner:id,requestId},'status');}catch(e){if(e.code!=='receipt_not_found')throw e;}
+      const record=await storage.requestAccountRemoval(id,requestId);active();onChange(record);
       if(record.phase==='removed')return record;
       const response=await post(record,'start'),accepted=await accept(record,response);
       return accepted.phase==='removed'?accepted:drain(accepted);

@@ -12,6 +12,8 @@
 .home .home-city.is-longer { font-size: 23px; }
 .home-city .word-line { min-width: 0; padding-right: 12px; }
 .home .home-city .set { white-space: normal; overflow-wrap: anywhere; }
+/* The arrow stays beside the last word. */
+.home-city-end { white-space: nowrap; }
 .home-city svg { display: inline-block; margin-left: 9px; vertical-align: 3px; }
 .home-city path { fill: var(--ink); }
 
@@ -29,14 +31,16 @@
 .home-band-go { flex: 1; display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 84px; padding: 6px 12px 6px 14px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 .home-band.is-plain .home-band-go { padding-left: var(--gutter); }
 .home-band-go:disabled { cursor: default; }
-.home-band-go > span:last-child { min-width: 0; }
+.home-band-go > span:last-child { flex: 1; min-width: 0; container-type: inline-size; }
 .home-band .word { flex: none; padding-bottom: 14px; color: inherit; font-size: 21px; }
-.home-band-go .set { display: block; font-size: 29px; overflow-wrap: anywhere; }
-.home-band-go .set.is-long { font-size: 23px; }
+/* As large as lets its longest word stand on one line: a capital is about half
+   as wide as it is tall. */
+.home-band-go .set { --most: 29px; display: block; font-size: clamp(17px, 100cqi / (var(--letters) * 0.53), var(--most)); overflow-wrap: anywhere; }
+.home-band-go .set.is-long { --most: 23px; }
 .home-why { display: block; margin-top: 4px; font-size: 15px; font-weight: 500; line-height: 1.25; }
 .home-band-go:active:not(:disabled) .set { text-decoration: underline 3px; text-underline-offset: 5px; }
 /* On ink every outline is cream; the words say the rest. */
-.home-band .shape path { fill: var(--road); stroke: var(--road); }
+.home-band .shape > path { fill: var(--road); stroke: var(--road); }
 .home-band .shape-round > span { background: var(--road); box-shadow: none; color: var(--ink); }
 .home-band-go:focus-visible { outline-color: var(--road); outline-offset: -6px; }
 
@@ -65,7 +69,7 @@
   .home-credit { bottom: 0; }
   .home-credit > span { display: inline; }
 }
-@media (max-width: 379px) { .home-band-go .set { font-size: 26px; } }
+@media (max-width: 379px) { .home-band-go .set { --most: 26px; } }
 /* A narrow window: the words need the room the outline took. */
 @media (max-width: 359px) {
   .home .home-city { font-size: 27px; }

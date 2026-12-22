@@ -1,5 +1,7 @@
 /* I went: the building with its rank, the visit, and the order it stands in. */
-.went { position: fixed; inset: 0; z-index: 42; overflow-y: auto; overscroll-behavior: contain; background: var(--land); outline: none; }
+.went { position: fixed; inset: 0; z-index: 42; overflow-y: auto; overscroll-behavior: contain; background: var(--land); outline: none;
+  /* A row reached by keyboard stops above the slab at the foot. */
+  scroll-padding-bottom: calc(76px + var(--safe-bottom)); }
 .went fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .went-ground { position: relative; display: grid; height: calc(216px + var(--safe-top)); }
 /* Typed by hand, it has no ground to show: its name comes first. */
@@ -16,7 +18,7 @@
 .went-facts > div { display: flex; flex-direction: column; justify-content: flex-end; }
 .went figure { margin: 0; width: 104px; }
 .went figure img { display: block; width: 104px; height: 104px; object-fit: cover; }
-.went-facts figure .word { padding-left: var(--gutter); }
+.went figure .word { padding-left: var(--gutter); }
 .went-add { display: flex; align-items: flex-end; min-height: 104px; padding: 10px 8px 9px var(--gutter); background: #ded1ad; font: 800 21px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; cursor: pointer; }
 .went-more { cursor: pointer; }
 .went .went-add:focus-within { outline: 3px solid var(--ink); outline-offset: -6px; }

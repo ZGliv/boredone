@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { openingSpot, ordinal, placeAt, rankedVisits, rankRows, spotOf, standings } from "../src/album/ranks.js";
+import { mergeRanks, openingSpot, ordinal, overruled, placeAt, rankedVisits, rankRows, spotOf, standings } from "../src/album/ranks.js";
+import { mergeSwaps } from "../src/album/albumData.js";
+import { backupPayload, validateBackup } from "../src/model.js";
 import { bounds, widestSpot } from "../src/shapes/draw.js";
 import { fitName, pieces } from "../src/place/fitName.js";
 import { planDay, visitDay } from "../src/went/days.js";
@@ -37,6 +39,43 @@ test("been twice, the newest word is the one that counts", () => {
   assert.deepEqual(rankRows(ranks, [then, now, other], visit("m", "New")).map((r) => r.outing.id), ["c", "b"]);
   assert.deepEqual(standings(ranks, [then, now, other]).spot(then), { rank: 2, among: "food and drink" });
   assert.equal(standings(ranks, [then]).spot(visit("z", "Elsewhere")), null);
+});
+
+test("going again and saying the same keeps the spot the place had", () => {
+  const outings = [visit("a", "A"), visit("b", "B"), visit("c", "C"), visit("d", "D", 3)], ranks = { food: { 5: ["b", "a", "c"], 3: ["d"], 1: [] } };
+  const again = { ...visit("b2", "B", 5, { id: "p-b" }), visitDate: "2026-12-20" }, at = spotOf(ranks, outings, again);
+  assert.equal(at, 0);
+  assert.deepEqual(rankedVisits(placeAt(ranks, outings, again, at), [...outings, again], "food").map((r) => r.outing.place.name), ["B", "A", "C", "D"]);
+  // Another verdict has no spot to go back to.
+  assert.equal(spotOf(ranks, outings, { ...again, rating: 3 }), null);
+});
+
+test("an older visit that the newest one contradicts is offered no spot", () => {
+  const then = { ...visit("a", "Kura", 3), visitDate: "2026-11-02" }, now = { ...visit("b", "Kura", 1, { id: "p-a" }), visitDate: "2026-12-20" }, outings = [then, now, visit("c", "Diner")];
+  assert.equal(overruled(outings, { ...then, rating: 5 }), true);
+  assert.equal(overruled(outings, { ...then, rating: 1 }), false); // they agree
+  assert.equal(overruled(outings, { ...then, rating: 0 }), false);
+  assert.equal(overruled(outings, { ...then, rating: 5, visitDate: "2026-12-21" }), false); // now the newest
+  assert.equal(overruled(outings, { ...now, rating: 5 }), false);
+});
+
+test("a backup carries your order and swaps, behind what is already here", () => {
+  const outings = ["a", "b", "c"].map((id) => ({ ...visit(id, id.toUpperCase()), createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z", photos: [] }));
+  const ranks = { food: { 5: ["c", "a", "b"], 3: [], 1: [] }, go: { 5: [], 3: [], 1: [] } }, swaps = { pittsburgh: { x: "y" } };
+  const file = JSON.parse(JSON.stringify({ ...backupPayload({ outings }), ranks, swaps }));
+  assert.equal(file.version, 1);
+  assert.equal(validateBackup(file).length, 3); // the check older versions make too
+  assert.deepEqual(mergeRanks({}, file.ranks), ranks);
+  assert.deepEqual(mergeSwaps({}, file.swaps), swaps);
+  assert.deepEqual(mergeRanks({ food: { 5: ["b", "new"] } }, file.ranks).food[5], ["b", "new", "c", "a"]);
+  assert.deepEqual(mergeRanks({}, file.ranks, new Map([["a", "copy"]])).food[5], ["c", "copy", "b"]);
+  // An old file has neither key, a damaged one has nonsense: what is here stays.
+  for (const bad of [undefined, null, 7, "x", [], { food: 3 }, { food: { 5: "abc", 3: [1, null, {}] } }]) assert.deepEqual(mergeRanks(ranks, bad), ranks);
+  for (const bad of [undefined, null, 7, "x", ["a"], { pittsburgh: 3 }, { pittsburgh: { a: 1, b: null } }]) assert.deepEqual(mergeSwaps(swaps, bad), swaps);
+});
+
+test("swaps from a backup never undo one made here or use a spare twice", () => {
+  assert.deepEqual(mergeSwaps({ pgh: { x: "y" } }, { pgh: { x: "z", v: "y", w: "q" }, nyc: { a: "b" } }), { pgh: { x: "y", w: "q" }, nyc: { a: "b" } });
 });
 
 test("one name in two far cities is two places, at two corners of one city it is one", () => {

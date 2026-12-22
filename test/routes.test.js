@@ -12,6 +12,7 @@ test("pageFromHash lands linked pages and old links on a real page", () => {
   assert.equal(pageFromHash("#place/al:pittsburgh:x"), "place");
   assert.equal(pageFromHash("#nowhere/x"), "map");
   assert.equal(pageFromHash(""), "map");
+  for (const name of ["constructor", "toString", "__proto__"]) assert.equal(pageFromHash(`#${name}`), "map");
 });
 
 test("targetHash and hashTarget round-trip ids with any characters", () => {

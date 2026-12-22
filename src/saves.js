@@ -58,6 +58,13 @@ export function saveToPlan(save, planDate = '', now = new Date()) {
   return validateOuting({...save, status: 'planned', planDate, updatedAt: stampOf(now)});
 }
 
+// A plan that began as a save, called off: the save as it was, day gone.
+export const beganAsSave = plan => plan?.status === 'planned' && !!plan.source;
+export function planToSave(plan, now = new Date()) {
+  if (!beganAsSave(plan)) throw Error('Only a plan made from a save can go back to one.');
+  return validateOuting({...plan, status: 'saved', planDate: '', visitDate: '', updatedAt: stampOf(now)});
+}
+
 // Last day it is worth doing: an explicit end date wins over the event date.
 export const lastDay = save => save?.source?.expiresAt || save?.source?.eventDate || '';
 

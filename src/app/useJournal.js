@@ -3,8 +3,13 @@ import { blankLibrary } from "../model";
 
 // The saved (or demo) journal, its drafts, and keeping both fresh across tabs.
 export default function useJournal(store, account) {
-  const [drafts,setDrafts]=useState([]),[draftError,setDraftError]=useState('');
-  async function refreshDrafts(){try{setDrafts(await store.readDrafts());setDraftError('');}catch(e){setDraftError(e.message);}}
+  const [drafts,setDrafts]=useState([]),[draftError,setDraftError]=useState(''),[unread,setUnread]=useState(0);
+  async function refreshDrafts(){try{const {drafts,unread}=await store.readDrafts();setDrafts(drafts);setUnread(unread);setDraftError(unread?`${unread===1?'An unfinished visit or plan':`${unread} unfinished visits or plans`} could not be read. Your journal is unchanged.`:'');}catch(e){setDraftError(e.message);}}
+  // The drafts of a record that is gone go with it: they could never be saved.
+  async function dropDrafts(outing){
+    try{for(const d of (await store.readDrafts()).drafts)if(!d.isNew&&d.outing.id===outing.id&&d.outing.status===outing.status)await store.deleteDraft(d.id,d.savedAt);}catch{/* One left behind still has its Discard. */}
+    await refreshDrafts();
+  }
   const [savedLibrary, setSavedLibrary] = useState(blankLibrary),
     [demoLibrary, setDemoLibrary] = useState(blankLibrary),
     [demoMode, setDemoMode] = useState(false),
@@ -73,7 +78,7 @@ export default function useJournal(store, account) {
     const next = await store.erase(expected);
     ++loadVersion.current;
     setSavedLibrary(next); libraryRef.current = next;
-    setDrafts([]); setRetainedOriginal(null); setRecovery(null); setReady(true); setStorageError('');
+    setDrafts([]); setUnread(0); setDraftError(''); setRetainedOriginal(null); setRecovery(null); setReady(true); setStorageError('');
   }
   async function recover(outings, expected) {
     ++loadVersion.current;
@@ -87,7 +92,7 @@ export default function useJournal(store, account) {
   }
   return {
     recovery, retainedOriginal, recover, erase,
-    drafts, draftError, setDraftError, refreshDrafts,
+    drafts, unread, draftError, setDraftError, refreshDrafts, dropDrafts,
     library, libraryRef, setDemoLibrary, demoMode, setDemoMode,
     ready, canEdit, storageError, setStorageError, load, commit,
   };

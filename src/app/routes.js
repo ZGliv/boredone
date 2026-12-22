@@ -9,7 +9,7 @@ const OLD = { find: "map", board: "list", passport: "you", plans: "journal", mem
 // the List, a save on Saved, a visit in the Journal).
 export function pageFromHash(hash = location.hash) {
   const value = hash.slice(1).split("/")[0];
-  return PAGES.includes(value) ? value : OLD[value] || "map";
+  return PAGES.includes(value) ? value : Object.hasOwn(OLD, value) ? OLD[value] : "map";
 }
 export function hashTarget(hash = location.hash) {
   const [, id = ""] = hash.slice(1).split(/\/(.*)/s);

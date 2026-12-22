@@ -23,7 +23,16 @@ function setup(){
  return {owner,other,records,erased,calls,events,storage,fetch,client,setCurrent:v=>current=v,setComplete:v=>complete=v,setFail:v=>failStart=v,setWrong:v=>wrongReceipt=v};
 }
 test('explicit removal persists intent before HTTP work and erases only after confirmation',async()=>{
- const p=setup();try{await assert.rejects(()=>p.client.start(p.owner,'yes'));assert.equal(p.records.size,0);const result=await p.client.start(p.owner,'DELETE');assert.equal(result.phase,'removed');assert.deepEqual(p.calls.map(c=>c.action),['start','continue']);assert.deepEqual(p.erased,[p.owner]);assert.deepEqual(p.events.map(e=>e.phase),['requested','pending','pending','removed']);}finally{p.client.close();}
+ const p=setup();try{await assert.rejects(()=>p.client.start(p.owner,'yes'));assert.equal(p.records.size,0);const result=await p.client.start(p.owner,'DELETE');assert.equal(result.phase,'removed');assert.deepEqual(p.calls.map(c=>c.action),['status','start','continue']);assert.deepEqual(p.erased,[p.owner]);assert.deepEqual(p.events.map(e=>e.phase),['requested','pending','pending','removed']);}finally{p.client.close();}
+});
+test('a service that is down or not set up leaves the account as it was',async()=>{
+ const p=setup();
+ for(const answer of [async()=>Response.json({error:'not_configured'},{status:503}),async()=>{throw new TypeError('offline');}]){
+  const client=createAccountRemoval({storage:p.storage,fetch:answer,getSession:async()=>({user:{id:p.owner},access_token:'fixture'}),onChange:r=>p.events.push(r)});
+  try{await assert.rejects(()=>client.start(p.owner,'DELETE'),/device copy is still here/);}finally{client.close();}
+  assert.equal(p.records.size,0);assert.deepEqual(p.events,[]);
+ }
+ p.client.close();
 });
 test('wrong-account session never freezes or removes the requested journal',async()=>{
  const p=setup();p.setCurrent(p.other);try{await assert.rejects(()=>p.client.start(p.owner,'DELETE'),{code:'sign_in_required'});assert.equal(p.records.size,0);assert.equal(p.calls.length,0);}finally{p.client.close();}

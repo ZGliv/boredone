@@ -14,7 +14,7 @@ import { awayText, usesMiles } from "../map/homeText.js";
 import { placeLine } from "./placeText.js";
 import { photoCredit } from "./placePhotos.js";
 import { validArticleUrl } from "./worldImagery.js";
-import { loadDirectory, loadTowns, availableTowns, searchCityDirectories, nearbyCities, surpriseCities, cityLocationLabel, SMALL_TOWN_DOWNLOAD_MB } from "./worldCities.js";
+import { loadDirectory, loadTowns, availableTowns, findCities, cityFromList, nearbyCities, surpriseCities, cityLocationLabel, SMALL_TOWN_DOWNLOAD_MB } from "./worldCities.js";
 import { albumPlaces, albumRowFor, stampVisits } from "../album/album.js";
 import { cityOfVisit } from "../album/cities.js";
 import { loadAlbum } from "../album/albumData.js";
@@ -57,7 +57,7 @@ export default function CityPanel({ onClose, scope, setScope, filter = NO_FILTER
   const current = cities.find((city) => city.id === cityId), miles = usesMiles(current, album.index);
   const searching = query.trim().length >= 2;
   const nearby = useMemo(() => (more === "around" ? nearbyCities([rows, towns], current?.center) : []), [more, rows, towns, current?.center]);
-  const results = useMemo(() => (searching && (rows || towns) ? searchCityDirectories([rows, towns], query) : []), [rows, towns, query, searching]);
+  const results = useMemo(() => (searching && (rows || towns) ? findCities([rows, towns], album.index, query) : []), [rows, towns, album.index, query, searching]);
   const found = useMemo(() => (searching ? searchPlaces(places, query, 6) : []), [places, query, searching]);
 
   // A city: how much of its list you have done, with the first of those places
@@ -126,7 +126,7 @@ export default function CityPanel({ onClose, scope, setScope, filter = NO_FILTER
 // What the map shows, one question to a line: your list or everything, and of
 // everything, how wide, which kinds, and how you stand with it.
 function Filters({ choice, filters, scope, setScope, filter, setFilter, onDone }) {
-  const { places, states, cityId, setCityId } = useApp(), [asked, setAsked] = useState("");
+  const { places, states, ready, cityId, setCityId } = useApp(), [asked, setAsked] = useState("");
   const counts = useMemo(() => filterCounts(places, states, filter), [places, states, filter]);
   const shown = useMemo(() => filterPlaces(places, states, filter).length, [places, states, filter]);
   // Only the kinds this city has.
@@ -141,7 +141,7 @@ function Filters({ choice, filters, scope, setScope, filter, setFilter, onDone }
       {AREAS.some((area) => area.id === cityId) && question("area", "Area", AREAS.map(({ id, label }) => ({ value: id, label })), cityId, setCityId)}
       {question("kind", "Kind", [{ value: "", label: "Anything" }, ...kinds.map(({ id, label }) => ({ value: id, label, count: counts.kinds[id], disabled: !counts.kinds[id] && !filter.kinds.includes(id) }))],
         filter.kinds.length ? filter.kinds : [""], toggle, { answer: kinds.filter((kind) => filter.kinds.includes(kind.id)).map((kind) => kind.label).join(", ") || "Anything" })}
-      {question("state", "Which", STATE_FILTERS.map(({ id, label }) => ({ value: id, label, count: counts.states[id] })), filter.state, (state) => setFilter({ ...filter, state }))}
+      {question("state", "Which", STATE_FILTERS.map(({ id, label }) => ({ value: id, label, count: ready || id === "all" ? counts.states[id] : null })), filter.state, (state) => setFilter({ ...filter, state }))}
       <Button className="city-show" disabled={!shown} onClick={onDone}>{shown ? `Show ${showing(shown, filter)}` : "Nothing like that here"}</Button>
     </>}
   </>;
@@ -172,7 +172,7 @@ function useYourCities() {
   };
   const all = useMemo(() => {
     const listed = new Set(cities.map((city) => albumRowFor(city, album.index)?.[0]));
-    const others = [...been.values()].filter((row) => !listed.has(row[0])).map((row) => ({ id: `geonames-${row[7]}`, name: row[1], detail: [row[2], row[3]].filter(Boolean).join(", "), center: { lat: row[4], lng: row[5] }, radiusKm: 3, nearby: true }));
+    const others = [...been.values()].filter((row) => !listed.has(row[0])).map((row) => cityFromList(row, album.index));
     const rank = (city) => (city.id === cityId ? Infinity : tally(city)?.done || 0);
     // Pittsburgh and its suburbs are one city with two rings ("Area" above).
     const own = cities.filter((city) => !AREAS.some((area) => area.id === city.id) || city.id === (AREAS.some((area) => area.id === cityId) ? cityId : AREAS[0].id));

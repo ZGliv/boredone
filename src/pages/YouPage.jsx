@@ -15,7 +15,7 @@ const TOP = 10, FIRST_SAVED = 4;
 const visits = (n) => (n ? `${n} ${n === 1 ? "visit" : "visits"}` : "No visits yet");
 
 export default function YouPage() {
-  const { account, outings, done, saves, plans, ranks, places, placeById, navigate, openPlace } = useApp();
+  const { account, outings, done, saves, plans, ranks, places, placeById, ready, navigate, openPlace } = useApp();
   const { towns, settled } = useTowns(), been = towns.filter((t) => t.places.length);
   const drawn = useMemo(() => new Map(towns.flatMap((t) => t.places.map((p) => [p.id, p]))), [towns]);
   const townOf = useMemo(() => new Map(towns.flatMap((t) => t.visitIds.map((id) => [id, t.name]))), [towns]);
@@ -25,7 +25,7 @@ export default function YouPage() {
   const placed = saves.filter((s) => s.place);
 
   return (
-    <div className="map-page">
+    <div className="map-page you-page">
       <h1 className="sr-only">You</h1>
       <CityMaps towns={towns} />
       <Word side="right" over className="map-page-back" onClick={() => navigate("map")}>Map</Word>
@@ -60,8 +60,8 @@ export default function YouPage() {
         {done.length > 0 && !groups.food.length && !groups.go.length && <p className="you-start">Say how a place was when you add a visit, and your ranking starts here.</p>}
 
         <nav className="you-more" aria-label="More">
-          {[["pile", "Saved", saves.length ? `${saves.length} ${saves.length === 1 ? "place" : "places"}` : "Nothing yet"],
-            ["journal", "Journal", [visits(done.length), plans.length > 0 && `${plans.length} planned`].filter(Boolean).join(", ")],
+          {[["pile", "Saved", saves.length ? `${saves.length} ${saves.length === 1 ? "place" : "places"}` : ready ? "Nothing yet" : ""],
+            ["journal", "Journal", [(ready || done.length > 0) && visits(done.length), plans.length > 0 && `${plans.length} planned`].filter(Boolean).join(", ")],
             ["settings", "Settings", account ? "Backup and account" : "Backup"]].map(([page, name, fact]) => (
             <button key={page} type="button" className="choice-line" onClick={() => navigate(page)}><b className="set">{name}</b><span>{fact}</span></button>
           ))}

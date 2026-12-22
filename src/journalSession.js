@@ -37,7 +37,7 @@ export function createJournalSession({url,publishableKey,onChange,auth:providedA
       if(marker.phase==='removed'){
         if(hint.read()?.owner===owner)hint.forget();
         current=null;authGeneration++;clearScope();
-        emit({key:'guest',owner:null,store:null,user:null,phase:'local',error:'',lastSyncedAt:null,localOnly:false,removal:null,removalNotice:'Account removed. Your guest saves are still on this device.'});
+        emit({key:'guest',owner:null,store:null,user:null,phase:'local',error:'',lastSyncedAt:null,localOnly:false,removal:null,removalNotice:'Account removed. What you kept on this device before signing in is still here.'});
       }else emit({key:`account:${owner}:removal`,removal:marker,phase:'account-removing',lastSyncedAt:null});
     }
     await refreshPending();return marker;
@@ -45,7 +45,10 @@ export function createJournalSession({url,publishableKey,onChange,auth:providedA
   async function beginRemoval(confirmation){
     const s=scope;if(!s)throw Error('Sign in to the account you want to remove.');
     emit({removalBusyOwner:s.owner,error:''});
-    try{return await removalClient.start(s.owner,confirmation);}catch(e){if(alive(s))emit({error:e.message});throw e;}finally{await refreshRemoval(s.owner);if(state.removalBusyOwner===s.owner)emit({removalBusyOwner:null});}
+    try{return await removalClient.start(s.owner,confirmation);}catch(e){
+      // Not begun, so the account is as it was: only the caller has news of it.
+      if(alive(s)&&s.halted)emit({error:e.message});throw e;
+    }finally{await refreshRemoval(s.owner);if(state.removalBusyOwner===s.owner)emit({removalBusyOwner:null});}
   }
   async function resumeRemoval(){
     const s=scope;if(!s)throw Error('Sign in to the same account to continue removal.');
@@ -54,7 +57,7 @@ export function createJournalSession({url,publishableKey,onChange,auth:providedA
   }
   async function checkRemovals(){
     const result=await removalClient.check();await refreshPending();
-    emit({removalNotice:result.remaining?`${result.remaining} removal ${result.remaining===1?'request is':'requests are'} not yet confirmed. Sign in to the same account to continue.`:'Account removal confirmed. Guest saves are unchanged.'});return result;
+    emit({removalNotice:result.remaining?`${result.remaining} removal ${result.remaining===1?'request is':'requests are'} not yet confirmed. Sign in to the same account to continue.`:'Account removal confirmed. What you kept on this device before signing in is unchanged.'});return result;
   }
   function clearScope(){clearTimeout(timer);scope?.worker.stop();scope?.cloud.close();scope?.journal.close();scope?.channel?.close();scope=null;}
   function schedule(delay=100,reset=true){

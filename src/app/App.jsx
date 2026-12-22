@@ -1,6 +1,7 @@
 import React, { Component, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { stampEffect } from "../album/album.js";
-import { readRanks, writeRanks } from "../album/albumData.js";
+import { readRanks, watchRanks, writeRanks } from "../album/albumData.js";
+import { mergeRanks } from "../album/ranks.js";
 import useAlbum from "../album/useAlbum";
 import Editor from "../Editor";
 import { memoryOptions } from "../memoryFilters";
@@ -14,6 +15,7 @@ import Went from "../went/Went";
 import JournalPage from "../pages/JournalPage";
 import SettingsPage from "../pages/SettingsPage";
 import { ConfirmProvider, ToastProvider, Word, useConfirm, useToast } from "../ui";
+import { leaveSteps } from "../ui/useBackStep.js";
 import { AppContext } from "./AppContext";
 import ImportDialog from "./ImportDialog";
 import { guestStore } from "./guestStore";
@@ -55,38 +57,50 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   const city = useCityData();
   const album = useAlbum(city, outings);
   const [ranks, setRanks] = useState(readRanks);
+  const rerank = useCallback((change) => setRanks((now) => { const next = change(now); writeRanks(next); return next; }), []);
+  useEffect(() => watchRanks(() => setRanks(readRanks())), []);
   const [page, setPage] = useState(pageFromHash);
   const [editor, setEditor] = useState(null);
+  // News is about what came before: it would lie over the form's own slab.
+  useEffect(() => { if (editor) toast(null); }, [editor]);
   useEffect(() => {
-    const sync = () => { const next = pageFromHash(); setPage(next); if (next === "place") setPlaceId(hashTarget()); };
+    const sync = () => {
+      const next = pageFromHash();
+      if (next === "place") { under.current = history.state?.over || under.current; setPlaceId(hashTarget()); }
+      setPage(next);
+    };
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
-  const navigate = useCallback((next) => {
-    // A form's own step in the history (useOutingForm) is used up by leaving it.
-    if (history.state?.form) { history.replaceState(null, "", `#${next}`); window.dispatchEvent(new Event("hashchange")); }
-    else if (location.hash !== `#${next}`) location.hash = next;
-    setPage(pageFromHash(`#${next}`));
+  // Whatever is open over the page closes first. Going to the page you are on,
+  // or in place of this one (instead), adds nothing for Back to step through.
+  const navigate = useCallback((next, instead = false) => leaveSteps(() => {
+    const to = pageFromHash(`#${next}`);
+    if (instead || pageFromHash() === to) { history.replaceState(null, "", `#${next}`); window.dispatchEvent(new Event("hashchange")); }
+    else location.hash = next;
+    setPage(to);
     window.scrollTo(0, 0);
-  }, []);
-  // A place's page opens over the page you were on, which stays as it was.
-  const [placeId, setPlaceId] = useState(() => (pageFromHash() === "place" ? hashTarget() : "")), opened = useRef(null), depth = useRef(0);
-  const under = useRef(page === "place" ? "map" : page);
+  }), []);
+  // A place's page opens over the page you were on, which stays as it was. Its
+  // step in the history says which that is (over); a link straight to it has none.
+  const [placeId, setPlaceId] = useState(() => (pageFromHash() === "place" ? hashTarget() : "")), opened = useRef(null);
+  const under = useRef(page === "place" ? history.state?.over || "map" : page);
   if (page !== "place") under.current = page;
-  useEffect(() => { if (page !== "place") depth.current = 0; }, [page]);
-  const openPlace = useCallback((place) => { opened.current = place; depth.current += 1; location.hash = targetHash("place", place.id); setPlaceId(place.id); setPage("place"); }, []);
-  const closePlace = useCallback(() => { if (depth.current) history.back(); else navigate(under.current); }, [navigate]);
+  const openPlace = useCallback((place) => leaveSteps(() => { opened.current = place; history.pushState({ over: under.current }, "", `#${targetHash("place", place.id)}`); setPlaceId(place.id); setPage("place"); }), []);
+  const closePlace = useCallback(() => leaveSteps(() => { if (history.state?.over) history.back(); else navigate(under.current, true); }), [navigate]);
   // One you saved or went to elsewhere is not among the open city's places.
   const openPlaceRecord = placeId ? album.placeById.get(placeId) || (opened.current?.id === placeId ? opened.current : null) || outings.find((o) => o.place?.id === placeId)?.place || null : null;
   // After a new visit: the map, on the place, now green, and the new count.
   const visited = (outing) => {
     const effect = stampEffect(album.stamps, journal.libraryRef.current.outings, outing);
-    toast(effect ? `${effect.done} of ${effect.total} in ${album.name}` : "In your journal", { adds: true, ms: 6000 });
-    const id = effect?.stamp.id || outing.place.id;
-    navigate(album.placeById.has(id) ? targetHash("map", id) : "map");
+    const id = effect?.stamp.id || outing.place.id, onMap = album.placeById.has(id);
+    // The map adds this to the place it opens on. With none to open on, it names its own.
+    toast(effect ? `${effect.done} of ${effect.total} in ${album.name}` : onMap ? "In your journal" : `${outing.place.name} is in your journal`, { adds: onMap, ms: 6000 });
+    navigate(onMap ? targetHash("map", id) : "map");
   };
   const actions = useOutingActions({ journal, account, setEditor, toast, confirm, visited });
-  const backup = useBackup({ store, account, journal, setMessage: toast });
+  const backup = useBackup({ store, account, journal, setMessage: toast, order: { ranks, swaps: album.swaps },
+    addOrder: (kept, ids) => { rerank((now) => mergeRanks(now, kept.ranks, ids)); album.addSwaps(kept.swaps); } });
   const saves = useMemo(() => outings.filter((o) => o.status === "saved").sort((a, b) => (b.source?.savedAt || b.createdAt).localeCompare(a.source?.savedAt || a.createdAt)), [outings]);
   const plans = useMemo(() => sortPlans(outings), [outings]);
   const done = useMemo(() => sortMemories(outings), [outings]);
@@ -97,30 +111,48 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
     searchArea:city.searchArea,areaStatus:city.areaStatus,areaMessage:city.areaMessage,photoStatus:city.photoStatus,retryPhotos:city.retryPhotos,
     places: album.places, placeById: album.placeById, states: album.states, album, ranks,
     // Rank order and swapped places go with "Delete everything".
-    forgetAlbums: () => { setRanks({}); writeRanks({}); album.forgetSwaps(); },
+    forgetAlbums: () => { rerank(() => ({})); album.forgetSwaps(); },
     outings, saves, plans, done, ready, canEdit, drafts,
     actions: { put: actions.put, remove: actions.remove, addPlan: actions.addPlan, saveVisit: actions.saveVisit, visit: actions.visit, edit: actions.edit, manual: actions.manual, openEditor: setEditor },
     toast, confirm, account, backup, store, journal,
   };
-  const Page = PAGES[under.current], overlaid = page === "place";
+  const Page = PAGES[under.current], overlaid = page === "place", name = NAMES[under.current];
+  const title = overlaid ? openPlaceRecord?.name || "" : page === "map" ? "" : name;
+  useEffect(() => { document.title = title ? `${title}, Boredone` : "Boredone"; }, [title]);
+  // What you pressed went with the old page: focus goes to the new one, unless
+  // something on it (a sheet, a visit, what opened a place) has taken it.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    const timer = setTimeout(() => { if (document.activeElement === document.body) document.getElementById("main")?.focus({ preventScroll: true }); });
+    return () => clearTimeout(timer);
+  }, [page]);
+  // How far down the error bar reaches, so nothing starts under it (shell.css).
+  const shell = useRef(null), watch = useRef(null);
+  const bar = useCallback((el) => {
+    watch.current?.disconnect();
+    if (!el) { shell.current?.style.removeProperty("--alert"); return; }
+    watch.current = new ResizeObserver(() => shell.current?.style.setProperty("--alert", `${el.offsetHeight}px`));
+    watch.current.observe(el);
+  }, []);
   return (
     <AppContext.Provider value={value}>
-      <div className={`shell shell-${under.current}`}>
+      <div ref={shell} className={`shell shell-${under.current}`}>
         {(accountError || storageError) && (
-          <div className="shell-alert" role="alert">
+          <div ref={bar} className="shell-alert" role="alert">
             <span>{accountError || (page === "settings" ? storageError.replace(/ Open Settings[^.]*\./, "") : storageError)}</span>
             {journal.recovery && page !== 'settings' && <button type="button" onClick={() => navigate('settings')}>Recover</button>}
             {storageError && <button type="button" onClick={() => { setStorageError(""); load(); }}>Reload</button>}
           </div>
         )}
-        <main className="page" id="main" inert={overlaid ? "" : undefined}><Boundary key={under.current}><Page /></Boundary></main>
-        {overlaid && <Boundary key={placeId}><PlacePage place={openPlaceRecord} back={NAMES[under.current]} loading={!ready || album.status === "loading" || city.status === "loading"} onClose={closePlace} /></Boundary>}
+        <main className="page" id="main" tabIndex={-1} aria-label={name} inert={overlaid ? "" : undefined}><Boundary key={under.current}><Page /></Boundary></main>
+        {overlaid && <Boundary key={placeId}><PlacePage place={openPlaceRecord} back={name} loading={!ready || album.status === "loading" || city.status === "loading"} onClose={closePlace} /></Boundary>}
       </div>
       {editor && (() => {
         const Screen = editor.outing.status === "visited" ? Went : Editor;
         return <Boundary key={editor.outing.id}><Screen draftStore={store} validate={store.validateOuting} preserveDate={!!account?.owner} syncEnabled={!!account?.owner}
           {...editor} onClose={() => setEditor(null)} onSave={actions.saveOuting} onDelete={editor.isNew ? null : actions.remove} draftsEnabled onDraftsChanged={journal.refreshDrafts}
-          people={memoryOptions(outings).people} ranks={ranks} onRanks={(next) => { setRanks(next); writeRanks(next); }} /></Boundary>;
+          people={memoryOptions(outings).people} ranks={ranks} onRanks={rerank} /></Boundary>;
       })()}
       {backup.importing && <ImportDialog account={account} importing={backup.importing} importBusy={backup.importBusy} storageError={storageError} onClose={() => !backup.importBusy && backup.setImporting(null)} onExport={backup.exportJournal} onExportOriginal={backup.exportOriginal} onRestore={backup.restore} />}
     </AppContext.Provider>

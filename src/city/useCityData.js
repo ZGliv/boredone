@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CITY_PACKS, DEFAULT_CITY, packById } from "./packs.js";
 import { cityFromPack, enrichPlaces } from "./cityPlaces.js";
-import { downloadCity, mergeArea, rememberGuide, savedCities, savedGuide, withGuideAvailability, MAX_GUIDE_PLACES, MAX_GUIDE_AREAS, withinCityArea } from "./worldCities.js";
+import { downloadCity, mergeArea, rememberGuide, savedCities, savedGuide, validCity, withGuideAvailability, MAX_GUIDE_PLACES, MAX_GUIDE_AREAS, withinCityArea } from "./worldCities.js";
 import { attachImagery, fetchImagery, withGuidePhotos } from './worldImagery.js';
-const KEY = "boredone.city", loaded = new Map(), EMPTY = [];
+// The id of the open city, and beside it the city itself: a guide that has not
+// downloaded yet leaves nothing else to open it by.
+const KEY = "boredone.city", CHOICE = "boredone.city.choice", loaded = new Map(), EMPTY = [];
+export function storedChoice() {
+  try { const city = JSON.parse(localStorage.getItem(CHOICE)); return validCity(city) && city.id === localStorage.getItem(KEY) ? city : null; } catch { return null; }
+}
 function storedCity() {
-  try { const id = localStorage.getItem(KEY); return packById(id) || savedGuide(id) ? id : DEFAULT_CITY; } catch { return DEFAULT_CITY; }
+  try { const id = localStorage.getItem(KEY); return packById(id) || savedGuide(id) || storedChoice() ? id : DEFAULT_CITY; } catch { return DEFAULT_CITY; }
 }
 export function prepareGuide(guide, persisted = true) {
   const {board,places}=cityFromPack(guide);
@@ -34,7 +39,7 @@ export function loadCity(id, { city, signal, refresh = false } = {}) {
 export default function useCityData() {
   const [cityId,setCityIdState]=useState(storedCity),[attempt,setAttempt]=useState(0);
   const [cachedCities,setCachedCities]=useState(savedCities);
-  const [worldCities,setWorldCities]=useState(()=>cachedCities);
+  const [worldCities,setWorldCities]=useState(()=>{const choice=storedChoice();return choice&&!cachedCities.some(city=>city.id===choice.id)?[choice,...cachedCities]:cachedCities;});
   const [data,setData]=useState({id:null,status:'loading',error:''});
   const [areaStatus,setAreaStatus]=useState('idle'),[areaMessage,setAreaMessage]=useState('');
   const [photoStatus,setPhotoStatus]=useState('idle');
@@ -88,7 +93,7 @@ export default function useCityData() {
     const choice=packById(id)||worldCities.find(city=>city.id===id)||(typeof value==='object'&&value);
     if(!choice)return;
     if(!packById(id))setWorldCities(previous=>[choice,...previous.filter(city=>city.id!==id)].slice(0,12));
-    setAttempt(0);try{localStorage.setItem(KEY,id);}catch{}
+    setAttempt(0);try{localStorage.setItem(KEY,id);if(!packById(id)){const {name,detail,center,radiusKm}=choice;localStorage.setItem(CHOICE,JSON.stringify({id,name,detail,center,radiusKm,nearby:true}));}}catch{}
     setCityIdState(id);
   }
   async function searchArea(center) {

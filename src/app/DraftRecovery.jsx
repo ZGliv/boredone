@@ -4,15 +4,20 @@ import Shape from "../shapes/Shape";
 import { Row, Word, useConfirm } from "../ui";
 
 // Unfinished editor drafts saved on this device, shown in the Journal.
-export default function DraftRecovery({ store, drafts, draftError, setDraftError, refreshDrafts, canEdit, setEditor }) {
+export default function DraftRecovery({ store, drafts, unread, draftError, setDraftError, refreshDrafts, canEdit, setEditor }) {
   const confirm = useConfirm();
   async function discard(draft) {
     if (!(await confirm("Discard this draft?", { action: "Discard" }))) return;
     try { await store.deleteDraft(draft.id, draft.savedAt); refreshDrafts(); } catch (e) { setDraftError(e.message); }
   }
+  async function discardUnread() {
+    if (!(await confirm(`Discard ${unread === 1 ? "the one" : `the ${unread}`} that could not be read?`, { action: "Discard", detail: "There is no undo." }))) return;
+    try { await store.deleteUnreadDrafts(); refreshDrafts(); } catch (e) { setDraftError(e.message); }
+  }
   return (
     <>
       {draftError && <p className="page-error" role="alert">{draftError}</p>}
+      {unread > 0 && <Word side="left" className="under-slab" disabled={!canEdit} onClick={discardUnread}>{unread === 1 ? "Discard it" : "Discard them"}</Word>}
       {drafts.length > 0 && (
         <section>
           <h2 className="t-caps">Unfinished</h2>

@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { sheetDragAction } from "../sheetGesture.js";
+import useBackStep from "./useBackStep.js";
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 // Open sheets, oldest first. Escape and Tab belong to the top one only, so a
@@ -8,7 +9,7 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
 const open = [];
 
 // A slab over the foot of the screen. Goes away with its word "Close", Escape,
-// a press outside it, or a swipe down on its top edge.
+// Back, a press outside it, or a swipe down on its top edge.
 // Focus is trapped and returns to the opener on close.
 // Render it only while open: {place && <Sheet onClose={...}>}.
 // children may be a function of close, for buttons that end the sheet.
@@ -22,7 +23,8 @@ export default function Sheet({ title, label, onClose, canDismiss = true, plain 
   const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
   const [offset, setOffset] = useState(0), [leaving, setLeaving] = useState(false);
   const titleId = useId();
-  const close = () => { if (canDismiss) setLeaving(true); };
+  const close = () => { if (!canDismiss) return false; setLeaving(true); };
+  useBackStep(close);
 
   useLayoutEffect(() => {
     (sheet.current.querySelector("[data-autofocus]") || sheet.current).focus({ preventScroll: true });

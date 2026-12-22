@@ -53,7 +53,7 @@ export function attachImagery(guide, result) {
     imagesAt:result.fetchedAt,imagesPartial:!!result.partial};
 }
 export async function fetchImagery(city, area, {signal,fetcher=fetch,cover=true,retryPartial=false}={}) {
-  const params=new URLSearchParams({lat:area.center.lat,lng:area.center.lng,cityLat:city.center.lat,cityLng:city.center.lng,radius:area.radius,category:'all',city:city.name,country:city.detail?.split(', ').at(-1)||'',cover:cover?'1':'0',geonames:/^geonames-\d+$/.test(city.id||'')?city.id.slice(9):''});
+  const params=new URLSearchParams({lat:area.center.lat,lng:area.center.lng,cityLat:city.center.lat,cityLng:city.center.lng,radius:area.radius,category:'all',city:city.name,country:city.detail?.match(/(^|, )([A-Z]{2})$/)?.[2]||'',cover:cover?'1':'0',geonames:/^geonames-\d+$/.test(city.id||'')?city.id.slice(9):''});
   if(retryPartial)params.set('retry','1');
   const response=await fetcher(`/api/place-images?${params}`,{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(26000)]):AbortSignal.timeout(26000)});
   if(!response.ok)throw Error('Photos are unavailable right now.');

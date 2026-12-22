@@ -246,6 +246,25 @@ export async function resizePhoto(file) {
   }
 }
 
+// Each draft is read on its own, so one that cannot be read never hides the
+// others; unread says how many there were. Newest first.
+export function readableDrafts(rows,options) {
+  const drafts=rows.flatMap(row=>{try{return [validateDraft(row,options)];}catch{return [];}}).sort((a,b)=>b.savedAt.localeCompare(a.savedAt));
+  return {drafts,unread:rows.length-drafts.length};
+}
+// Deletes those that cannot be read, and only those, from a store of drafts.
+export function dropUnread(store,range,options) {
+  const req=store.openCursor(range);
+  req.onsuccess=()=>{const row=req.result;if(!row)return;if(readableDrafts([row.value],options).unread)row.delete();row.continue();};
+}
+export async function deleteUnreadDrafts() {
+  const db=await openDb();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction('library','readwrite');
+    dropUnread(tx.objectStore('library'),IDBKeyRange.bound(DRAFT_PREFIX,DRAFT_PREFIX+'\uffff'));
+    tx.oncomplete=()=>resolve();tx.onabort=()=>reject(Error('Draft not discarded'));
+  });
+}
 // Drafts share the existing database, but never replace the committed library.
 export async function readDrafts() {
   const db=await openDb();
@@ -253,7 +272,7 @@ export async function readDrafts() {
     const tx=db.transaction('library','readonly');
     const req=tx.objectStore('library').getAll(IDBKeyRange.bound(DRAFT_PREFIX,DRAFT_PREFIX+'\uffff'));
     let records;
-    req.onsuccess=()=>{try{records=req.result.map(validateDraft).sort((a,b)=>b.savedAt.localeCompare(a.savedAt));}catch(e){reject(e);}};
+    req.onsuccess=()=>{records=readableDrafts(req.result);};
     tx.oncomplete=()=>resolve(records);
     tx.onabort=()=>reject(Error('Drafts didn’t load'));
   });
@@ -265,9 +284,9 @@ export async function writeDraft(record) {
     let error;
     const req=store.getAll(IDBKeyRange.bound(DRAFT_PREFIX,DRAFT_PREFIX+'\uffff'));
     req.onsuccess=()=>{
-      const existing=req.result.find(r=>r.id===safe.id);
+      const existing=req.result.find(r=>r?.id===safe.id);
       if(existing && existing.savedAt!==record.previousSavedAt){error=Error('Changed in another tab');tx.abort();return;}
-      const others=req.result.filter(r=>r.id!==safe.id);
+      const others=req.result.filter(r=>r?.id!==safe.id);
       if(others.length>=10 || new Blob([JSON.stringify([...others,safe])]).size>MAX_BACKUP_BYTES){error=Error('10 drafts max');tx.abort();return;}
       store.put(safe,DRAFT_PREFIX+safe.id);
     };

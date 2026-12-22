@@ -1,13 +1,17 @@
 /* App shell: the map is home and full-bleed; every other page lies over it
    as a page of land with its own way back, "Map", in the top corner. */
 .shell { min-height: 100dvh; }
-.page { position: relative; }
+.page { position: relative; outline: none; }
 .shell-map .page { position: fixed; inset: 0; }
 .shell:not(.shell-map) .page { max-width: 640px; min-height: 100dvh; margin: 0 auto; padding: var(--safe-top) var(--gutter) calc(var(--safe-bottom) + var(--s7)); }
 
 .shell-alert { position: sticky; top: 0; z-index: 35; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: calc(var(--safe-top) + var(--s2)) var(--gutter) var(--s2); background: var(--blue); color: var(--on-blue); font-size: 15px; font-weight: 600; }
+.shell-alert span { flex: 1; }
 .shell-alert button { min-height: var(--touch); padding: 0; border: 0; border-bottom: var(--rule) solid currentColor; background: none; color: inherit; font: 800 21px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; cursor: pointer; }
 .shell-map .shell-alert { position: fixed; left: 0; right: 0; z-index: 35; }
+/* While it is there, everything starts under it, and it alone clears the notch. */
+.shell-map .page, .shell > .place { top: var(--alert, 0px); }
+.shell:has(> .shell-alert) :is(.page, .place) { --safe-top: 0px; }
 
 /* A page's head: its name, and beside its first line the word that takes you
    back, on a line from the right edge. .page has already cleared the notch. */

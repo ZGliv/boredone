@@ -40,7 +40,7 @@ section > .lines:first-child { margin-top: 14px; }
 @media (min-width: 900px) {
   .shell:not(.shell-map) .page:has(.map-page) { padding: 0; }
   .map-page { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); }
-  .map-page-map { position: sticky; top: 0; height: 100dvh; margin: 0; padding: 0; }
+  .map-page-map { position: sticky; top: var(--alert, 0px); height: calc(100dvh - var(--alert, 0px)); margin: 0; padding: 0; }
   .map-page-side { --gutter: 40px; min-width: 0; padding: 60px var(--gutter) var(--s7); }
   .side-page .map-page-side { padding-top: 0; }
 }
