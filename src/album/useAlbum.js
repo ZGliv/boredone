@@ -47,7 +47,8 @@ export default function useAlbum(city, outings) {
     setSwaps(all); writeSwaps(all);
   }
   return {
-    id: id || `near:${city.cityId}`, name: row?.[1] || city.city?.name || "", guide: album?.guide || "", center: row ? { lat: row[4], lng: row[5] } : null,
+    forgetSwaps: () => { setSwaps({}); writeSwaps({}); },
+    id: id || `near:${city.cityId}`, name: row?.[1] || city.city?.name || "", guide: album?.guide || "", source: album?.source || "", center: row ? { lat: row[4], lng: row[5] } : null,
     index, status, stamps, visits, places, placeById, states, swaps,
     retry: () => { setAttempt((n) => n + 1); if (city.status === "error") city.retry(); },
     // Takes a stamp off the list for the next spare. Returns the new place's

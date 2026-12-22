@@ -8,7 +8,8 @@
 //   node --env-file=.env.local scripts/albums/curate.mjs <work dir> collect  (when the batch has ended)
 //   node scripts/albums/curate.mjs <work dir> write                          (-> public/albums/)
 //
-// <work dir> holds candidates.jsonl and coords.json (extract.py, locate.py).
+// <work dir> holds candidates.jsonl and coords.json (extract.py, locate.py),
+// and wikipedia.jsonl (wikipedia.py) for big cities without a guide.
 import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
@@ -56,7 +57,7 @@ const SCHEMA = { type: "object", additionalProperties: false, required: ["album"
 
 const coordsFile = mode === "collect" ? SENT : COORDS;
 const coords = existsSync(coordsFile) ? JSON.parse(readFileSync(coordsFile)) : {};
-const cities = readFileSync(join(dir, "candidates.jsonl"), "utf8").trim().split("\n").map(JSON.parse).map(prepare).filter((c) => c.rows.length >= MIN_ALBUM);
+const cities = ["candidates.jsonl", "wikipedia.jsonl"].map((name) => join(dir, name)).filter(existsSync).flatMap((file) => readFileSync(file, "utf8").trim().split("\n")).map(JSON.parse).map(prepare).filter((c) => c.rows.length >= MIN_ALBUM);
 const byTitle = new Map(cities.map((c) => [c.title, c]));
 
 function prepare(city) {
@@ -69,13 +70,16 @@ function prepare(city) {
 }
 const sizeFor = (city) => (city.rows.length >= 70 ? 50 : city.rows.length >= 26 ? 20 : 10);
 
+const ARTICLES = `
+
+These candidates are encyclopedia articles, not a travel guide. Many are areas, rivers, sports clubs, offices or infrastructure that nobody visits: leave all of those out. There may be no food or drink; then fill the list with sights only. A list of 8 real places is better than 20 doubtful ones.`;
 function request(city) {
   const size = sizeFor(city);
   const list = city.rows.map((r, i) => `${i}. [${r.k}] ${r.n}${r.d ? `: ${r.d.slice(0, 180)}` : ""}`).join("\n");
   return {
     model: MODEL, max_tokens: 40000, system: SYSTEM,
     output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
-    messages: [{ role: "user", content: `City: ${city.title} (${city.in.slice(0, 4).join(", ")})\nAlbum size: up to ${size}. Spares: up to ${Math.round(size * 0.3)}.\n\nCandidates:\n${list}` }],
+    messages: [{ role: "user", content: `City: ${city.title.replace(/ \(\d+\)$/, "")} (${city.in.slice(0, 4).join(", ")})\nAlbum size: up to ${size}. Spares: up to ${Math.round(size * 0.3)}.${city.source ? ARTICLES : ""}\n\nCandidates:\n${list}` }],
   };
 }
 function record(title, message) {
@@ -168,10 +172,10 @@ function write() {
       let key = r.q || normalizeName(r.n).replace(/ /g, "-").slice(0, 48) || `p${Math.round(r.lat * 1e4)}x${Math.round(r.lng * 1e4)}`;
       while (keys.has(key)) key += "-2";
       keys.add(key);
-      return { i: key, n: plain(r.n).replace(/\s*\((?:sic|closed)\)/gi, ""), k: r.k, s: r.s, t: r.t ? plain(r.t) : undefined, lat: Number(r.lat.toFixed(5)), lng: Number(r.lng.toFixed(5)), a: r.a ? plain(r.a) : undefined, u: r.u };
+      return { i: key, n: plain(r.n).replace(/\s*\((?:sic|closed)\)/gi, ""), k: r.k, s: r.s, t: r.t ? plain(r.t) : undefined, lat: Number(r.lat.toFixed(5)), lng: Number(r.lng.toFixed(5)), a: r.a ? plain(r.a) : undefined, u: r.u, w: r.w };
     };
     const head = { id, name, region: spot?.[3] || city.in[0] || "", country: spot?.[4] || "", lat: Number(city.lat.toFixed(4)), lng: Number(city.lng.toFixed(4)) };
-    writeFileSync(join(out, `${id}.json`), JSON.stringify({ ...head, guide: p.title, places: album.map(stamp), spares: spares.map(stamp) }));
+    writeFileSync(join(out, `${id}.json`), JSON.stringify({ ...head, ...(city.source ? { source: city.source } : { guide: p.title }), places: album.map(stamp), spares: spares.map(stamp) }));
     index.push([id, name, head.region, head.country, head.lat, head.lng, album.length, spot?.[0] || ""]);
   }
   writeFileSync(join(out, "index.json"), JSON.stringify(index));

@@ -96,8 +96,8 @@ export default function ListPage() {
           })}
         </ul>
         <p className="album-source">
-          {album.status === "ready"
-            ? <>Picked from the <a href={stamps[0].sourceUrl} target="_blank" rel="noreferrer">Wikivoyage guide to {album.name}</a> by its volunteer writers, shortened, under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. Places close and move, so check before a long trip.</>
+          {album.source === "wikipedia" ? <>Picked from Wikipedia articles about {album.name}, by their volunteer writers, shortened, under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. It knows the sights better than the food, so add the places you eat under Saved.</>
+            : album.status === "ready" ? <>Picked from the <a href={stamps[0].sourceUrl} target="_blank" rel="noreferrer">Wikivoyage guide to {album.name}</a> by its volunteer writers, shortened, under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. Places close and move, so check before a long trip.</>
             : <>Nobody has written a guide to {album.name} yet, so this is a shorter list made from nearby places on the map. Check details before going.</>}
         </p>
       </>}

@@ -69,6 +69,8 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
     cityStatus: city.status, cityError: city.error, retryCity: city.retry,
     searchArea:city.searchArea,areaStatus:city.areaStatus,areaMessage:city.areaMessage,photoStatus:city.photoStatus,retryPhotos:city.retryPhotos,
     places: album.places, placeById: album.placeById, states: album.states, album, ranks,
+    // Rank order and swapped stamps go with "Delete everything".
+    forgetAlbums: () => { setRanks({}); writeRanks({}); album.forgetSwaps(); },
     outings, saves, plans, done, ready, canEdit, drafts,
     actions: { put: actions.put, remove: actions.remove, addPlan: actions.addPlan, saveVisit: actions.saveVisit, visit: actions.visit, edit: actions.edit, manual: actions.manual, openEditor: setEditor },
     toast, confirm, account, backup, store, journal,

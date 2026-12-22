@@ -164,3 +164,16 @@ test("any branch of a place to eat fills its stamp; a namesake museum or a far c
   assert.deepEqual(seen("Primanti Bros.", at(500)), []);
   assert.deepEqual(seen("City Museum", at(5)), []);
 });
+
+test("a list made from the map skips entries nobody would set out for", () => {
+  const names = ["Unknown [38]", "Grocery", "custom", "the shake maker", "Estación EnCicla Dian", "Sunset Cafe", "Sunset Cafe", "Museo de Antioquia", "博物馆"];
+  const guide = names.map((name, i) => ({ id: `g${i}`, name, category: "museum", lat: 40 + i * 0.001, lng: -80 }));
+  assert.deepEqual(nearbyAlbumPlaces(guide, { lat: 40, lng: -80 }).map((p) => p.name).sort(), ["Museo de Antioquia", "Sunset Cafe", "博物馆"].sort());
+});
+
+test("each list credits where it came from", () => {
+  assert.equal(albumPlaces(album)[0].sourceUrl, "https://en.wikivoyage.org/wiki/Town");
+  const wiki = albumPlaces({ id: "m", source: "wikipedia", spares: [], places: [{ ...stamp(1), n: "Plaza Botero", w: "Botero Plaza" }] })[0];
+  assert.equal(wiki.source, "Wikipedia");
+  assert.equal(wiki.sourceUrl, "https://en.wikipedia.org/wiki/Botero_Plaza");
+});

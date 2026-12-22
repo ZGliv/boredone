@@ -3,7 +3,7 @@
 // Contract: takes no props; reads from useApp() (src/app/AppContext.js):
 //   account, journal (library, sync), backup {exportJournal, importFile},
 //   ready, canEdit, outings, city, navigate.
-// Reached from the Journal header only. License credits for the map and
+// Reached from the Passport header only. License credits for the map and
 // place data live here because the map carries no info icon.
 import React, { useState } from "react";
 import AccountPanel, { syncLabel } from "../AccountPanel";
@@ -20,7 +20,7 @@ function License({ text }) {
 }
 
 export default function SettingsPage() {
-  const { account, journal, backup, ready, canEdit, outings, city, navigate, store, drafts, toast, confirm } = useApp();
+  const { account, journal, backup, ready, canEdit, outings, city, navigate, store, drafts, toast, confirm, forgetAlbums } = useApp();
   const [erasing, setErasing] = useState(false);
   const owner = !!account?.owner;
   // What is on this device, in the app's own words: "1 done · 4 saved · 2 planned".
@@ -46,6 +46,7 @@ export default function SettingsPage() {
         for (const draft of drafts) await store.deleteDraft(draft.id, draft.savedAt);
         await journal.refreshDrafts();
       }
+      forgetAlbums();
       toast("Deleted");
     } catch (e) {
       journal.setStorageError(e.message);
@@ -56,7 +57,7 @@ export default function SettingsPage() {
 
   return (
     <div className="settings">
-      <Button variant="text" icon="back" className="settings-back" onClick={() => navigate("journal")}>Journal</Button>
+      <Button variant="text" icon="back" className="settings-back" onClick={() => navigate("passport")}>Passport</Button>
       <h1 className="page-title">Settings</h1>
 
       <h2 className="t-caps section-label">Journal</h2>
@@ -93,7 +94,7 @@ export default function SettingsPage() {
       <ul className="settings-list settings-sources">
         {(city.licences || []).map((text) => <License key={text} text={text} />)}
         <li>Map: OpenFreeMap, OpenMapTiles, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors</li>
-        <li>Notes: Wikivoyage contributors, CC BY-SA 4.0</li>
+        <li>Notes and city lists: Wikivoyage and Wikipedia contributors, shortened, CC BY-SA 4.0</li>
         <li>Photos: Wikimedia Commons contributors</li>
       </ul>
 

@@ -88,7 +88,7 @@
 .passport-links { margin-top: 24px; border-top: var(--hair); }
 
 @media (min-width: 900px) {
-  .shell-list .page.page { max-width: 980px; }
+  .shell.shell-list:not(.shell-map) .page { max-width: 980px; }
   .stamp-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 16px; }
   .next { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
   .next-actions { margin: 0; flex: none; }

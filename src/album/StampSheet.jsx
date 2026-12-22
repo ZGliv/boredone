@@ -34,6 +34,7 @@ export default function StampSheet({ place, visit, score, here, onClose }) {
         <Stamp size="lg" place={place} photo={visit?.photos[0]} date={visit?.visitDate} saved={!!state && !visit} />
         <p className="stamp-facts">{facts}</p>
         {place.line && <p className="stamp-why">{place.line}</p>}
+        {place.source === "Wikipedia" && <p className="stamp-facts"><a href={place.sourceUrl} target="_blank" rel="noreferrer">Read about it on Wikipedia</a></p>}
         {visit ? <>
           <p className="stamp-visit">{[factDate(visit.visitDate), verdictLabel(visit.rating), score != null && `${score.toFixed(1)} on your list`].filter(Boolean).join(" · ")}</p>
           <div className="stamp-actions">

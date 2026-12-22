@@ -6,6 +6,7 @@ import { photoCredit } from './placePhotos.js';
 import { validArticleUrl } from './worldImagery.js';
 import { loadDirectory, loadTowns, availableTowns, searchCityDirectories, nearbyCities, surpriseCities, cityLocationLabel, SMALL_TOWN_DOWNLOAD_MB } from './worldCities.js';
 import { albumRowFor } from '../album/album.js';
+import { normalizeName } from '../cityBoard.js';
 import { loadAlbumIndex } from '../album/albumData.js';
 import './citySearch.css';
 
@@ -20,6 +21,8 @@ export default function CitySwitcher({ cities, cityId, onChange, onOpen, classNa
   </>;
 }
 
+const sameName = (a, b) => normalizeName(a) === normalizeName(b);
+
 // The city sheet. Given `places` (the Map's search), it also finds places in
 // the current city by name: onPlace(place) picks one; states colours their thumbs.
 export function CitySearch({ cities, cityId, onChange, onClose, places = null, states = null, onPlace }) {
@@ -33,7 +36,7 @@ export function CitySearch({ cities, cityId, onChange, onClose, places = null, s
   const [albums, setAlbums] = useState(null);
   useEffect(() => { let live = true; loadAlbumIndex().then(rows => { if (live) setAlbums(rows); }, () => {}); return () => { live = false; }; }, []);
   // What you get for picking a city: the size of its album.
-  const offer = city => { const row = albumRowFor(city, albums); return row ? `${row[6]} stamps` : albums ? 'Short list from the map' : ''; };
+  const offer = city => { const row = albumRowFor(city, albums); return row ? (sameName(row[1], city.name) ? `${row[6]} stamps` : `On the ${row[1]} list`) : albums ? 'Short list from the map' : ''; };
   const [towns, setTowns] = useState(availableTowns), [townAttempt, setTownAttempt] = useState(0);
   const [townLoading, setTownLoading] = useState(false), [townError, setTownError] = useState('');
   useEffect(() => {

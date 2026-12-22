@@ -10,7 +10,7 @@ import { useApp } from "../app/AppContext";
 import useHashTarget from "../app/useHashTarget";
 import { placeForOuting } from "../city/cityPlaces";
 import { count } from "../city/placeText";
-import { Icon } from "../ui";
+import { Button, Icon } from "../ui";
 import PileRow from "../pile/PileRow";
 import usePileFlow from "../pile/usePileFlow";
 import useHere from "../tonight/useHere";
@@ -19,7 +19,7 @@ import "@fontsource-variable/instrument-sans/wght-italic.css";
 import "./PilePage.css";
 
 export default function PilePage() {
-  const { saves, places, placeById, canEdit, ready } = useApp();
+  const { saves, places, placeById, canEdit, ready, navigate } = useApp();
   // Only when location was already allowed (on the Map); the Pile never asks.
   const { here: position } = useHere();
   const sheets = usePileFlow(position);
@@ -52,6 +52,7 @@ export default function PilePage() {
     <>
       <header className="page-head pile-head">
         <div>
+          <Button variant="text" icon="back" className="settings-back" onClick={() => navigate("passport")}>Passport</Button>
           <h1 className="page-title">Saved</h1>
           {saves.length > 0 && (
             <p className="pile-sum t-tab"><b>{count(saves.length)}</b> saved<span aria-hidden="true"> · </span><b>{count(placedCount)}</b> placed</p>

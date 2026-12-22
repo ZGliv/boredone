@@ -37,10 +37,12 @@ export function albumRowNear(point, index, within = 30) {
   return best?.row || null;
 }
 
+const wikiUrl = (site, title) => `https://en.${site}.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
 const stampPlace = (album, stamp) => ({
   id: `al:${album.id}:${stamp.i}`, name: stamp.n, category: stamp.k, kind: stamp.k, set: setOf(stamp.k),
   lat: stamp.lat, lng: stamp.lng, address: stamp.a || "", website: stamp.u || "", line: stamp.t || "", weight: stamp.s || 5,
-  source: "Wikivoyage", sourceUrl: `https://en.wikivoyage.org/wiki/${encodeURIComponent(album.guide.replace(/ /g, "_"))}`,
+  // A Wikipedia list credits each place's own article; a guide list its guide.
+  ...(album.source === "wikipedia" ? { source: "Wikipedia", sourceUrl: wikiUrl("wikipedia", stamp.w || stamp.n) } : { source: "Wikivoyage", sourceUrl: wikiUrl("wikivoyage", album.guide) }),
 });
 export const stampKey = (place) => place.id.split(":").slice(2).join(":");
 
@@ -80,16 +82,25 @@ export function atStamps(stamps, outings) {
 }
 export const stampVisits = (stamps, outings) => matchVisits(stamps, atStamps(stamps, outings));
 
+// Map entries nobody would set out for: "Unknown [38]", "Grocery", "custom",
+// a bike-share stop filed under museums.
+const PLAIN = new Set("bar cafe coffee restaurant grocery shop store park garden playground parklet amphitheater amphitheatre church museum gallery library kitchen custom field pitch".split(" "));
+const tellingName = (name) => name.trim().length > 2 && !/\[\d+\]|^unknown|\b(station|estaci[oó]n|enterprises?|ltd|suppl(y|ies)|instruments?)\b|'s home$/i.test(name)
+  && !PLAIN.has(name.trim().toLowerCase()) && !(/[a-z]/.test(name) && name === name.toLowerCase());
+
 // No written guide for this town: 20 places from the nearby map guide, spread
 // over kinds, the ones with a website or a photo first (a sign someone looks
-// after them). Anywhere else you have been takes a slot from the end, so a
+// after them, and names that say nothing left out). Anywhere else you have been takes a slot from the end, so a
 // visit always counts and the other numbers stay put.
 export function nearbyAlbumPlaces(places, center, doneIds = new Set(), size = 20) {
   const cared = (p) => (p.website ? 0 : 1) + (p.mapPhoto || p.remotePhoto ? 0 : 1);
-  const groups = new Map();
+  const groups = new Map(), names = new Set();
   for (const place of places) {
     const group = venueGroup(place.category);
     if (!group || !place.name) continue;
+    const name = normalizeName(place.name);
+    if (names.has(name) || !tellingName(place.name)) continue;
+    names.add(name);
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group).push(place);
   }
