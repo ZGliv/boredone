@@ -72,7 +72,7 @@ function Place({ place, back, peek, onBack, onClose, onExpand, onPeekHeight, onP
           <div className="place-name">
             {!pictured && <PlaceThumb place={place} />}
             <div>
-              <h1>{place.name}</h1>
+              <h1>{peek ? <button type="button" aria-expanded="false" onClick={onExpand}>{place.name}</button> : place.name}</h1>
               {facts && <p className="place-facts">{facts}</p>}
             </div>
           </div>

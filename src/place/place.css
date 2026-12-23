@@ -49,6 +49,7 @@
 .is-plain:has(.page-back) .place-name { padding-right: 0; }
 .place-name { display: flex; align-items: center; gap: 14px; }
 .place-name > div { flex: 1; min-width: 0; }
+.place-name h1 button { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
 .place-text h1 { font-size: 24px; outline: none; }
 .place-facts { margin-top: 4px; color: var(--muted); font-size: 14px; font-weight: 600; }
 .place-line, .place-about { font-size: 15px; line-height: 1.5; text-wrap: pretty; }

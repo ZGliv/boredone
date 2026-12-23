@@ -149,11 +149,18 @@ async function listed() {
 
 async function files() {
   const under = await loadClasses(), found = readFound(), own = readListed(), cache = existsSync(FILES) ? JSON.parse(readFileSync(FILES)) : { image: {}, file: {} }, names = new Set(Object.values(own).map((e) => e.f).filter(Boolean));
+  // The lists' own first, then the best known of every city, then the rest, so
+  // a run stopped early has done the most good. Commons allows about 12 a minute.
+  const turns = [[], [], []];
   for (const row of rows) {
     if (!found.has(row[0])) continue;
     const { photos, picked } = choose(row, readAlbum(row[0]), found.get(row[0]), under);
-    for (const name of [...photos.values(), ...picked.slice(0, most(row[6]) * 1.25).map((p) => p.f)]) names.add(name);
+    for (const name of photos.values()) names.add(name);
+    picked.slice(0, most(row[6]) * 1.25).forEach((p, i) => turns[i < 12 ? 0 : i < 40 ? 1 : 2].push(p.f));
   }
+  const left = () => Math.ceil([...names].filter((n) => !(n in cache.file)).length / 50);
+  console.log("requests: lists", left());
+  for (const turn of turns) { for (const name of turn) names.add(name); console.log("and then", left()); }
   await fileInfo([...names], cache, () => writeFileSync(FILES, JSON.stringify(cache)));
 }
 
