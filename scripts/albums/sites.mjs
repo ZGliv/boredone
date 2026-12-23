@@ -22,6 +22,17 @@ const rows = JSON.parse(readFileSync(new URL("index.json", DIR))).filter((r) => 
 const files = await cityFiles(), readAlbum = (id) => JSON.parse(files.read(`${id}.json`));
 const lines = (file) => (existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : []);
 
+// Banners and backgrounds that passed for photos, found by eye: a part of each address.
+const ADVERTS = [
+  "hofbrauhausnewport.com/wp-content/uploads/hbh-holiday-website-hero",
+  "hofbrauhauspittsburgh.com/wp-content/uploads/hbh-holiday-website-hero",
+  "cathedralofhope.org/wp-content/uploads/2020/08/bkg-purple",
+  "Year-EndAppealBanner",
+  "vintage-paper-background-harolds",
+  "csm_dh_topbanner_gavekort",
+  "maybebar.cz/images/banner",
+];
+
 // Pages that belong to somebody else: social networks, maps, booking and reviews.
 const NOT_OWN = /(^|\.)(facebook|instagram|twitter|x|tiktok|youtube|linkedin|tripadvisor|yelp|foursquare|booking|airbnb|expedia|agoda|opentable|google|goo|naver|kakao|wikipedia|wikivoyage|wikimedia|linktr|t|bit|archive)\.(com|org|ee|me|ly|gl|net|co\.\w\w|\w\w)$/i;
 const site = (address) => { try { const url = new URL(address.replace(/^http:/i, "https:")); return NOT_OWN.test(url.hostname) ? null : url; } catch { return null; } };
@@ -37,10 +48,10 @@ function owns(place, url, html) {
 }
 // An address the business let go, now a gambling, escort or resale page. A
 // casino, and a hotel or pub that mentions its own, is not one.
-const TRADE = /\b(slots?|casinos?|kasino|gacor|togel|judi|jackpots?|maxwin|scatter|betting|sportsbook|escorts?|porn|bandar)\b|казино|ставк|바카라|카지노|カジノ|娱乐城/gi;
+const TRADE = /\b(slots?|casinos?|kasino|gacor|togel|judi|jackpots?|maxwin|scatter|betting|sportsbook|escorts?|porn|bandar)\b|казино|(?<![а-яіїєґ])ставк|바카라|카지노|カジノ|娱乐城/gi;
 const RESALE = /\b(expired|aged|premium) domain|domain (name )?(is )?for sale|\.\w{2,6} is for sale|\b(gacor|togel|maxwin|escorts?)\b|\w{3,}toto\b|казино/i;
 function takenOver(place, url, html) {
-  if (/casino|kasino|slot|racetrack|racecourse|казино/i.test(place.n)) return false;
+  if (/casino|kasino|slot|racetrack|racecourse|казино/i.test(place.n) || /casino/i.test(url.hostname)) return false;
   const title = /<title[^>]*>([^<]*)/i.exec(html)?.[1] || "", text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ");
   return /(^|\.)(expireddomains|hugedomains|dan|sedo|afternic|fruits)\.\w+$/i.test(url.hostname) || RESALE.test(title) || (text.match(TRADE) || []).length >= 25;
 }
@@ -89,7 +100,7 @@ async function read() {
 }
 
 function write() {
-  const photos = new Map(lines(PHOTOS).filter((row) => row.photo).map((row) => [row.u, row.bytes > HEAVY ? [row.photo[0], row.photo[1] || 0, 1] : row.photo])), used = new Map();
+  const photos = new Map(lines(PHOTOS).filter((row) => row.photo && !ADVERTS.some((part) => row.photo[0].includes(part))).map((row) => [row.u, row.bytes > HEAVY ? [row.photo[0], row.photo[1] || 0, 1] : row.photo])), used = new Map();
   // One picture for places of different names says nothing about any of them.
   for (const row of lines(PHOTOS)) if (row.photo) used.set(row.look, (used.get(row.look) || new Set()).add(row.n));
   for (const row of lines(PHOTOS)) if (row.photo && used.get(row.look).size > 1) photos.delete(row.u);
