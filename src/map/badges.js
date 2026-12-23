@@ -27,13 +27,13 @@ export function drawBadge(name, pixelRatio) {
 
 // ImageData for a photo name ("photo:12:done"). Null when the name is not ours
 // or there is no picture yet. atlas: {image, columns, rows}, or {image, crop}
-// for a single photo, of which the centre square is taken.
+// for a single photo, of which a square from just above the middle is taken.
 export function drawPhotoPin(name, pixelRatio, atlas) {
   const spec = parsePhotoName(name);
   if (!spec || !atlas?.image || (!atlas.crop && spec.cell >= atlas.columns * atlas.rows)) return null;
   const { image, columns, rows, crop } = atlas, w = image.naturalWidth, h = image.naturalHeight, side = Math.min(w, h);
   // Half a pixel in from each edge of a cell so a neighbour never bleeds in.
-  const [sx, sy, sw, sh] = crop ? [(w - side) / 2, (h - side) / 2, side, side]
+  const [sx, sy, sw, sh] = crop ? [(w - side) / 2, (h - side) / 4, side, side]
     : [(spec.cell % columns) * (w / columns) + 0.5, Math.floor(spec.cell / columns) * (h / rows) + 0.5, w / columns - 1, h / rows - 1];
   return pin(spec, spec.selected ? PICK : PIN, pixelRatio, (ctx, c, r) => {
     ctx.imageSmoothingQuality = "high";

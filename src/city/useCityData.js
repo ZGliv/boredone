@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CITY_PACKS, DEFAULT_CITY, packById } from "./packs.js";
 import { cityFromPack, enrichPlaces } from "./cityPlaces.js";
-import { downloadCity, mergeArea, rememberGuide, savedCities, savedGuide, validCity, withGuideAvailability, MAX_GUIDE_PLACES, MAX_GUIDE_AREAS, withinCityArea } from "./worldCities.js";
+import { downloadCity, GUIDE_MADE, mergeArea, rememberGuide, renewGuide, savedCities, savedGuide, validCity, withGuideAvailability, MAX_GUIDE_PLACES, MAX_GUIDE_AREAS, withinCityArea } from "./worldCities.js";
 import { attachImagery, fetchImagery, withGuidePhotos } from './worldImagery.js';
 // The id of the open city, and beside it the city itself: a guide that has not
 // downloaded yet leaves nothing else to open it by.
@@ -65,17 +65,29 @@ export default function useCityData() {
       publish(id,guide,rememberGuide(guide));setPhotoStatus(result.partial?'partial':'ready');
     }catch{if(!controller.signal.aborted&&idRef.current===id)setPhotoStatus('unavailable');}
   }
+  // An older guide is on screen at once, and brought up to date behind it.
+  async function renew(id,signal) {
+    const {guide,pack}=dataRef.current,areas=[];
+    try {
+      for(const area of guide.areas)areas.push(await downloadCity(pack,{center:area.center,signal}));
+      if(signal.aborted||idRef.current!==id)return;
+      const renewed=renewGuide(dataRef.current.guide,areas);
+      publish(id,renewed,rememberGuide(renewed));
+    }catch{/* It stands as it is, and is asked for again next time. */}
+  }
   useEffect(()=>{
     let active=true;const controller=new AbortController();
     const retained=dataRef.current.id===cityId?dataRef.current:null;
     areaJob.current?.abort();photoJob.current?.abort();setAreaStatus('idle');setAreaMessage('');setPhotoStatus('idle');
     setData(previous=>({...(previous.id===cityId?previous:{id:cityId}),status:'loading',error:''}));
-    loadCity(cityId,{city:selectedCity,signal:controller.signal,refresh:attempt>0}).then(city=>{
+    loadCity(cityId,{city:selectedCity,signal:controller.signal,refresh:attempt>0}).then(async city=>{
       if(!active)return;
       const next={id:cityId,status:'ready',error:'',...city};dataRef.current=next;setData(next);
       setCachedCities(savedCities());
       if(city.guide?.imagesAt)setPhotoStatus(city.guide.imagesPartial?'partial':'ready');
-      if(city.guide&&(!city.guide.imagesAt||!city.guide.coverChecked))images(cityId,city.guide.areas[0],{cover:!city.guide.cityPhoto});
+      if(city.guide&&city.guide.made!==GUIDE_MADE)await renew(cityId,controller.signal);
+      const guide=active&&dataRef.current.guide;
+      if(guide&&(!guide.imagesAt||!guide.coverChecked))images(cityId,guide.areas[0],{cover:!guide.cityPhoto});
     },error=>{
       if(!active)return;
       const message=error.message||"Places didn't load";

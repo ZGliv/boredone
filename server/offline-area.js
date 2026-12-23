@@ -38,28 +38,32 @@ export function decodePlaces(bytes, { x, y, z }) {
   const features = [];
   for (let i = 0; i < (layer?.length ?? 0); i++) {
     const feature = layer.feature(i), properties = feature.properties;
-    const name = properties.name || properties["name:en"] || properties.name_en;
+    // Named as its door says where we can read that, else in English; the
+    // other name goes along, to know the place by.
+    const local = properties.name, english = properties["name:en"] || properties.name_en || properties["name:latin"];
+    const name = local && !/[^\P{L}\p{Script=Latin}]/u.test(local) ? local : english || local, alias = name === local ? english : local;
     if (!name) continue;
     const geometry = feature.toGeoJSON(x, y, z).geometry;
     if (geometry.type !== "Point") continue;
     const [lng, lat] = geometry.coordinates;
-    features.push({ id: feature.id, name: String(name), kind: String(properties.subclass || properties.class || ""), class: String(properties.class || ""), lat, lng });
+    features.push({ id: feature.id, name: String(name), ...(alias && alias !== name && { alias: String(alias) }), kind: String(properties.subclass || properties.class || ""), class: String(properties.class || ""), lat, lng });
   }
   return features;
 }
 
 export function selectAreaPlaces(features, input, limit = 120) {
   const seen = new Map(), kinds = input.category === "all" ? VENUE_KINDS : categoryKinds[input.category];
-  return diversePool(features.flatMap((item) => {
+  // Of two copies of one place, the one that has both its names is kept.
+  return diversePool([...features].sort((a, b) => !!b.alias - !!a.alias).flatMap((item) => {
     if (!kinds?.has(item.kind) || isBikeShareStation(item)) return [];
     if (!item.name || !Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return [];
     const distance = distanceKm(input, item);
     if (distance > input.radius / 1000) return [];
     // Tile buffers and separate building/entrance nodes can repeat one venue.
-    const key = item.name.trim().toLowerCase(), nearby = seen.get(key) ?? [];
-    if (nearby.some((prior) => distanceKm(prior, item) < 0.075)) return [];
-    nearby.push(item); seen.set(key, nearby);
-    return [{ id: `ofm-${item.id ?? "place"}-${item.lat.toFixed(5)}-${item.lng.toFixed(5)}`, name: item.name.slice(0, 180), lat: item.lat, lng: item.lng,
+    const keys = [item.name, item.alias].filter(Boolean).map((name) => name.trim().toLowerCase());
+    if (keys.some((key) => seen.get(key)?.some((prior) => distanceKm(prior, item) < 0.075))) return [];
+    for (const key of keys) seen.set(key, [...(seen.get(key) ?? []), item]);
+    return [{ id: `ofm-${item.id ?? "place"}-${item.lat.toFixed(5)}-${item.lng.toFixed(5)}`, name: item.name.slice(0, 180), ...(item.alias && { alias: item.alias.slice(0, 180) }), lat: item.lat, lng: item.lng,
       category: item.kind.replaceAll("_", " "), address: "", website: "", source: "OpenMapTiles / OpenStreetMap",
       sourceUrl: `https://www.openstreetmap.org/?mlat=${item.lat}&mlon=${item.lng}#map=18/${item.lat}/${item.lng}`,
       hours: "", fee: "", access: "", distanceKm: Math.round(distance * 10) / 10, distance }];

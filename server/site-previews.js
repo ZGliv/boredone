@@ -7,13 +7,14 @@ export function publicAddress(ip){
  return isIP(ip)===6 && !/^(::|fc|fd|fe[89ab]|ff)/i.test(ip);
 }
 export function previewUrl(raw,base){if(!raw?.trim())return '';try{const u=new URL(raw,base);if(u.protocol!=='https:'||u.username||u.password||(u.port&&u.port!=='443')||u.hostname==='localhost'||u.hostname.endsWith('.local')||isIP(u.hostname.replace(/[\[\]]/g,'')))return '';return u.href;}catch{return '';}}
-export async function fetchPublicPage(raw,{maxBytes=2000000,timeout=10000,redirects=3,headOnly=false,truncate=false}={}){
+export async function fetchPublicPage(raw,{maxBytes=2000000,timeout=10000,redirects=3,headOnly=false,truncate=false,agent='BordonePreview/1.0 (+https://boredone.vercel.app)'}={}){
  const url=new URL(previewUrl(raw)||(()=>{throw Error('Only public HTTPS pages are supported');})());
  const addresses=await lookup(url.hostname,{all:true});if(!addresses.length||addresses.some(a=>!publicAddress(a.address)))throw Error('Non-public host');
  const chosen=addresses[0];
+ // Answered a step late: a connection that fails at once would otherwise do so before anything listens, and end the program.
  return new Promise((resolve,reject)=>{
-  const request=https.get(url,{headers:{'User-Agent':'BordonePreview/1.0 (+https://boredone.vercel.app)','Accept':'text/html,application/xhtml+xml'},lookup:(_host,options,done)=>options?.all?done(null,[chosen]):done(null,chosen.address,chosen.family)},response=>{
-   if([301,302,303,307,308].includes(response.statusCode)){response.resume();if(redirects<=0)return reject(Error('Too many redirects'));const next=previewUrl(response.headers.location,url);if(!next)return reject(Error('Unsafe redirect'));fetchPublicPage(next,{maxBytes,timeout,redirects:redirects-1,headOnly,truncate}).then(resolve,reject);return;}
+  const request=https.get(url,{headers:{'User-Agent':agent,'Accept':'text/html,application/xhtml+xml'},lookup:(_host,options,done)=>setImmediate(()=>options?.all?done(null,[chosen]):done(null,chosen.address,chosen.family))},response=>{
+   if([301,302,303,307,308].includes(response.statusCode)){response.resume();if(redirects<=0)return reject(Error('Too many redirects'));const next=previewUrl(response.headers.location,url);if(!next)return reject(Error('Unsafe redirect'));fetchPublicPage(next,{maxBytes,timeout,redirects:redirects-1,headOnly,truncate,agent}).then(resolve,reject);return;}
    if(response.statusCode!==200){response.resume();return reject(Error(`HTTP ${response.statusCode}`));}
    let size=0;const chunks=[];response.on('data',chunk=>{size+=chunk.length;if(size>maxBytes){if(truncate){resolve({url:url.href,html:Buffer.concat(chunks).toString('utf8'),type:response.headers['content-type']||''});response.destroy();}else request.destroy(Error('Page exceeds size limit'));}else {chunks.push(chunk);if(headOnly&&Buffer.concat(chunks).toString('utf8').includes('</head>')){resolve({url:url.href,html:Buffer.concat(chunks).toString('utf8').split('</head>')[0]+'</head>',type:response.headers['content-type']||''});response.destroy();}}});response.on('end',()=>resolve({url:url.href,html:Buffer.concat(chunks).toString('utf8'),type:response.headers['content-type']||''}));response.on('error',reject);
   });
@@ -23,12 +24,13 @@ export async function fetchPublicPage(raw,{maxBytes=2000000,timeout=10000,redire
 const decode=s=>String(s||'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Math.min(Number(n),0x10ffff))).replace(/<[^>]*>/g,'').trim();
 const attrs=tag=>Object.fromEntries([...tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)].map(m=>[m[1].toLowerCase(),decode(m[2]??m[3]??m[4])]));
 const key=s=>decode(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\bbros\b/g,'brothers').replace(/\b(the|restaurant|cafe|bar|and|co|inc|llc|grill)\b/g,'').replace(/[^a-z0-9]/g,'');
-export function extractWebsitePreview(html,pageUrl,venue){
+// known: the caller has its own reasons to trust the address is this venue's.
+export function extractWebsitePreview(html,pageUrl,venue,{known=false}={}){
  const tags=[...html.matchAll(/<meta\b[^>]*>/gi)].map(m=>attrs(m[0]));const meta=name=>tags.find(t=>(t.property||t.name)?.toLowerCase()===name)?.content||'';
  const title=decode(meta('og:title')||html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]||'');
  const venueKey=key(venue.name),pageKey=key(title+' '+meta('og:site_name'));
  const leading=key(venue.name.split(/\s+/)[0]);
- if(venueKey.length<3||!(pageKey.includes(venueKey)||(leading.length>=6&&pageKey.includes(leading))))return {reason:'Website identity needs review',title};
+ if(!known&&(venueKey.length<3||!(pageKey.includes(venueKey)||(leading.length>=6&&pageKey.includes(leading)))))return {reason:'Website identity needs review',title};
  if(/domain (for sale|expired)|buy this domain|website suspended|permanently closed|casino|slot online|togel|jackpot|viagra|betting|arisantoto/i.test(title+' '+meta('og:description')))return {reason:'Unavailable business website',title};
  if(/noimageindex|nosnippet/i.test(meta('robots')))return {reason:'Website opts out of previews',title};
  const choices=[meta('og:image:secure_url'),meta('og:image'),meta('twitter:image'),meta('twitter:image:src'),...pagePhotoCandidates(html,pageUrl)];

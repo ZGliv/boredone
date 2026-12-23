@@ -32,7 +32,7 @@ const PAD_TOP = 96, PAD_LEFT = 444;
 
 export default function MapPage() {
   const app = useApp(), wide = useWide();
-  const { page, navigate, openPlace, openPlaceRecord, choosing, setChoosing, album, places, placeById, states, city, cityId, cities, cityStatus, cityError, retryCity, saves, outings, ready, actions, canEdit, toast } = app;
+  const { page, navigate, toMap, openPlace, openPlaceRecord, choosing, setChoosing, album, places, placeById, states, city, cityId, cities, cityStatus, cityError, retryCity, saves, outings, ready, actions, canEdit, toast } = app;
   const { searchArea, areaStatus, areaMessage, photoStatus, retryPhotos } = app;
   const { pinned: selected, setPinned: setSelected, peekHeight } = app;
   const [pendingPick, setPendingPick] = useState(null), saving = useRef(false);
@@ -130,19 +130,22 @@ export default function MapPage() {
     return () => document.removeEventListener("keydown", key);
   }, [tonightOpen, page]);
 
-  // One the filter hides needs the map to show it.
   function pickPlace(place) {
     setSelected(place);
     if (!place) return;
     closeTonight();
-    if (!filterPlaces([place], states, filter).length) setFilter(NO_FILTER);
+    showOnMap(place);
   }
+  // One the filter hides needs the map to show it, also when you came to it
+  // from another place's page.
+  function showOnMap(place) { if (!filterPlaces([place], states, filter).length) setFilter(NO_FILTER); }
+  useEffect(() => { if (selected) showOnMap(selected); }, [selected?.id]);
 
   // With a page open, a pin opens in its place on a wide screen; on a phone the
   // strip of map above it is the way back.
   function pressMap(place) {
     if (page === "map") pickPlace(place);
-    else if (!wide) navigate("map");
+    else if (!wide) toMap();
     else if (place) openPlace(place);
   }
 
@@ -196,7 +199,7 @@ export default function MapPage() {
         </button>
         <button type="button" className="home-chip home-tonight" aria-pressed={tonightOpen} disabled={!places.length} onClick={() => { if (tonightOpen) { closeTonight(); return; } setSelected(null); tonight.refresh(); setTonightOn(true); if (page !== "map") navigate("map"); }}>Tonight</button>
         <div className="home-switch" role="group" aria-label="View">
-          <button type="button" aria-label="Map" title="Map" aria-pressed={page === "map"} onClick={() => navigate("map")}><Icon name="map" size={20} /></button>
+          <button type="button" aria-label="Map" title="Map" aria-pressed={page === "map"} onClick={toMap}><Icon name="map" size={20} /></button>
           <button type="button" className="home-list" aria-label="List" title="List" aria-pressed={listing} onClick={() => navigate("list")}><Icon name="list" size={20} /></button>
         </div>
       </div>

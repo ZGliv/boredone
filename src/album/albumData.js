@@ -3,7 +3,7 @@
 const memo = new Map();
 function loadJson(url) {
   if (!memo.has(url)) {
-    const job = fetch(url).then((response) => { if (!response.ok) throw new Error("This list didn't load."); return response.json(); });
+    const job = fetch(url).then((response) => { if (!response.ok) throw Object.assign(new Error("This list didn't load."), { status: response.status }); return response.json(); });
     memo.set(url, job);
     job.catch(() => memo.delete(url));
   }
@@ -11,8 +11,9 @@ function loadJson(url) {
 }
 export const loadAlbumIndex = () => loadJson("/albums/index.json");
 export const loadAlbum = (id) => loadJson(`/albums/${encodeURIComponent(id)}.json`);
-// Not every city has more, and the list stands without it.
-export const loadMore = (id) => loadJson(`/albums/more/${encodeURIComponent(id)}.json`).catch(() => []);
+// Not every city has more ([]; the dev server answers with a page then), and
+// the list stands without it when it does not come (null).
+export const loadMore = (id) => loadJson(`/albums/more/${encodeURIComponent(id)}.json`).catch((error) => (error.status === 404 || error instanceof SyntaxError ? [] : null));
 
 const plain = (value) => (value && typeof value === "object" && !Array.isArray(value) ? value : {});
 function read(key) {

@@ -6,12 +6,15 @@
 // category.
 //   node scripts/albums/more.mjs fetch [city id ...]   Wikidata, kept in a cache
 //   node scripts/albums/more.mjs listed                photos for places on the lists
-//   node scripts/albums/more.mjs files                 licences from Commons
+//   node scripts/albums/more.mjs files                 authors and licences from Commons, if wanted (slow)
 //   node scripts/albums/more.mjs write [city id ...]   -> public/albums/more/
 // fetch, listed and files carry on where a stopped run left off.
 //   public/albums/more/<id>.json: [[Wikidata id, name, kind, lat, lng, [photo path, author, licence], English Wikipedia title or ""], ...]
+import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { distanceM, normalizeName } from "../../src/cityBoard.js";
+import { setOf } from "../../src/album/kinds.js";
+import { cityFiles } from "./cities.mjs";
 import { fileInfo, request, wait } from "./commons.mjs";
 
 const DIR = new URL("../../public/albums/", import.meta.url), OUT = new URL("more/", DIR), CACHE = new URL("../../node_modules/.cache/", import.meta.url);
@@ -94,13 +97,17 @@ async function fetchAll() {
 // Every place this city could show, the best known of each kind first, and the photos its list lacks.
 function choose(row, album, items, under) {
   const listed = [...album.places, ...album.spares], ids = new Set(listed.map((p) => p.i)), near = (a, b, m) => Math.abs(a.lat - b.lat) < 0.01 && distanceM(a, b) < m;
-  const names = listed.map((p) => ({ p, name: normalizeName(p.n) }));
-  const same = (item) => { const name = normalizeName(item.n); return names.find((o) => (o.name === name || (Math.min(o.name.length, name.length) > 8 && (o.name.includes(name) || name.includes(o.name)))) && near(o.p, item, 600))?.p; };
+  // By name: the very same one but for the city and small words ("Trinity
+  // College, Dublin"). More words make it another place, as a rule a part of it
+  // or its namesake; and a pub is not the institute it is called after.
+  const city = new Set(normalizeName(row[1]).split(" ")), core = (name) => { const words = normalizeName(name).split(" "); return words.filter((w) => !city.has(w) && !/^(the|of|in|at|a|an|and|la|le|les|el|los|las|il|lo|i|de|da|do|du|di|del|della|den|der|die|das|het)$/.test(w)).join(" ") || words.join(" "); };
+  const names = listed.map((p) => ({ p, name: core(p.n) })), fed = (kind) => ["eat", "drink"].includes(setOf(kind));
+  const same = (item, kind) => { const name = core(item.n); return names.find((o) => o.name === name && near(o.p, item, 600) && fed(o.p.k) === (!!kind && fed(kind)))?.p; };
   const photos = new Map(), picked = [], count = {}, taken = new Set();
   for (const item of [...items].sort((a, b) => b.s - a.s || a.q.localeCompare(b.q))) {
-    const twin = ids.has(item.q) ? listed.find((p) => p.i === item.q) : same(item);
-    if (twin) { if (!photos.has(twin.i)) photos.set(twin.i, item.f); continue; }
     const kind = item.t.some((t) => under.never.has(t)) ? "" : Object.keys(KINDS).find((k) => item.t.some((t) => under[k].has(t)));
+    const twin = ids.has(item.q) ? listed.find((p) => p.i === item.q) : same(item, kind);
+    if (twin) { if (!photos.has(twin.i)) photos.set(twin.i, item.f); continue; }
     if (item.s < KNOWN && item.t.some((t) => under.office.has(t))) continue;
     if (!kind || item.s < KINDS[kind][0] || (item.e && !OUTLIVES.has(kind)) || /^Q\d+$/.test(item.n)) continue;
     const name = normalizeName(item.n);
@@ -112,7 +119,7 @@ function choose(row, album, items, under) {
   return { photos, picked: picked.sort((a, b) => a.turn - b.turn || b.s - a.s) };
 }
 const loadClasses = async () => Object.fromEntries(Object.entries(await classes()).map(([kind, list]) => [kind, new Set(list)]));
-const readAlbum = (id) => JSON.parse(readFileSync(new URL(`${id}.json`, DIR)));
+const store = await cityFiles(), readAlbum = (id) => JSON.parse(store.read(`${id}.json`));
 
 // Q id -> the photo file its entry names, or one from its Commons category.
 const readListed = () => (existsSync(LISTED) ? JSON.parse(readFileSync(LISTED)) : {});
@@ -164,17 +171,28 @@ async function files() {
   await fileInfo([...names], cache, () => writeFileSync(FILES, JSON.stringify(cache)));
 }
 
+// Where Commons keeps a file follows from its name, so a photo needs no look-up
+// to be shown; its credit is then its own page, which names the author. One
+// that was looked up and can't be used stays out.
+function photoOf(name, cache) {
+  if (!name || name in cache.file) return cache.file[name];
+  if (!/\.(jpe?g|png)$/i.test(name)) return null;
+  // Commons starts a name with a capital, but leaves Georgian as it is.
+  const file = (/^\p{Script=Georgian}/u.test(name) ? name : name[0].toUpperCase() + name.slice(1)).replace(/ /g, "_"), hash = createHash("md5").update(file).digest("hex");
+  // Past this length a small version goes by another name.
+  return Buffer.byteLength(file) > 160 ? null : [`${hash[0]}/${hash.slice(0, 2)}/${encodeURIComponent(file)}`];
+}
+
 async function write() {
   const under = await loadClasses(), found = readFound(), own = readListed(), cache = JSON.parse(readFileSync(FILES));
   mkdirSync(OUT, { recursive: true });
   let places = 0, given = 0, cities = 0;
   for (const row of rows) {
     const album = readAlbum(row[0]), { photos, picked } = choose(row, album, found.get(row[0]) || [], under);
-    let changed = false;
-    for (const place of [...album.places, ...album.spares]) { const photo = !place.p && (cache.file[own[place.i]?.f] || cache.file[photos.get(place.i)]); if (photo) { place.p = photo; given++; changed = true; } }
-    if (changed) writeFileSync(new URL(`${row[0]}.json`, DIR), JSON.stringify(album));
-    const more = picked.filter((p) => cache.file[p.f]).slice(0, most(row[6])).map((p) => [p.q, p.n, p.kind, p.lat, p.lng, cache.file[p.f], p.w || ""]);
-    if (more.length) { writeFileSync(new URL(`${row[0]}.json`, OUT), JSON.stringify(more)); places += more.length; cities++; }
+    for (const place of [...album.places, ...album.spares]) { if (place.p?.length === 1) delete place.p; const photo = !place.p && (photoOf(own[place.i]?.f, cache) || photoOf(photos.get(place.i), cache)); if (photo) { place.p = photo; given++; } }
+    store.keep(`${row[0]}.json`, JSON.stringify(album));
+    const more = picked.filter((p) => photoOf(p.f, cache)).slice(0, most(row[6])).map((p) => [p.q, p.n, p.kind, p.lat, p.lng, photoOf(p.f, cache), p.w || ""]);
+    if (more.length) { store.keep(`more/${row[0]}.json`, JSON.stringify(more)); places += more.length; cities++; }
   }
   console.log(`${places} more places in ${cities} cities, ${given} listed places got a photo; ${readdirSync(OUT).length} files`);
 }

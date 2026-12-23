@@ -56,3 +56,9 @@ test('existing curated pack membership is identical under the widened taxonomy',
   assert.ok(current.every(p=>VENUE_KINDS.has(p.category.replaceAll(' ','_'))&&!added.has(p.category.replaceAll(' ','_'))),name);
  }
 });
+
+test('one place mapped twice is one place, also when only one copy has its English name',()=>{
+ const input={lat:35.7,lng:139.7,radius:3000,category:'all'},copy={kind:'museum',class:'museum',lat:35.7,lng:139.7};
+ const found=selectAreaPlaces([{...copy,id:1,name:'おもちゃ博物館'},{...copy,id:2,name:'Toy Museum',alias:'おもちゃ博物館',lat:35.7002}],input,360);
+ assert.deepEqual(found.map(p=>p.name),['Toy Museum']);
+});

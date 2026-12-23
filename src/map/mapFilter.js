@@ -5,9 +5,10 @@ import { setOf } from "../album/kinds.js";
 import { normalizeName } from "../cityBoard.js";
 
 // The group a place is filed under. The nearby guide's kinds have their own
-// (venues.js); a cathedral or a beach goes by its set.
+// (venues.js); a cathedral or a beach goes by its set, and so does whatever a
+// list files under its sights.
 const SET_GROUPS = { sights: "sights", culture: "culture", outdoors: "outdoors", do: "play", eat: "food", drink: "drinks" };
-export const kindGroup = (category) => venueGroup(category) || SET_GROUPS[setOf(category)];
+export const kindGroup = (category) => { const set = setOf(category); return set === "sights" ? set : venueGroup(category) || SET_GROUPS[set]; };
 
 // Kinds, in the order the city panel shows them.
 // noun: [one, many] for the count line ("1 bar", "231 bars").

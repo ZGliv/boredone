@@ -48,7 +48,7 @@ const pinImage = (ready, [badge, photo, remote] = ["badge", "photo", "remote"]) 
 const PICKED = ["pick", "pickphoto", "pickremote"];
 // Up to this many places every pin shows; past it they make room for each other.
 const ALL_SHOWN = 120;
-const MOST_PHOTOS = 200; // photos fetched for one map
+const MOST_PHOTOS = 200; // photos fetched for one view of the map
 // Yours are named a zoom before the rest.
 const NAME_ZOOM = 15;
 const pinName = ["step", ["zoom"], "", NAME_ZOOM - 1, ["case", ["<", ["get", "rank"], 2], ["get", "name"], ""], NAME_ZOOM, ["get", "name"]];
@@ -98,7 +98,8 @@ export default function WorldMap({ places, states, front = null, loading = false
   const hereRef = useRef(here), viewportRef=useRef(onViewport);
   const remotePhotos=useRef(new Map()), pendingPhotos=useRef(new Map());
   // Set by the map: fetches a place's own photo. And what the pins show now.
-  const wantPhoto = useRef(null), drawnPlaces = useRef(null);
+  const wantPhoto = useRef(null), drawnPlaces = useRef(null), picked = useRef(selectedId);
+  picked.current = selectedId;
   viewportRef.current=onViewport;
   // What the map shows: the current city's places, plus the last city's while
   // the camera is still flying away from it.
@@ -122,7 +123,7 @@ export default function WorldMap({ places, states, front = null, loading = false
     if (leaving) features.features.unshift(...placeFeatures(leaving.places, leaving.states, leaving.front).features);
     drawnPlaces.current = features;
     source.setData(features);
-    for (const key of [...remotePhotos.current.keys()].slice(0, MOST_PHOTOS)) wantPhoto.current?.(key);
+    askPhotos();
     instance.setLayerZoomRange("places-badges", ahead ? REST_ZOOM : MIN_ZOOM, 24);
     const every = !ahead && features.features.length <= ALL_SHOWN;
     if (every !== allShown.current) {
@@ -133,6 +134,16 @@ export default function WorldMap({ places, states, front = null, loading = false
     instance.getSource("districts")?.setData(districtFeatures(now));
     const sheet = all.find((place) => place.mapPhoto?.atlas)?.mapPhoto;
     if (sheet) showAtlas(sheet);
+  }
+
+  // Photos for the pins in view. A dot needs none: over a list the rest wait
+  // until you are close enough for them to be pins.
+  function askPhotos() {
+    const instance = map.current, { places: now, states: marks, front: ahead } = shown.current;
+    if (!instance || !wantPhoto.current) return;
+    const bounds = instance.getBounds(), pins = !ahead || instance.getZoom() >= REST_ZOOM;
+    const own = now.filter((place) => place.mapPhoto?.remoteKey), seen = (place) => (pins || ahead.has(place.id) || marks.get(place.id)) && bounds.contains([place.lng, place.lat]);
+    for (const place of [...own.filter((p) => p.id === picked.current), ...own.filter(seen).slice(0, MOST_PHOTOS)]) wantPhoto.current(place.mapPhoto.remoteKey);
   }
 
   // Decode the atlas off the main path; badges stand in until it is ready.
@@ -200,7 +211,7 @@ export default function WorldMap({ places, states, front = null, loading = false
     const redraw = () => { relay ||= setTimeout(() => { relay = 0; if (map.current === instance && drawnPlaces.current) instance.getSource("places")?.setData(drawnPlaces.current); }, 250); };
     wantPhoto.current = (key) => {
       const photo = remotePhotos.current.get(key);
-      if (!photo || pendingPhotos.current.has(key)) return;
+      if (!photo || pendingPhotos.current.has(key) || instance.hasImage(`remote:${key}:none`)) return;
       pendingPhotos.current.set(key, true);
       loadRemotePhoto(photo.pin || photo.card).then((image) => {
         if (map.current !== instance) return;
@@ -222,6 +233,7 @@ export default function WorldMap({ places, states, front = null, loading = false
       viewportRef.current?.({lat:center.lat,lng:center.lng,zoom:instance.getZoom(),bounds:{west:b.getWest(),south:b.getSouth(),east:b.getEast(),north:b.getNorth()}});
     };
     instance.on("moveend",reportViewport);
+    instance.on("moveend",()=>askPhotos());
     instance.on("load", () => {
       reportViewport();
       instance.addSource("places", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "id" });
@@ -360,6 +372,7 @@ export default function WorldMap({ places, states, front = null, loading = false
       for (const [id, filter] of PIN_LAYERS) instance.setFilter(id, selectedId ? ["all", filter, ["!=", ["get", "id"], selectedId]] : filter);
     };
     if (instance.getLayer("places-pick")) apply(); else instance.once("boredone:places", apply);
+    askPhotos();
   }, [selectedId]);
 
   useEffect(() => {

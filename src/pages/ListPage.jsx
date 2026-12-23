@@ -57,9 +57,11 @@ export default function ListPage() {
   const showing = new Set(shown), parted = parts.map((part) => ({ ...part, shown: part.places.filter((p) => showing.has(p)).sort((a, b) => !a.mapPhoto - !b.mapPhoto) })).filter((part) => part.shown.length);
   const filter = kinds.length > 2 && <Button kind="text" className="list-filter" aria-expanded={asking} onClick={() => setAsking(!asking)}><Icon name="filter" size={18} />{kind ? kinds.find((k) => k.value === kind)?.label : "Filter"}</Button>;
   // Been to, but not on the list.
-  const others = useMemo(() => { const own = new Set(places.map((p) => p.id)); return album.places.filter((p) => !own.has(p.id) && states.get(p.id) === "done").length; }, [places, album.places, states]);
+  const others = album.visitedElsewhere;
   const more = album.places.length > places.length, all = more && view === "all";
   const see = (next) => { setView(next); top.current?.closest(".panel-scroll")?.scrollTo({ top: 0 }); };
+  // The button goes with the list it stands under: on from the page's name.
+  const seeAll = () => { see("all"); requestAnimationFrame(() => top.current?.querySelector(".page-title")?.focus({ preventScroll: true })); };
   const miles = usesMiles(city, album.index), away = (place) => { const m = here && middle && distanceM(here, middle) < 40000 ? distanceM(here, place) : null; return m == null ? "" : awayText(m / 1000, miles); };
 
   return (
@@ -88,12 +90,12 @@ export default function ListPage() {
             </ul>
           </section>
         ))}
-        {more && <Button kind="plain" className="wide list-more" onClick={() => see("all")}>See all {count(album.places.length)} places<Icon name="forward" size={18} /></Button>}
+        {more && <Button kind="plain" className="wide list-more" onClick={seeAll}>See all {count(album.places.length)} places<Icon name="forward" size={18} /></Button>}
         <p className="note">
           {album.source === "wikipedia" ? <>Picked from Wikipedia articles about {album.name}, by their volunteer writers, shortened, under {LICENCE}. It knows the sights better than the food, so add the places you eat under Saved.</>
             : album.status === "ready" ? <>Picked from the <a href={places[0].sourceUrl} target="_blank" rel="noreferrer">Wikivoyage guide to {album.name}</a> by its volunteer writers, shortened, under {LICENCE}. Places close and move, so check before a long trip.</>
             : album.standIn ? <>These are nearby places on the map. Check details before going.</>
-            : <>Nobody has written a guide to {album.name} yet, so this is a shorter list made from nearby places on the map. Check details before going.</>} Each photo's author and licence are on its place's page.
+            : <>Nobody has written a guide to {album.name} yet, so this is a shorter list made from nearby places on the map. Check details before going.</>} Each photo's credit is on its place's page.
         </p>
       </>}
       <MapCredit className="note" />

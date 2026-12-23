@@ -1,5 +1,6 @@
 import React, { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { sheetDragAction } from "../sheetGesture.js";
+import useWide from "../ui/useWide.js";
 
 // How far down each page was, for Back to return to. Opened afresh, a page
 // starts at its top.
@@ -16,7 +17,7 @@ export const forgetScroll = (page) => { for (const key of scrolls.keys()) if (ke
 //     hears how tall that part is
 //   onLower: what a swipe down does instead of onClose
 export default forwardRef(function Panel({ label, className = "", modal = false, peek = false, onClose, onExpand, onLower, onPeekHeight, foot, keep, children, ...rest }, ref) {
-  const start = useRef(null), [dy, setDy] = useState(0), scroller = useRef(null), section = useRef(null);
+  const start = useRef(null), [dy, setDy] = useState(0), scroller = useRef(null), section = useRef(null), wide = useWide();
   // Where it came in from: rising out of the foot, or already up.
   const [low] = useState(peek);
   const root = useCallback((el) => { section.current = el; if (typeof ref === "function") ref(el); else if (ref) ref.current = el; }, [ref]);
@@ -30,7 +31,7 @@ export default forwardRef(function Panel({ label, className = "", modal = false,
     const part = section.current.querySelector(".panel-peek");
     if (!peek || !part) return;
     scroller.current.scrollTop = 0;
-    const measure = () => { const height = part.offsetTop + part.offsetHeight; section.current?.style.setProperty("--peek", `${height}px`); onPeekHeight?.(height); };
+    const measure = () => { const height = Math.min(part.offsetTop + part.offsetHeight, section.current?.offsetHeight || Infinity); section.current?.style.setProperty("--peek", `${height}px`); onPeekHeight?.(height); };
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(part);
@@ -39,7 +40,6 @@ export default forwardRef(function Panel({ label, className = "", modal = false,
 
   const settle = (dx, down, elapsed) => {
     setDy(0);
-    if (peek && Math.abs(dx) < 6 && Math.abs(down) < 6) { onExpand?.(); return; }
     const action = sheetDragAction({ dx, dy: down, elapsed });
     if (action === "expand" && peek) onExpand?.();
     if (action === "dismiss") (peek ? onClose : onLower || onClose)?.();
@@ -48,20 +48,25 @@ export default forwardRef(function Panel({ label, className = "", modal = false,
     if (!start.current) return;
     const { x, y, t } = start.current;
     start.current = null;
-    if (event.type === "pointerup") settle(event.clientX - x, event.clientY - y, performance.now() - t); else setDy(0);
+    const dx = event.clientX - x, down = event.clientY - y;
+    if (event.type !== "pointerup") setDy(0);
+    else if (peek && Math.abs(dx) < 6 && Math.abs(down) < 6) { setDy(0); onExpand?.(); }
+    else settle(dx, down, performance.now() - t);
   };
-  // A finger on the page itself. The first move decides: the sheet's, or the
-  // page's own scrolling. (A form closes by its handle and its X only.)
+  // A finger on the page itself. Once it has gone further than a tap wavers it
+  // is decided: the sheet's, or the page's own scrolling. (A form closes by its
+  // handle and its X only, and a card on a wide screen by its X.)
   const latest = useRef(settle);
   latest.current = settle;
   useEffect(() => {
     const el = section.current;
-    if (modal || !onClose) return;
+    if (modal || wide || !onClose) return;
     let touch = null;
-    const down = (event) => { touch = event.touches.length === 1 && !event.target.closest(".panel-grab, input, textarea") ? { x: event.touches[0].clientX, y: event.touches[0].clientY, t: performance.now(), ours: null } : null; };
+    const down = (event) => { if (touch?.ours) setDy(0); touch = event.touches.length === 1 && !event.target.closest(".panel-grab, input, textarea") ? { x: event.touches[0].clientX, y: event.touches[0].clientY, t: performance.now(), ours: null } : null; };
     const move = (event) => {
       if (!touch) return;
       const dx = event.touches[0].clientX - touch.x, moved = event.touches[0].clientY - touch.y;
+      if (touch.ours == null && Math.max(Math.abs(dx), Math.abs(moved)) < 8) return;
       touch.ours ??= Math.abs(moved) > Math.abs(dx) && (peek || (moved > 0 && scroller.current.scrollTop <= 0));
       if (!touch.ours) { touch = null; return; }
       if (event.cancelable) event.preventDefault();
@@ -75,7 +80,7 @@ export default forwardRef(function Panel({ label, className = "", modal = false,
     el.addEventListener("touchend", up);
     el.addEventListener("touchcancel", cancel);
     return () => { el.removeEventListener("touchstart", down); el.removeEventListener("touchmove", move); el.removeEventListener("touchend", up); el.removeEventListener("touchcancel", cancel); };
-  }, [modal, peek, !onClose]);
+  }, [modal, wide, peek, !onClose]);
 
   const dragged = dy && { transform: peek ? `translateY(max(0px, calc(100% - var(--peek) + ${dy}px)))` : `translateY(${Math.max(0, dy)}px)`, transition: "none" };
   return (

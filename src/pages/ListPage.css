@@ -18,6 +18,7 @@
 .every-kinds { display: flex; gap: 8px; margin: 12px calc(var(--gutter) * -1) 0; padding: 0 var(--gutter); overflow-x: auto; scrollbar-width: none; }
 .every-kinds::-webkit-scrollbar { display: none; }
 .every-kinds .chip { flex: none; }
+@media (hover: hover) and (pointer: fine) { .every-kinds { flex-wrap: wrap; } }
 .every .group-title .btn { flex: none; min-height: 36px; padding: 4px; font-size: 14px; }
 .every .group-title { align-items: center; }
 .every .spot { padding: 10px 0; gap: 14px; }

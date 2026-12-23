@@ -181,10 +181,12 @@ function similarNames(a, b) {
   return leads ? similarity : 0;
 }
 
+// alias: its name in another language, where the map has one.
+const namesOf = (place) => (place.alias ? [place.name, place.alias] : [place.name]);
 export function sameVenue(place, pool) {
   if (!hasPoint(place) || typeof place.name !== "string") return null;
   // The key is built only once a place is near: most calls find nothing within 120 m.
-  let key;
+  let keys;
   let best = null;
   for (const other of pool) {
     if (!hasPoint(other) || typeof other.name !== "string") continue;
@@ -193,10 +195,10 @@ export function sameVenue(place, pool) {
     const d = distanceM(place, other);
     if (d > MATCH_RADIUS_M) continue;
     let rank;
-    key ??= venueKey(place.name);
-    if (key && venueKey(other.name) === key) rank = 2;
+    keys ??= namesOf(place).map(venueKey).filter(Boolean);
+    if (namesOf(other).some((name) => keys.includes(venueKey(name)))) rank = 2;
     else if (d <= NEAR_MATCH_M) {
-      rank = similarNames(place.name, other.name);
+      rank = Math.max(...namesOf(place).flatMap((a) => namesOf(other).map((b) => similarNames(a, b))));
       if (!rank) continue;
     } else continue;
     if (!best || rank > best.rank || (rank === best.rank && (d < best.d || (d === best.d && other.id < best.place.id)))) best = { place: other, rank, d };

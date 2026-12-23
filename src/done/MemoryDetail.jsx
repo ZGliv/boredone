@@ -18,19 +18,19 @@ import "./done.css";
 // when it was and how, what you wrote, and what you can do with it. Without a
 // photo of yours it has the place's own.
 export default function MemoryDetail({ memory, place, canEdit, actions, onBack }) {
-  const { navigate } = useApp(), [viewing, setViewing] = useState(null);
+  const { navigate } = useApp(), [viewing, setViewing] = useState(null), [lost, setLost] = useState(false);
   useBackStep(onBack);
   const screen = useScreen(onBack, { modal: false });
   const { name } = memory.place, where = placeLine(place), facts = visitFacts(memory), [first, ...others] = memory.photos;
   const photo = (src, i) => <button key={i} type="button" className="memory-photo" aria-label={`Open photo ${i + 1}`} onClick={() => setViewing(i)}><img src={src} loading={i ? "lazy" : undefined} alt={`Photo ${i + 1} from ${name}`} /></button>;
   return createPortal(
-    <Panel ref={screen} className={`place memory${first || place.mapPhoto ? "" : " is-plain"}`} label={name} onClose={onBack} foot={
+    <Panel ref={screen} className={`place memory${first || (place.mapPhoto && !lost) ? "" : " is-plain"}`} label={name} onClose={onBack} foot={
       <div className="actions">
         <Button disabled={!canEdit} onClick={() => actions.edit(memory)}>Edit</Button>
         <Button kind="plain" href={directions(memory.place)}>Directions</Button>
       </div>}>
       <PlaceBar back="Journal" onBack={onBack} onClose={() => navigate("map")} />
-      {first ? photo(first, 0) : <PlacePhoto className="place-photo" photo={place.mapPhoto} name={name} width={420} />}
+      {first ? photo(first, 0) : <PlacePhoto className="place-photo" photo={place.mapPhoto} name={name} width={420} onNone={() => setLost(true)} />}
       <div className="place-text">
         <span className="eyebrow">{longDay(memory.visitDate)}</span>
         <h1>{name}</h1>

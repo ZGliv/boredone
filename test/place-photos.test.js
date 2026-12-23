@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, existsSync} from 'node:fs';
 import {cityFromPack, enrichPlaces} from '../src/city/cityPlaces.js';
-import {commonsPhoto, guidePhoto, photoIndex, photoCredit, photoSrc} from '../src/city/placePhotos.js';
+import {commonsPhoto, guidePhoto, photoIndex, photoCredit, photoSrc, sitePhoto, siteThumb} from '../src/city/placePhotos.js';
 import {buildPlacePhotos} from '../scripts/build-place-photos.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -92,4 +92,24 @@ test('a listed place\'s Commons photo: sizes Wikimedia keeps ready, and a full c
   assert.equal(photoCredit(commonsPhoto(['a/ab/X.jpg', 'B', 'Public domain'])).licenceHref, '');
   assert.equal(photoSrc({card: '/photo-previews/x.webp'}, 900), '/photo-previews/x.webp');
   assert.equal(photoSrc(null, 100), '');
+});
+
+test("a business's own photo is credited to its site and comes small where it can", () => {
+  const plain = sitePhoto(['https://cafe.example.com/room.jpg', 1], 'http://www.cafe.example.com/menu', 'Cafe');
+  assert.deepEqual(photoCredit(plain), {text: 'example.com', href: 'http://www.cafe.example.com/menu', licence: '', licenceHref: ''});
+  assert.equal(photoSrc(plain, 168), 'https://cafe.example.com/room.jpg');
+  // The one big picture is not worth fetching for a pin.
+  assert.equal(plain.remoteKey, undefined);
+  const wix = 'https://static.wixstatic.com/media/ab_12~mv2.jpg/v1/fill/w_2500,h_1330,al_c/ab_12~mv2.jpg';
+  assert.equal(photoSrc(sitePhoto([wix], '', ''), 168), 'https://static.wixstatic.com/media/ab_12~mv2.jpg/v1/fill/w_250,h_188,al_c,q_80/photo.jpg');
+  assert.ok(sitePhoto([wix, 1], '', '').remoteKey);
+  assert.equal(sitePhoto([wix], '', '').remoteKey, undefined, 'a site that lets nobody draw its picture has no pin');
+  assert.match(siteThumb('https://images.squarespace-cdn.com/content/v1/a/b.jpg?format=1500w', 500), /b\.jpg\?format=500w$/);
+  assert.match(siteThumb('https://cdn.shopify.com/s/files/a.jpg?v=3&height=628&width=1200', 330), /a\.jpg\?v=3&width=330$/);
+  assert.equal(siteThumb('not an address', 120), 'not an address');
+});
+
+test('a Commons photo without its author is credited with its own page', () => {
+  const photo = commonsPhoto(['a/ab/Old_Tower.jpg']);
+  assert.deepEqual(photoCredit(photo), {text: 'Wikimedia Commons', href: 'https://commons.wikimedia.org/wiki/File:Old_Tower.jpg', licence: '', licenceHref: ''});
 });

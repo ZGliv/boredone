@@ -94,6 +94,8 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
     // One place after another takes the first one's step in the history.
     history[pageFromHash() === "place" ? "replaceState" : "pushState"]({ over: under.current }, "", `#${targetHash("place", place.id)}`); setPlaceId(place.id); setPage("place"); }), []);
   const closePlace = useCallback(() => leaveSteps(() => { if (history.state?.over) history.back(); else navigate(under.current, true); }), [navigate]);
+  // To the map; a place pulled up from it is only lowered.
+  const toMap = () => { if (page === "place" && under.current === "map") closePlace(); else navigate("map"); };
   // The pin you pressed on the map. Its place stands low over the map until
   // pulled up into the page above; that page closed, it stands there again.
   const [pinned, setPinned] = useState(null), [peekHeight, setPeekHeight] = useState(0), wide = useWide();
@@ -120,7 +122,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   const plans = useMemo(() => sortPlans(outings), [outings]);
   const done = useMemo(() => sortMemories(outings), [outings]);
   const value = {
-    page, navigate, openPlace, openPlaceRecord: page === "place" ? openPlaceRecord : null, choosing, setChoosing, pinned, setPinned, peekHeight,
+    page, navigate, toMap, openPlace, openPlaceRecord: page === "place" ? openPlaceRecord : null, choosing, setChoosing, pinned, setPinned, peekHeight,
     cities: city.cities, cityId: city.cityId, setCityId: city.setCityId, city: city.city,
     cityStatus: city.status, cityError: city.error, retryCity: city.retry,
     searchArea:city.searchArea,areaStatus:city.areaStatus,areaMessage:city.areaMessage,photoStatus:city.photoStatus,retryPhotos:city.retryPhotos,
@@ -168,7 +170,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
         )}
         <main className="stage" tabIndex={-1} aria-label="Map"><Boundary><MapPage /></Boundary></main>
         {Page && <Panel key={under.current} keep={`${under.current}:${city.cityId}`} className={`page-${under.current}`} label={name} inert={overlaid ? "" : undefined} onClose={() => navigate("map")}><Boundary><Page /></Boundary></Panel>}
-        {(overlaid || standing) && <Boundary key={overlaid ? placeId : standing.id}><PlacePage place={standing} back={overlaid && Page ? name : ""} peek={peek} loading={!ready || album.status === "loading" || city.status === "loading"}
+        {(overlaid || standing) && <Boundary key={overlaid ? placeId : standing.id}><PlacePage place={standing} back={overlaid && Page ? name : ""} peek={peek} wanted={placeId} loading={!ready || album.status === "loading" || city.status === "loading" || !album.settled}
           onBack={overlaid ? closePlace : () => setPinned(null)} onClose={() => { setPinned(null); if (overlaid) { if (Page) navigate("map"); else closePlace(); } }}
           onExpand={() => openPlace(standing)} onPeekHeight={setPeekHeight} onPlace={overlaid ? openPlace : setPinned} /></Boundary>}
       </div>

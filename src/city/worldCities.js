@@ -11,8 +11,10 @@ import { distance } from '../recommendations.js';
 
 const CITY_ID = /^(geonames-\d+|list-[\p{L}\d-]+)$/u;
 const SAVED_KEY = 'boredone.world-cities.v1';
-const MAX_SAVED = 8, MAX_BYTES = 1500000;
-export const MAX_GUIDE_PLACES = 2000;
+const MAX_SAVED = 8, MAX_BYTES = 1800000;
+// Raised when guides gain something the ones saved before lack.
+export const GUIDE_MADE = 2;
+export const MAX_GUIDE_PLACES = 3000;
 export const MAX_GUIDE_AREAS = 8;
 const GUIDE_RADIUS = 3000;
 // Keep neighborhood discoveries attached to the selected metro, including
@@ -255,7 +257,7 @@ export function validCity(city) {
 export function validateGuide(guide) {
   if (!validCity(guide) || !Array.isArray(guide.places) || guide.places.length > MAX_GUIDE_PLACES || !Number.isFinite(Date.parse(guide.builtAt)) || typeof guide.release !== 'string') return null;
   try {
-    const places = guide.places.map(place => ({...validatePlace(place), ...(validPhoto(place.remotePhoto) && {remotePhoto:validPhoto(place.remotePhoto)})})).filter(place => Number.isFinite(place.lat) && venueGroup(place.category));
+    const places = guide.places.map(place => ({...validatePlace(place), ...(typeof place.alias === 'string' && place.alias && {alias:place.alias.slice(0,180)}), ...(validPhoto(place.remotePhoto) && {remotePhoto:validPhoto(place.remotePhoto)})})).filter(place => Number.isFinite(place.lat) && venueGroup(place.category));
     if (places.length !== guide.places.length || new Set(places.map(p => p.id)).size !== places.length) return null;
     const area = {center:guide.center,radius:radiusFor(guide),fetchedAt:guide.builtAt};
     const areas = (Array.isArray(guide.areas) ? guide.areas : [area]).slice(0,MAX_GUIDE_AREAS).filter(a=>Number.isFinite(a.center?.lat)&&Math.abs(a.center.lat)<=85&&Number.isFinite(a.center?.lng)&&Math.abs(a.center.lng)<=180&&[1500,3000].includes(a.radius)&&Number.isFinite(Date.parse(a.fetchedAt)));
@@ -263,12 +265,20 @@ export function validateGuide(guide) {
   } catch { return null; }
 }
 
+// Kept without what is empty or can be told from the rest: a third smaller.
+const MAPPED = 'OpenMapTiles / OpenStreetMap', mapLink = ({lat,lng}) => `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=18/${lat}/${lng}`;
+const packed = guide => ({...guide, places:guide.places.map(place => {
+  const known = place.source === MAPPED && place.sourceUrl === mapLink(place);
+  return Object.fromEntries(Object.entries(place).filter(([name,value]) => value !== '' && !(known && (name === 'source' || name === 'sourceUrl'))));
+})});
+const unpacked = guide => Array.isArray(guide?.places) ? {...guide, places:guide.places.map(place => place?.source || !place?.id?.startsWith?.('ofm-') ? place : {source:MAPPED, sourceUrl:mapLink(place), ...place})} : guide;
+
 export function readGuides(storage = globalThis.localStorage) {
   try {
     const raw = storage?.getItem(SAVED_KEY);
     if (!raw || raw.length > MAX_BYTES) return [];
     const data = JSON.parse(raw);
-    return Array.isArray(data) ? data.slice(0, MAX_SAVED).map(validateGuide).filter(Boolean) : [];
+    return Array.isArray(data) ? data.slice(0, MAX_SAVED).map(guide => validateGuide(unpacked(guide))).filter(Boolean) : [];
   } catch { return []; }
 }
 
@@ -288,9 +298,9 @@ export function rememberGuide(guide, storage = globalThis.localStorage) {
   session.set(valid.id, { ...valid, persisted: false });
   while (session.size > MAX_SAVED) session.delete(session.keys().next().value);
   const saved=[valid,...disk.filter(item=>item.id!==valid.id).map(guidePayload)].slice(0,MAX_SAVED);
-  while(saved.length>1 && JSON.stringify(saved).length>MAX_BYTES)saved.pop();
+  while(saved.length>1 && JSON.stringify(saved.map(packed)).length>MAX_BYTES)saved.pop();
   try {
-    const payload=JSON.stringify(saved);
+    const payload=JSON.stringify(saved.map(packed));
     if(storage && payload.length<=MAX_BYTES){
       storage.setItem(SAVED_KEY,payload);
       disk=saved;
@@ -327,7 +337,7 @@ export async function downloadCity(city, { signal, fetcher = fetch, center = cit
   if (!response.ok || !result) throw new Error(result?.error || 'Places could not be downloaded. Try again.');
   const guide = validateGuide({ ...city, slug: city.id, shortName: city.name, city: city.name, nearby: true, radiusKm: GUIDE_RADIUS / 1000,
     center: city.center, areas:[{center:result.center,radius:result.radius||radiusFor({center}),fetchedAt:result.fetchedAt}], release: `openfreemap-${result.datasetVersion}`, builtAt: result.fetchedAt,
-    sourceUpdatedAt: result.sourceUpdatedAt, source: result.attribution, imagesAt:null,
+    sourceUpdatedAt: result.sourceUpdatedAt, source: result.attribution, imagesAt:null, made:GUIDE_MADE,
     licences: ['Places: OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright)', 'Map places: OpenFreeMap / OpenMapTiles (https://openfreemap.org/)', 'Cities: GeoNames, CC BY 4.0 (https://www.geonames.org/)'],
     places: result.places });
   if (!guide) throw new Error('The downloaded places could not be read. Try again.');
@@ -337,6 +347,17 @@ export async function downloadCity(city, { signal, fetcher = fetch, center = cit
 
 // Append a user-requested area without changing city identity or the map's
 // original home center. Existing ids and photos win conservative duplicates.
+// A guide saved before GUIDE_MADE, with all its areas downloaded again: what it
+// alone has stays, and so do its photos.
+export function renewGuide(old, areas) {
+  const fresh=areas.reduce(mergeArea), byId=new Map(old.places.map(p=>[p.id,p]));
+  const places=fresh.places.map(place=>{
+    const photo=!place.remotePhoto&&(byId.get(place.id)||sameVenue(place,old.places))?.remotePhoto;
+    return photo?{...place,remotePhoto:photo}:place;
+  });
+  const {builtAt,release,sourceUpdatedAt}=fresh;
+  return {...mergeArea({...old,...fresh,places,cityPhoto:old.cityPhoto,coverChecked:old.coverChecked},old),builtAt,release,sourceUpdatedAt,imagesAt:null};
+}
 export function mergeArea(guide, addition) {
   if(guide.id!==addition.id)throw Error('This area belongs to another city.');
   const places=[...guide.places], ids=new Set(places.map(p=>p.id));

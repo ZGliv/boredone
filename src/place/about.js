@@ -14,6 +14,8 @@ export function articleOf(place) {
   return q ? { q } : null;
 }
 
+// Wikipedia leaves a gap where it takes out a name in another script.
+export const tidy = (text) => text.replace(/ ?\([\s,;]*\)/g, "").replace(/ +([,.;:])/g, "$1");
 async function read({ q, title }) {
   if (q) {
     const found = await json(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${q}&props=sitelinks&sitefilter=enwiki&format=json&origin=*`);
@@ -21,7 +23,7 @@ async function read({ q, title }) {
   }
   if (!title) return null;
   const page = await json(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`);
-  return page.type === "standard" && page.extract ? { text: page.extract, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}` } : null;
+  return page.type === "standard" && page.extract ? { text: tidy(page.extract), url: `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}` } : null;
 }
 
 export default function useAbout(place) {

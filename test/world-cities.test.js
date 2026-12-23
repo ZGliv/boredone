@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { cityFromRow, searchCities, searchCityDirectories, nearbyCities, surpriseCities, cityLocationLabel, loadDirectory, loadTowns, availableTowns, validateGuide, readGuides, rememberGuide, savedGuide, savedCities, downloadCity } from '../src/city/worldCities.js';
+import { cityFromRow, searchCities, searchCityDirectories, nearbyCities, surpriseCities, cityLocationLabel, loadDirectory, loadTowns, availableTowns, validateGuide, readGuides, rememberGuide, savedGuide, savedCities, downloadCity, renewGuide, GUIDE_MADE } from '../src/city/worldCities.js';
 import { cityFromPack } from '../src/city/cityPlaces.js';
 const rows = JSON.parse(readFileSync(new URL('../public/cities.json', import.meta.url)));
 const city = searchCities(rows, 'Lisbon')[0];
@@ -286,4 +286,14 @@ test('recent city choices distinguish eight cached guides, evicted destinations 
     assert.equal(restarted.some(city=>city.id===extra.id||city.name==='Lisbon'),false);
     assert.ok(restarted.every(city=>city.guideAvailability==='downloaded'));
   } finally {globalThis.localStorage=original;}
+});
+
+test('an old guide takes the new names and places, and keeps its photos and what it alone has',()=>{
+ const photo=expanded(1).places[0].remotePhoto,at=(id,name,lat,extra={})=>({...place,id,name,lat,lng:139.77,remotePhoto:undefined,...extra});
+ const old={...guide,made:undefined,places:[at('ofm-1','おもちゃ博物館',35.7,{remotePhoto:photo}),at('ofm-9','Gone Cafe',35.71)]};
+ const fresh=validateGuide({...guide,made:GUIDE_MADE,builtAt:'2026-12-23T12:00:00Z',places:[at('ofm-1','Toy Museum',35.7,{alias:'おもちゃ博物館'}),at('ofm-2','New Cafe',35.72)]});
+ const next=renewGuide(validateGuide(old),[fresh]);
+ assert.deepEqual(next.places.map(p=>p.name),['Toy Museum','New Cafe','Gone Cafe']);
+ assert.equal(next.made,GUIDE_MADE);assert.equal(next.imagesAt,null);assert.equal(next.builtAt,'2026-12-23T12:00:00Z');
+ assert.equal(next.places[0].remotePhoto?.author,photo.author);
 });

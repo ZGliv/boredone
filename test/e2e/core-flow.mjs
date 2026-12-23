@@ -42,7 +42,7 @@ async function loadPlaywright() {
 }
 
 async function waitForServer(server) {
-  for (let i = 0; i < 600; i++) {
+  for (let i = 0; i < 3000; i++) { // Minutes, when the computer is busy.
     if (server.exitCode != null) throw new Error("vite preview exited early");
     try { if ((await fetch(ORIGIN)).ok) return; } catch { /* Still starting. */ }
     await new Promise((resolve) => setTimeout(resolve, 100));

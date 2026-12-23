@@ -55,18 +55,39 @@ function siteName(host) {
 // sizes; any other photo has the one card.
 const WIDTHS = [120, 250, 330, 500, 960];
 export function photoSrc(photo, width) {
+  if (photo?.heavy && width < 500) return "";
+  if (photo?.site) return siteThumb(photo.site, WIDTHS.find((w) => w >= width) || 960);
   if (!photo?.commons) return photo?.card || "";
   return commonsThumb(photo.commons, WIDTHS.find((w) => w >= width) || 960);
 }
 const COMMONS = "https://upload.wikimedia.org/wikipedia/commons/";
 const commonsThumb = (path, width) => `${COMMONS}thumb/${path}/${width}px-${path.split("/").pop()}`;
 // A listed place's photo as its city file has it ([path, author, licence],
-// scripts/albums/photos.mjs), in the shape every screen reads.
-export function commonsPhoto([path, author, license]) {
+// scripts/albums/photos.mjs), in the shape every screen reads. Without the
+// author, the credit is the photo's own page there, which names them.
+export function commonsPhoto([path, author = "", license = ""]) {
   const cc = /^CC BY(-SA)? (\d\.\d)(?: ([a-z]{2,3}))?$/i.exec(license);
   const licenseUrl = cc ? `https://creativecommons.org/licenses/by${(cc[1] || "").toLowerCase()}/${cc[2]}/${cc[3] ? `${cc[3].toLowerCase()}/` : ""}` : /^CC0/i.test(license) ? "https://creativecommons.org/publicdomain/zero/1.0/" : "";
   return { kind: "licensed", commons: path, remoteKey: photoKey(path), pin: commonsThumb(path, 120), card: commonsThumb(path, 500),
     credit: { url: COMMONS + path, sourceUrl: `https://commons.wikimedia.org/wiki/File:${path.split("/").pop()}`, author, license, licenseUrl, cropped: true } };
+}
+// The picture a place's own website shares ([address, 1 when other sites may
+// draw it, 1 when it is too big a download for a list], scripts/albums/sites.mjs). It is the business's, not openly
+// licensed, and is credited to the site it came from. Only one that may be
+// drawn, and that comes small, goes in a map pin.
+export function sitePhoto([address, shared, heavy], website, name) {
+  const small = siteThumb(address, 120);
+  return { kind: "website", site: address, ...(heavy && small === address && { heavy: true }), card: siteThumb(address, 500), ...(shared && small !== address && { remoteKey: photoKey(address), pin: small }), credit: { sourceUrl: website, author: name } };
+}
+// The big website builders make a picture any size; the rest have the one.
+export function siteThumb(address, width) {
+  let url;
+  try { url = new URL(address); } catch { return address; }
+  if (url.hostname === "images.squarespace-cdn.com") { url.searchParams.set("format", `${width <= 120 ? 100 : width <= 330 ? 300 : width <= 500 ? 500 : 1000}w`); return url.href; }
+  if (url.hostname === "cdn.shopify.com") { url.searchParams.set("width", width); url.searchParams.delete("height"); return url.href; }
+  const wix = url.hostname === "static.wixstatic.com" && /^\/media\/[^/]+/.exec(url.pathname)?.[0];
+  if (wix) return `${url.origin}${wix}/v1/fill/w_${width},h_${Math.round(width * 0.75)},al_c,q_80/photo.jpg`;
+  return address;
 }
 // A short name for a picture, safe in the map's image names.
 export function photoKey(url) {

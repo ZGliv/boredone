@@ -1,7 +1,7 @@
 // One place, in the panel every page uses: its photo, its name and one line,
 // what you can do about it; then more about it, what is near, and where the
 // words come from. On a phone's map it stands low (peek) until pulled up.
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { nearbyPlaces } from "../album/explore.js";
 import { useApp } from "../app/AppContext";
 import Panel from "../app/Panel";
@@ -32,8 +32,8 @@ const CC = "https://creativecommons.org/licenses/by-sa/4.0/";
 //   onPlace: another place takes its turn
 export default function PlacePage({ place, ...rest }) { return place ? <Place place={place} {...rest} /> : <Missing {...rest} />; }
 
-function Missing({ back, loading, onBack, onClose }) {
-  const { album } = useApp(), failed = album.standIn || album.status === "error", screen = useScreen(onBack, { modal: false }), city = album.name || "this city";
+function Missing({ back, wanted, loading, onBack, onClose }) {
+  const { album } = useApp(), failed = album.standIn || album.status === "error" || (wanted.startsWith("wd:") && album.beyondFailed), screen = useScreen(onBack, { modal: false }), city = album.name || "this city";
   return (
     <Panel ref={screen} className="place" label="Place" onClose={onBack}>
       <Bar back={back} onBack={onBack} onClose={onClose} />
@@ -50,16 +50,16 @@ function Place({ place, back, peek, onBack, onClose, onExpand, onPeekHeight, onP
   const { album, city, places, states, placeById, actions, canEdit, toast, navigate } = useApp(), screen = useScreen(peek ? onClose : onBack, { modal: false });
   const { here } = useHere(), pile = usePileFlow(here), mine = usePlace(place), { visit, been, plan, save, state } = mine;
   const about = useAbout(place), miles = usesMiles(city, album.index);
-  const next = useMemo(() => nearbyPlaces(place, places), [place, places]);
+  const next = useMemo(() => nearbyPlaces(place, places, { listed: new Set(album.stamps.map((s) => s.id)) }), [place, places, album.stamps]);
   const away = here ? distance(here, place) : null, near = placeLine(place), kind = kindLabel(place.category);
   const facts = [kind, near !== kind && near.replace(kind, "").trim(), away != null && away < 100 && `${awayText(away, miles)} away`].filter(Boolean).join(" · ");
-  const articleUrl = about?.url || validArticleUrl(place.remotePhoto?.articleUrl), pictured = !!(mine.photo || place.mapPhoto);
+  const articleUrl = about?.url || validArticleUrl(place.remotePhoto?.articleUrl), view = mine.photo || place.mapPhoto?.card || "", [lost, setLost] = useState(""), pictured = !!view && lost !== view;
   const written = place.source === "Wikipedia" || place.source === "Wikivoyage" ? place.source : "", street = streetOf(place.address);
   const planned = plan && (plan.planDate === tonightDate() ? "On tonight's plan" : `Planned: ${planDay(plan.planDate, tonightDate())}`);
   function swap() {
     const done = album.swap(place);
     if (!done) { toast("No other place left to swap in"); return; }
-    onClose();
+    (back ? onBack : onClose)();
     toast(`${done.name} is on your list instead`, { action: { label: "Undo", run: done.undo } });
   }
 
@@ -67,7 +67,7 @@ function Place({ place, back, peek, onBack, onClose, onExpand, onPeekHeight, onP
     <Panel ref={screen} className={`place${pictured ? "" : " is-plain"}`} label={place.name} peek={peek} onClose={peek ? onClose : onBack} onExpand={onExpand} onPeekHeight={onPeekHeight}>
       <Bar back={back} onBack={onBack} onClose={onClose} />
       <div className="panel-peek">
-        <PlacePhoto className="place-photo" own={mine.photo} photo={place.mapPhoto} name={place.name} width={420} />
+        <PlacePhoto className="place-photo" own={mine.photo} photo={place.mapPhoto} name={place.name} width={420} onNone={() => setLost(view)} />
         <div className="place-text">
           <div className="place-name">
             {!pictured && <PlaceThumb place={place} />}

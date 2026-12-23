@@ -1,12 +1,11 @@
 /* Photos, the state words and how a place stands in a list; then its page. */
 .photo { position: relative; margin: 0; }
 .photo-frame { position: relative; overflow: hidden; border-radius: 14px; background: var(--soft); }
-.photo-frame img { width: 100%; height: 100%; object-fit: cover; }
+/* Cut to fit from above the middle: a tower keeps its top, a person their head. */
+.photo-frame img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
 .photo figcaption { margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.35; }
 .state { color: var(--green); font-size: 13px; font-weight: 700; }
-.state.is-saved, .save-btn[aria-pressed="true"] { color: var(--saved); }
-.save-btn[aria-pressed="true"] { border-color: var(--saved); }
-.save-btn[aria-pressed="true"] path { fill: currentColor; }
+.state.is-saved { color: var(--saved); }
 
 /* A place in a list: its photo or its kind, its name, one line. */
 .spots { margin: 0; padding: 0; list-style: none; }
@@ -34,17 +33,18 @@
 .card-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 1.5; }
 @media (hover: hover) { .card:hover { border-color: var(--edge); } }
 
-/* A place's page. Its photo runs to the sheet's edges, the X stands on it. */
+/* A place's page. Its photo runs to the sheet's edges, the X stands on it, and
+   over the sheet's handle (shell.css). */
 .place .panel-scroll { padding-bottom: calc(var(--safe-bottom) + 28px); }
-.place-bar { position: sticky; z-index: 2; top: 0; display: flex; justify-content: space-between; height: 0; margin: 0 calc(12px - var(--gutter)); }
-.place-bar .icon-btn { width: 40px; height: 40px; margin-top: 14px; border-color: transparent; border-radius: 50%; box-shadow: 0 1px 6px rgb(16 39 29 / 0.22); }
+.place-bar { position: sticky; z-index: 4; top: 0; display: flex; justify-content: space-between; height: 0; margin: 0 calc(12px - var(--gutter)); }
+.place-bar .icon-btn { width: 44px; height: 44px; margin-top: 12px; border-color: transparent; border-radius: 50%; box-shadow: 0 1px 6px rgb(16 39 29 / 0.22); }
 .place-photo { margin: 0 calc(var(--gutter) * -1); }
 .place-photo .photo-frame { height: clamp(130px, 25dvh, 230px); border-radius: 0; }
-.place-photo figcaption { position: absolute; right: 8px; bottom: 8px; max-width: calc(100% - 16px); margin: 0; padding: 2px 7px; border-radius: 6px; background: rgb(255 252 241 / 0.88); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-photo figcaption { position: absolute; right: 8px; bottom: 8px; max-width: calc(100% - 16px); margin: 0; padding: 2px 7px; border-radius: 6px; background: rgb(255 252 241 / 0.94); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .panel-peek { padding-bottom: calc(var(--safe-bottom) + 16px); }
 .place-text { display: grid; gap: 10px; padding-top: 16px; }
 .is-plain .place-text { padding-top: 28px; }
-.is-plain .place-name { padding-right: 44px; }
+.is-plain .place-name { padding-right: 48px; }
 .is-plain:has(.page-back) .place-text { padding-top: 66px; }
 .is-plain:has(.page-back) .place-name { padding-right: 0; }
 .place-name { display: flex; align-items: center; gap: 14px; }
@@ -72,6 +72,8 @@
 /* Where to go on to: a strip to swipe through. */
 .near { display: flex; gap: 12px; margin: 0 calc(var(--gutter) * -1); padding: 2px var(--gutter) 6px; overflow-x: auto; overscroll-behavior-x: contain; list-style: none; scrollbar-width: none; }
 .near::-webkit-scrollbar { display: none; }
+/* A mouse needs something to drag. */
+@media (hover: hover) and (pointer: fine) { .near { scrollbar-width: thin; } .near::-webkit-scrollbar { display: block; height: 8px; } }
 .near > li { flex: none; width: 136px; }
 .near button { display: grid; gap: 2px; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
 .near .thumb { margin-bottom: 6px; }
@@ -88,4 +90,6 @@
 }
 @keyframes from-foot { from { transform: translateY(100%); } }
 /* A phone on its side: no photo, so the map shows. */
-@media (max-height: 480px) { .is-peek .place-photo { display: none; } .is-peek .place-name { padding-right: 44px; } .is-peek .place-text { padding-top: 24px; } }
+@media (max-height: 480px) { .is-peek .place-photo { display: none; } .is-peek .place-name { padding-right: 48px; } .is-peek .place-text { padding-top: 24px; } .is-peek .place-line { display: none; } }
+/* Narrow, or zoomed in: a button that does not fit goes to the next line. */
+@media (max-width: 359px) { .place .actions { flex-wrap: wrap; } }

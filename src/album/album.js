@@ -4,7 +4,7 @@
 // In code the list is an "album" and its places "stamps", older names.
 import { distanceM, matchVisits, normalizeName, sameVenue, venueKey } from "../cityBoard.js";
 import { normalizeKind, venueGroup } from "../venues.js";
-import { commonsPhoto } from "../city/placePhotos.js";
+import { commonsPhoto, sitePhoto } from "../city/placePhotos.js";
 import { SETS, setOf } from "./kinds.js";
 
 const km = (a, b) => distanceM(a, b) / 1000;
@@ -48,7 +48,7 @@ const BLOCK = /^(Tổ dân phố|Khu phố|(Poblacion )?Barangay|Poblacion|Purok
 const stampPlace = (album, stamp) => ({
   id: `al:${album.id}:${stamp.i}`, name: stamp.n, category: stamp.k, kind: stamp.k, set: setOf(stamp.k),
   lat: stamp.lat, lng: stamp.lng, address: stamp.a || "", website: stamp.u || "", line: stamp.t || "", weight: stamp.s || 5,
-  ...(stamp.p && { mapPhoto: commonsPhoto(stamp.p) }), district: LATIN.test(stamp.h || "") && !BLOCK.test(stamp.h) ? stamp.h : "",
+  ...(stamp.p ? { mapPhoto: commonsPhoto(stamp.p) } : stamp.v && { mapPhoto: sitePhoto(stamp.v, stamp.u, stamp.n) }), district: LATIN.test(stamp.h || "") && !BLOCK.test(stamp.h) ? stamp.h : "",
   // A Wikipedia list credits each place's own article; a guide list its guide.
   ...(album.source === "wikipedia" ? { source: "Wikipedia", sourceUrl: wikiUrl("wikipedia", stamp.w || stamp.n) } : { source: "Wikivoyage", sourceUrl: wikiUrl("wikivoyage", album.guide) }),
 });
@@ -101,6 +101,12 @@ export function atStamps(stamps, outings) {
   });
 }
 export const stampVisits = (stamps, outings) => matchVisits(stamps, atStamps(stamps, outings));
+// How many of the other places you have been to, by visits that count for none
+// on the list.
+export function visitedBeyond(stamps, places, outings) {
+  const ids = new Set(stamps.map((s) => s.id));
+  return matchVisits(places.filter((place) => !ids.has(place.id)), atStamps(stamps, outings).filter(({ place } = {}) => place && !ids.has(place.id) && !sameVenue(place, stamps))).size;
+}
 
 // Map entries nobody would set out for: "Unknown [38]", "Grocery", "custom",
 // a bike-share stop filed under museums.
@@ -149,7 +155,9 @@ export function mergePlaces(stamps, guide) {
     const twin = guide.find((p) => p.id === stamp.id) || sameVenue(stamp, guide)?.place;
     if (!twin || taken.has(twin.id)) return stamp;
     taken.add(twin.id);
-    return { ...twin, ...stamp, address: stamp.address || twin.address || "", website: stamp.website || twin.website || "" };
+    // The guide's own photo was looked over; a website's stands in for one.
+    const mapPhoto = stamp.mapPhoto?.site ? twin.mapPhoto || stamp.mapPhoto : stamp.mapPhoto || twin.mapPhoto;
+    return { ...twin, ...stamp, ...(mapPhoto && { mapPhoto }), address: stamp.address || twin.address || "", website: stamp.website || twin.website || "" };
   });
   return [...mine, ...guide.filter((p) => !taken.has(p.id) && !ids.has(p.id))];
 }

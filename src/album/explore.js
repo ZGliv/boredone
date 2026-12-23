@@ -29,11 +29,12 @@ export function byKind(places, listed, from) {
 }
 
 // Where to go on to from a place: close by, and a photo is worth a longer walk.
-// [{place, away}], away in metres.
-export function nearbyPlaces(place, places, { within = 1500, limit = 10 } = {}) {
+// [{place, away}], away in metres. listed: Set of ids on the list, which may be
+// one door of a chain.
+export function nearbyPlaces(place, places, { within = 1500, limit = 10, listed } = {}) {
   if (!Number.isFinite(place?.lat)) return [];
   const chains = chainsOf(places), far = (row) => row.away + (row.place.mapPhoto ? 0 : within);
-  return places.filter((p) => p.id !== place.id && Math.abs(p.lat - place.lat) < within / 111000 && !chains.has(p.id))
+  return places.filter((p) => p.id !== place.id && Math.abs(p.lat - place.lat) < within / 111000 && (listed?.has(p.id) || !chains.has(p.id)))
     .map((p) => ({ place: p, away: distanceM(place, p) })).filter((row) => row.away <= within)
     .sort((a, b) => far(a) - far(b) || a.place.id.localeCompare(b.place.id)).slice(0, limit);
 }
