@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { matchVisits } from "../cityBoard.js";
 import { placeStates } from "../city/cityPlaces.js";
-import { albumPlaces, albumRowFor, atStamps, mergePlaces, nearbyAlbumPlaces, spareFor, stampKey, stampVisits } from "./album.js";
-import { loadAlbum, loadAlbumIndex, mergeSwaps, readSwaps, watchSwaps, writeSwaps } from "./albumData.js";
+import { albumPlaces, albumRowFor, atStamps, mergePlaces, morePlaces, nearbyAlbumPlaces, spareFor, sparePlaces, stampKey, stampVisits } from "./album.js";
+import { loadAlbum, loadAlbumIndex, loadMore, mergeSwaps, readSwaps, watchSwaps, writeSwaps } from "./albumData.js";
 
 // The open city's list ("album" in code), and the one set of places every
-// screen uses: the list's own ("stamps") plus everything else the nearby
-// guide has.
+// screen uses: the list's own ("stamps"), then its spares and the sights
+// beyond it, then everything else the nearby guide has.
 //   status: "loading" | "ready" (a written list) | "nearby" (a list made
 //   from the map guide) | "error" | "empty"
 export default function useAlbum(city, outings) {
-  const [index, setIndex] = useState(null), [loaded, setLoaded] = useState({ id: "", album: null, failed: false });
+  const [index, setIndex] = useState(null), [loaded, setLoaded] = useState({ id: "", album: null, failed: false }), [beyond, setBeyond] = useState({ id: "", rows: [] });
   const [indexFailed, setIndexFailed] = useState(false), [attempt, setAttempt] = useState(0);
   const [swaps, setSwaps] = useState(readSwaps);
   useEffect(() => watchSwaps(() => setSwaps(readSwaps())), []);
@@ -27,6 +27,7 @@ export default function useAlbum(city, outings) {
     if (!id) return;
     let live = true;
     loadAlbum(id).then((album) => { if (live) setLoaded({ id, album, failed: false }); }, () => { if (live) setLoaded({ id, album: null, failed: true }); });
+    loadMore(id).then((rows) => { if (live) setBeyond({ id, rows }); });
     return () => { live = false; };
   }, [id, attempt]);
   const album = id && loaded.id === id ? loaded.album : null, failed = indexFailed || (id && loaded.id === id && loaded.failed);
@@ -35,7 +36,8 @@ export default function useAlbum(city, outings) {
   const nearby = useMemo(() => (makeNearby && city.places.length
     ? nearbyAlbumPlaces(city.places, center, new Set(matchVisits(city.places, outings).keys())) : []), [makeNearby, city.places, outings, center?.lat, center?.lng]);
   const chosen = album ? written : nearby;
-  const places = useMemo(() => mergePlaces(chosen, city.places), [chosen, city.places]);
+  const others = useMemo(() => [...sparePlaces(album, swaps[id]), ...morePlaces(beyond.id === id ? beyond.rows : [])], [album, swaps, id, beyond]);
+  const places = useMemo(() => mergePlaces(chosen, mergePlaces(others, city.places)), [chosen, others, city.places]);
   const placeById = useMemo(() => new Map(places.map((place) => [place.id, place])), [places]);
   // The merged records, so a place on the list carries the guide's photo and address too.
   const stamps = useMemo(() => chosen.map((stamp) => placeById.get(stamp.id)), [chosen, placeById]);

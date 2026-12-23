@@ -12,7 +12,7 @@ import { distance } from '../recommendations.js';
 const CITY_ID = /^(geonames-\d+|list-[\p{L}\d-]+)$/u;
 const SAVED_KEY = 'boredone.world-cities.v1';
 const MAX_SAVED = 8, MAX_BYTES = 1500000;
-export const MAX_GUIDE_PLACES = 1200;
+export const MAX_GUIDE_PLACES = 2000;
 export const MAX_GUIDE_AREAS = 8;
 const GUIDE_RADIUS = 3000;
 // Keep neighborhood discoveries attached to the selected metro, including

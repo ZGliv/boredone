@@ -30,18 +30,6 @@
 .dock-go { flex: 1; display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 60px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
 .dock-go:disabled { cursor: default; }
 .dock-go .row-title, .dock-go .row-detail { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.dock-place { display: grid; gap: 12px; padding-top: 22px; touch-action: none; animation: panel-in var(--t-med) var(--ease); }
-.dock-handle { position: absolute; top: 9px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--edge); }
-.dock-close { position: absolute; z-index: 2; top: 30px; right: 24px; width: 38px; height: 38px; border-radius: 50%; }
-.dock-place:not(:has(.photo)) .dock-close { top: 22px; right: 16px; width: 44px; height: 44px; border-radius: var(--r-control); }
-.dock-photo .photo-frame { height: clamp(72px, 21dvh, 180px); }
-.dock-photo figcaption { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); margin: 0; padding: 2px 7px; border-radius: 6px; background: rgb(255 252 241 / 0.9); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dock-head { display: flex; align-items: flex-start; gap: 12px; }
-.dock-head > div { flex: 1; min-width: 0; }
-.dock-place:not(:has(.photo)) .dock-head { padding-right: 54px; }
-.dock-head h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 22px; }
-.dock-head p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; color: var(--muted); font-size: 14px; }
-.dock-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted); font-size: 14px; }
 
 @media (min-width: 900px) {
   .home-top { top: 14px; left: 24px; right: 24px; grid-template-columns: minmax(0, var(--panel)) auto 1fr; }
@@ -51,15 +39,8 @@
   .home-credit { left: auto; right: 12px; bottom: 10px; }
   .home-credit span { display: inline; }
   .dock { left: 24px; right: auto; bottom: 24px; width: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-sheet); }
-  .dock-handle { display: none; }
 }
 /* A narrow window: the count goes first, then the city's name shortens. */
-@media (max-width: 359px) { .home-city small { display: none; } .home-chip { padding: 0 10px; } .dock-head .thumb { display: none; } }
+@media (max-width: 359px) { .home-city small { display: none; } .home-chip { padding: 0 10px; } }
 
 @media (max-width: 259px) { .home-top { grid-template-columns: auto auto; justify-content: start; } .home-city { grid-column: 1 / -1; order: 3; } .home-notes { top: 114px; } }
-/* A phone on its side: the card goes without its photo, so the map shows. */
-@media (max-height: 480px) {
-  .dock-photo { display: none; }
-  .dock-place .dock-close { top: 22px; right: 16px; width: 44px; height: 44px; border-radius: var(--r-control); }
-  .dock-place .dock-head { padding-right: 54px; }
-}

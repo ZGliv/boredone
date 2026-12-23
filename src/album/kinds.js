@@ -13,6 +13,9 @@ export const SETS = [
 ];
 export const ALBUM_KINDS = SETS.flatMap((set) => set.kinds);
 const OF = new Map(SETS.flatMap((set) => set.kinds.map((kind) => [kind, set.id])));
+// Kinds only the places beyond a list have (scripts/albums/more.mjs).
+const BEYOND = { sights: ["castle", "palace", "monument", "square", "fountain", "bridge", "tower", "cemetery", "lighthouse", "ruins"], culture: ["library"], outdoors: ["garden", "nature_reserve", "waterfall", "cave"], do: ["amusement_park"] };
+for (const [set, kinds] of Object.entries(BEYOND)) for (const kind of kinds) OF.set(kind, set);
 // Kinds from the nearby map guide (venues.js) fall into the same sets.
 const VENUE_SETS = { food: "eat", drinks: "drink", coffee: "drink", outdoors: "outdoors", culture: "culture", play: "do" };
 export const setOf = (kind) => OF.get(kind) || VENUE_SETS[venueGroup(kind)] || "do";

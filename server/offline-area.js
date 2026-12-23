@@ -148,7 +148,7 @@ export function createOfflineAreaService({ fetcher = (...args) => fetch(...args)
   };
 }
 
-const downloadArea = createOfflineAreaService({ placeLimit: 360 });
+const downloadArea = createOfflineAreaService({ placeLimit: 1000 });
 export async function offlineAreaHandler(req, res) {
   if (req.method !== "GET") { res.statusCode = 405; res.end(); return; }
   let input;

@@ -1,7 +1,6 @@
 /* One visit's page (the rest is in place.css) and its photo viewer. */
-.memory :is(.photo, .memory-photo) + .place-text { margin-top: 18px; }
 .memory-photo { display: block; width: 100%; padding: 0; border: 0; border-radius: 14px; background: var(--soft); overflow: hidden; cursor: zoom-in; }
-.page-head + .memory-photo { width: calc(100% + 2 * var(--gutter)); margin: 0 calc(var(--gutter) * -1); border-radius: 0; }
+.place-bar + .memory-photo { width: calc(100% + 2 * var(--gutter)); margin: 0 calc(var(--gutter) * -1); border-radius: 0; }
 .memory-photo img { width: 100%; max-height: 46dvh; object-fit: cover; }
 .memory-photos { display: grid; gap: 12px; margin-top: 20px; }
 .memory-facts { font-size: 16px; font-weight: 700; }

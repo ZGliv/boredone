@@ -18,6 +18,8 @@ setWorkerUrl(workerUrl);
 // names stand under the pins. Icons paint at once and photos replace them as
 // they arrive. Opens with nothing selected.
 //   places:     the city's places (useApp().places); [] while a city loads
+//   front:      Set of ids whose pins always show; the rest are dots until
+//               you zoom in. Without it every place is treated alike
 //   states:     Map id -> "done" | "saved" | "planned"
 //   cityId:     a new id flies the camera to `center`
 //   center:     {lat, lng} to look at in that city; zoom: how close
@@ -46,7 +48,7 @@ const pinImage = (ready, [badge, photo, remote] = ["badge", "photo", "remote"]) 
 const PICKED = ["pick", "pickphoto", "pickremote"];
 // Up to this many places every pin shows; past it they make room for each other.
 const ALL_SHOWN = 120;
-const MOST_PHOTOS = 150; // photos fetched for one map
+const MOST_PHOTOS = 200; // photos fetched for one map
 // Yours are named a zoom before the rest.
 const NAME_ZOOM = 15;
 const pinName = ["step", ["zoom"], "", NAME_ZOOM - 1, ["case", ["<", ["get", "rank"], 2], ["get", "name"], ""], NAME_ZOOM, ["get", "name"]];
@@ -55,8 +57,11 @@ const namePaint = { "text-color": "#17382b", "text-halo-color": MAP_COLORS.land,
 
 // An opacity that drops to 0 for a feature marked as cut off by the screen edge.
 const unlessEdge = (opacity) => ["case", ["boolean", ["feature-state", "edge"], false], 0, opacity];
-const PIN_LAYERS = [["places-badges", ["==", ["get", "tone"], "none"]], ["places-mine", ["!=", ["get", "tone"], "none"]]];
-// "places-mine" holds done and saved, over the rest.
+const UP_FRONT = ["any", ["!=", ["get", "tone"], "none"], ["==", ["get", "front"], 1]];
+const PIN_LAYERS = [["places-badges", ["!", UP_FRONT]], ["places-mine", UP_FRONT]];
+// "places-mine" holds done, saved and the list, over the rest. With a list the
+// rest stay dots until you are close.
+const REST_ZOOM = 14.2;
 function pinLayer(id, filter, ready, all) {
   const always = all || id === "places-mine";
   return { id, type: "symbol", source: "places", minzoom: 9, filter, layout: {
@@ -87,7 +92,7 @@ function loadAtlas(url) {
 
 const hereData = (here) => ({ type: "FeatureCollection", features: here ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [here.lng, here.lat] } }] : [] });
 
-export default function WorldMap({ places, states, loading = false, cityId = "", center, zoom = CITY_ZOOM, selectedId = null, onSelect, onViewport, here = null, focus = null, warmTo = null, padTop = 72, padBottom = 0, padLeft = 0, className = "" }) {
+export default function WorldMap({ places, states, front = null, loading = false, cityId = "", center, zoom = CITY_ZOOM, selectedId = null, onSelect, onViewport, here = null, focus = null, warmTo = null, padTop = 72, padBottom = 0, padLeft = 0, className = "" }) {
   const root = useRef(null), map = useRef(null), byId = useRef(new Map()), select = useRef(onSelect);
   const [status, setStatus] = useState("loading"), [attempt, setAttempt] = useState(0);
   const hereRef = useRef(here), viewportRef=useRef(onViewport);
@@ -97,7 +102,7 @@ export default function WorldMap({ places, states, loading = false, cityId = "",
   viewportRef.current=onViewport;
   // What the map shows: the current city's places, plus the last city's while
   // the camera is still flying away from it.
-  const shown = useRef({ cityId, places: [], states: new Map(), leaving: null });
+  const shown = useRef({ cityId, places: [], states: new Map(), front: null, leaving: null });
   const flight = useRef(null), cameraCity = useRef(cityId), warmed = useRef(new Set());
   const warmQueue = useRef([]), warmWorkers = useRef(0);
   const allShown = useRef(true);
@@ -109,16 +114,17 @@ export default function WorldMap({ places, states, loading = false, cityId = "",
   function paint() {
     const instance = map.current, source = instance?.getSource("places");
     if (!source) return;
-    const { places: now, states: marks, leaving } = shown.current;
+    const { places: now, states: marks, front: ahead, leaving } = shown.current;
     const all = leaving ? [...leaving.places, ...now] : now;
     byId.current = new Map(all.map((place) => [place.id, place]));
     remotePhotos.current=new Map(all.filter(place=>place.mapPhoto?.remoteKey).map(place=>[place.mapPhoto.remoteKey,place.mapPhoto]));
-    const features = placeFeatures(now, marks);
-    if (leaving) features.features.unshift(...placeFeatures(leaving.places, leaving.states).features);
+    const features = placeFeatures(now, marks, ahead);
+    if (leaving) features.features.unshift(...placeFeatures(leaving.places, leaving.states, leaving.front).features);
     drawnPlaces.current = features;
     source.setData(features);
     for (const key of [...remotePhotos.current.keys()].slice(0, MOST_PHOTOS)) wantPhoto.current?.(key);
-    const every = features.features.length <= ALL_SHOWN;
+    instance.setLayerZoomRange("places-badges", ahead ? REST_ZOOM : MIN_ZOOM, 24);
+    const every = !ahead && features.features.length <= ALL_SHOWN;
     if (every !== allShown.current) {
       allShown.current = every;
       const { layout } = pinLayer(...PIN_LAYERS[0], false, every);
@@ -297,13 +303,13 @@ export default function WorldMap({ places, states, loading = false, cityId = "",
     if(current.places!==places)pendingPhotos.current.clear();
     if (loading && !places.length && current.places.length) return;
     if (current.cityId !== cityId && current.places.length && flight.current) {
-      shown.current = { cityId, places, states, leaving: { places: current.places, states: current.states } };
+      shown.current = { cityId, places, states, front, leaving: { places: current.places, states: current.states, front: current.front } };
     } else {
-      shown.current = { cityId, places, states, leaving: current.cityId === cityId ? current.leaving : null };
+      shown.current = { cityId, places, states, front, leaving: current.cityId === cityId ? current.leaving : null };
     }
     const instance = map.current;
     if (instance?.getSource("places")) paint();
-  }, [places, states, cityId, loading]);
+  }, [places, states, front, cityId, loading]);
 
   // A new city: fly out of the old one and into it (or jump, for reduced motion).
   useEffect(() => {

@@ -93,6 +93,8 @@
 .confirm .actions > .btn { flex: 1 1 0; }
 
 .toast-slot { position: fixed; z-index: 60; left: 0; right: 0; bottom: calc(16px + var(--safe-bottom)); display: grid; justify-items: center; padding: 0 16px; pointer-events: none; }
+/* Clear of the buttons on a sheet standing low. */
+body:has(.panel.is-peek) .toast-slot { top: calc(var(--safe-top) + var(--header) + 64px); bottom: auto; }
 .toast { display: flex; align-items: center; gap: 16px; min-height: 46px; max-width: 420px; padding: 10px 18px; border-radius: 14px; background: var(--ink); color: var(--on-green); font-weight: 600; box-shadow: var(--shadow-sheet); animation: fade-in var(--t-med) var(--ease); }
 .toast button { min-height: 32px; padding: 0 4px; border: 0; background: none; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; pointer-events: auto; cursor: pointer; }
 

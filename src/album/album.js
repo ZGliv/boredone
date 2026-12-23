@@ -52,6 +52,18 @@ const stampPlace = (album, stamp) => ({
   // A Wikipedia list credits each place's own article; a guide list its guide.
   ...(album.source === "wikipedia" ? { source: "Wikipedia", sourceUrl: wikiUrl("wikipedia", stamp.w || stamp.n) } : { source: "Wikivoyage", sourceUrl: wikiUrl("wikivoyage", album.guide) }),
 });
+// The next best of a list, for "swap": places of the city like any other until
+// one is put in.
+export function sparePlaces(album, swaps = {}) {
+  const on = new Set(albumPlaces(album, swaps).map((place) => place.id));
+  return (album ? [...album.places, ...album.spares] : []).map((stamp) => stampPlace(album, stamp)).filter((place) => !on.has(place.id));
+}
+// The sights beyond the list (scripts/albums/more.mjs), each with a free photo:
+// [Wikidata id, name, kind, lat, lng, photo, English Wikipedia title or ""].
+export const morePlaces = (rows) => (Array.isArray(rows) ? rows : []).map(([q, name, kind, lat, lng, photo, title]) => ({
+  id: `wd:${q}`, name, category: kind, kind, lat, lng, address: "", website: "", mapPhoto: commonsPhoto(photo), title,
+  source: "Wikidata", sourceUrl: `https://www.wikidata.org/wiki/${q}`,
+}));
 export const stampKey = (place) => place.id.split(":").slice(2).join(":");
 
 // The list as this person has it. swaps: {key taken out: key put in}; a swap

@@ -44,13 +44,15 @@ export function markerRanks(places, states = new Map()) {
   return ranks;
 }
 
-export function placeFeatures(places, states = new Map()) {
+// front: ids of the places that always show their pin (the list); none, and
+// every place is treated alike.
+export function placeFeatures(places, states = new Map(), front = null) {
   const ranks = markerRanks(places, states);
   return {
     type: "FeatureCollection",
     features: places.map((place) => ({
       type: "Feature",
-      properties: { id: place.id, name: place.name, icon: kindIcon(place.category), tone: markerTone(states.get(place.id)), rank: ranks.get(place.id), photo: photoCell(place), remote:place.mapPhoto?.remoteKey||"" },
+      properties: { id: place.id, name: place.name, icon: kindIcon(place.category), tone: markerTone(states.get(place.id)), rank: ranks.get(place.id), photo: photoCell(place), remote:place.mapPhoto?.remoteKey||"", front: front?.has(place.id) ? 1 : 0 },
       geometry: { type: "Point", coordinates: [place.lng, place.lat] },
     })),
   };

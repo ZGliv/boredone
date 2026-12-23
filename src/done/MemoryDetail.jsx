@@ -4,9 +4,10 @@ import { useApp } from "../app/AppContext";
 import Panel from "../app/Panel";
 import { directions } from "../app/routes";
 import { placeLine } from "../city/placeText";
+import PlaceBar from "../place/PlaceBar";
 import PlacePhoto from "../place/PlacePhoto";
 import useScreen from "../place/useScreen";
-import { Button, Icon, IconButton } from "../ui";
+import { Button, Icon } from "../ui";
 import useBackStep from "../ui/useBackStep.js";
 import PhotoViewer from "./PhotoViewer";
 import { longDay, visitFacts } from "./boardView";
@@ -23,15 +24,12 @@ export default function MemoryDetail({ memory, place, canEdit, actions, onBack }
   const { name } = memory.place, where = placeLine(place), facts = visitFacts(memory), [first, ...others] = memory.photos;
   const photo = (src, i) => <button key={i} type="button" className="memory-photo" aria-label={`Open photo ${i + 1}`} onClick={() => setViewing(i)}><img src={src} loading={i ? "lazy" : undefined} alt={`Photo ${i + 1} from ${name}`} /></button>;
   return createPortal(
-    <Panel ref={screen} className="place memory" label={name} onClose={onBack} foot={
+    <Panel ref={screen} className={`place memory${first || place.mapPhoto ? "" : " is-plain"}`} label={name} onClose={onBack} foot={
       <div className="actions">
         <Button disabled={!canEdit} onClick={() => actions.edit(memory)}>Edit</Button>
         <Button kind="plain" href={directions(memory.place)}>Directions</Button>
       </div>}>
-      <header className="page-head">
-        <Button kind="text" className="page-back" onClick={onBack}><Icon name="back" size={18} />Journal</Button>
-        <IconButton icon="close" label="Close, back to the map" className="page-close" onClick={() => navigate("map")} />
-      </header>
+      <PlaceBar back="Journal" onBack={onBack} onClose={() => navigate("map")} />
       {first ? photo(first, 0) : <PlacePhoto className="place-photo" photo={place.mapPhoto} name={name} width={420} />}
       <div className="place-text">
         <span className="eyebrow">{longDay(memory.visitDate)}</span>

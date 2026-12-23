@@ -113,12 +113,15 @@ async function steps(browser, [width, height], out, full) {
   // Saved, Journal and Settings are reached from You.
   const inside = async (name) => { await go("you"); await page.locator(".you-more button", { hasText: name }).click(); await page.locator(".page-title", { hasText: name }).waitFor(); };
   const beenCount = async () => { await page.locator(".list-progress b").waitFor(); return Number(/(\d+) of \d+/.exec(await page.locator(".list-progress b").innerText())[1]); };
-  const card = (name) => page.locator(".card", { hasText: name });
-  const dock = (text) => page.locator(".dock", { hasText: text }).waitFor();
+  const card = (name) => page.locator(".spot", { hasText: name });
+  const dock = (text) => page.locator(".dock, .place", { hasText: text }).waitFor();
 
   // What both sizes do last.
   async function both() {
     const layer = async (selector, open) => { await page.locator(selector).waitFor({ state: open ? "visible" : "detached" }); };
+    // Closed, and its step in the history given up, which comes a moment later;
+    // the app's own buttons wait for that before they go anywhere.
+    const closed = async (selector) => { await layer(selector, false); await page.waitForFunction(() => !history.state?.layer); };
     const at = async (hash) => { await page.waitForTimeout(300); const now = new URL(page.url()).hash; check(now === hash, `on ${now || "(none)"}, not ${hash}`); };
     const ranking = () => page.locator(".you-group .row").allInnerTexts().then((lines) => lines.map((text) => text.replace(/\s+/g, " ").trim()).join(" | "));
 
@@ -138,7 +141,7 @@ async function steps(browser, [width, height], out, full) {
       await button("Add a visit").click();
       await page.getByLabel("Name of the place").fill(name.toLowerCase());
       await page.locator(".went").getByRole("button", { name: `Use ${name}` }).click();
-      await page.getByRole("button", { name: "Loved it" }).click();
+      await page.getByRole("button", { name: "Loved it", exact: true }).click();
       for (let i = 0; i < moves; i++) await button("Move down").click();
       await page.waitForTimeout(300);
       await record(`typed ${name}`);
@@ -185,7 +188,7 @@ async function steps(browser, [width, height], out, full) {
       await inside("Settings");
       await page.locator(".choose input").setInputFiles(file);
       await page.locator(".import-sheet").getByRole("button", { name: "Add", exact: true }).click();
-      await layer(".import-sheet", false);
+      await closed(".import-sheet");
     } finally { rmSync(folder, { recursive: true, force: true }); }
     await go("you");
     await page.locator(".you-group .row", { hasText: /National Aviary.*Pittsburgh/s }).waitFor();
@@ -206,7 +209,7 @@ async function steps(browser, [width, height], out, full) {
     check(/germany/i.test(await first.innerText()), `first for Cologne: ${await first.innerText()}`);
     await record("searching Cologne");
     await first.click();
-    await layer(".city-panel", false);
+    await closed(".city-panel");
     await go("list");
     await page.locator(".list-progress b", { hasText: /^Been to 0 of \d+/ }).waitFor();
     check(/cologne/i.test(await page.locator(".page-title").innerText()), "Cologne did not open");
@@ -258,15 +261,46 @@ async function steps(browser, [width, height], out, full) {
   await page.locator(".place .page-back").click();
   await page.locator(".place").waitFor({ state: "detached" });
 
+  // Everything beside the list: more places, a kind at a time, by name.
+  await go("list");
+  await button("Everything", false).click();
+  const every = Number((await page.locator(".list-view small").innerText()).replace(/\D/g, ""));
+  check(every > 500, `only ${every} places in Everything`);
+  await page.locator(".every-kinds button", { hasText: "Food" }).click();
+  await page.waitForTimeout(300);
+  check(await page.locator(".every .spot").count() === 40, "Food does not start with 40 rows");
+  await page.locator(".every .spot").last().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  check(await page.locator(".every .spot").count() > 40, "no more rows at the end of the list");
+  await page.locator(".every .city-field").fill("mattress");
+  await page.locator(".every .spot", { hasText: "Mattress Factory" }).waitFor();
+  await record("everything, searched");
+  await page.locator(".every .spot", { hasText: "Mattress Factory" }).click();
+  await page.locator(".place h1", { hasText: "Mattress Factory" }).waitFor();
+  // Somewhere near, in its place; Back is the list again, not the first one.
+  await page.locator(".near button").first().click();
+  await page.waitForTimeout(300);
+  check(!/Mattress/.test(await page.locator(".place h1").innerText()), "Nearby did not open the next place");
+  await page.goBack();
+  await page.locator(".place").waitFor({ state: "detached" });
+  await page.locator(".every").waitFor();
+  await button("The 50").click();
+
   // 3. The List says so; from its page, find it on the Map.
   await go("list");
   await card("Primanti").waitFor();
   check(/saved/i.test(await card("Primanti").innerText()), "the list does not show the save");
   await record("list with a save");
-  await card("Primanti").locator("button").click();
+  await card("Primanti").click();
   await button("Show on map", false).click();
   await dock("Saved");
   await record("map with it picked");
+  // It stands low; pulled up it is the whole page, and Back lowers it again.
+  await page.locator(".place.is-peek h1").click();
+  await page.locator(".place:not(.is-peek) .place-more").waitFor();
+  await record("pulled up");
+  await page.goBack();
+  await page.locator(".place.is-peek").waitFor();
 
   // 4. It is one of tonight's three.
   await button("Tonight").click();
@@ -280,7 +314,7 @@ async function steps(browser, [width, height], out, full) {
   // 5. I went: how it was, where it ranks, keep it.
   await page.locator(".tn .is-open").getByRole("button", { name: /I went/ }).click();
   await page.locator(".went").waitFor();
-  await page.getByRole("button", { name: "Loved it" }).click();
+  await page.getByRole("button", { name: "Loved it", exact: true }).click();
   await record("how was it");
   await page.locator(".went").getByRole("button", { name: "Save as #1" }).click();
   await page.locator(".went").waitFor({ state: "detached" });
@@ -327,7 +361,7 @@ try {
   if (broken) throw broken.reason;
 } catch (error) {
   failed = true;
-  out.push(`FAILED: ${error.message.split("\n")[0]}`);
+  out.push(`FAILED: ${error.message.split("\n").slice(0, 4).join(" ")}`);
 } finally {
   server.kill();
 }

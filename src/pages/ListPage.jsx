@@ -1,5 +1,5 @@
-// The list: every place of the open city, by the part of town it is in, each on
-// the same card. The same page in every city.
+// The list: the open city's places to go, by the part of town they are in; and
+// beside it everything else the city has. The same page in every city.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../app/AppContext";
 import useHashTarget from "../app/useHashTarget";
@@ -8,9 +8,11 @@ import { districts } from "../album/districts.js";
 import { SETS } from "../album/kinds.js";
 import { standings } from "../album/ranks.js";
 import MapCredit from "../album/MapCredit";
+import { count } from "../city/placeText.js";
 import { awayText, usesMiles } from "../map/homeText.js";
 import PlaceCard from "../place/PlaceCard";
 import useHere from "../tonight/useHere";
+import Everything from "./Everything";
 import { Button, Choice, Icon, PageHead, SegmentedControl } from "../ui";
 import "./ListPage.css";
 
@@ -19,11 +21,11 @@ const LICENCE = <a href="https://creativecommons.org/licenses/by-sa/4.0/" target
 export default function ListPage() {
   const { album, states, outings, ranks, ready, city, cityError, setChoosing, openPlace } = useApp();
   const { stamps: places, visits } = album, top = useRef(null);
-  const [show, setShow] = useState("all"), [kind, setKind] = useState(""), [asking, setAsking] = useState(false);
+  const [view, setView] = useState("list"), [show, setShow] = useState("all"), [kind, setKind] = useState(""), [asking, setAsking] = useState(false);
   // Only when location was already allowed on the map; the list never asks.
   const { here } = useHere(), [from, setFrom] = useState(null);
   const [target, clearTarget] = useHashTarget("list");
-  useEffect(() => { setShow("all"); setKind(""); setAsking(false); setFrom(null); }, [album.id]);
+  useEffect(() => { setView("list"); setShow("all"); setKind(""); setAsking(false); setFrom(null); }, [album.id]);
   // "#list/<place id>" opens that place's page.
   useEffect(() => {
     if (!target || !places.length) return;
@@ -51,8 +53,13 @@ export default function ListPage() {
   // One kind at a time, with how many of what shows now it would leave.
   const counted = places.filter(inTab), shown = counted.filter((place) => !kind || place.set === kind);
   const kinds = [{ value: "", label: "Anything", count: counted.length }, ...SETS.filter((set) => places.some((p) => p.set === set.id)).map((set) => ({ value: set.id, label: set.name, count: counted.filter((p) => p.set === set.id).length }))];
-  const showing = new Set(shown), parted = parts.map((part) => ({ ...part, shown: part.places.filter((p) => showing.has(p)) })).filter((part) => part.shown.length);
+  // In each part, the ones there is a photo of first.
+  const showing = new Set(shown), parted = parts.map((part) => ({ ...part, shown: part.places.filter((p) => showing.has(p)).sort((a, b) => !a.mapPhoto - !b.mapPhoto) })).filter((part) => part.shown.length);
   const filter = kinds.length > 2 && <Button kind="text" className="list-filter" aria-expanded={asking} onClick={() => setAsking(!asking)}><Icon name="filter" size={18} />{kind ? kinds.find((k) => k.value === kind)?.label : "Filter"}</Button>;
+  // Been to, but not on the list.
+  const others = useMemo(() => { const own = new Set(places.map((p) => p.id)); return album.places.filter((p) => !own.has(p.id) && states.get(p.id) === "done").length; }, [places, album.places, states]);
+  const more = album.places.length > places.length, all = more && view === "all";
+  const see = (next) => { setView(next); top.current?.closest(".panel-scroll")?.scrollTo({ top: 0 }); };
   const miles = usesMiles(city, album.index), away = (place) => { const m = here && middle && distanceM(here, middle) < 40000 ? distanceM(here, place) : null; return m == null ? "" : awayText(m / 1000, miles); };
 
   return (
@@ -62,9 +69,11 @@ export default function ListPage() {
       {album.status === "error" && <div className="empty" role="alert"><p>{cityError || "This list didn't load."}</p><Button kind="plain" onClick={album.retry}>Try again</Button></div>}
       {album.status === "empty" && <div className="empty"><p>The map has no places to go in {album.name} yet. Pick a bigger town nearby.</p><Button kind="plain" onClick={() => setChoosing(true)}>Change city</Button></div>}
       {album.standIn && <div className="empty" role="alert"><p>The full list for {album.name} didn't load. This is a shorter one from the map.</p><Button kind="plain" onClick={album.retry}>Try again</Button></div>}
-      {places.length > 0 && <>
+      {more && places.length > 0 && <SegmentedControl className="list-view" label="Which places" value={all ? "all" : "list"} onChange={see} options={[{ value: "list", label: `The ${places.length}` }, { value: "all", label: <>Everything <small>{count(album.places.length)}</small></> }]} />}
+      {all && <Everything key={album.id} from={from || middle} away={away} />}
+      {places.length > 0 && !all && <>
         {ready && <div className="list-progress">
-          <p><b>{done === places.length ? `You have been to all ${done}` : `Been to ${done} of ${places.length}`}</b>{filter}</p>
+          <p><b>{done === places.length ? `You have been to all ${done}` : `Been to ${done} of ${places.length}`}{others > 0 && <small> + {others} more</small>}</b>{filter}</p>
           <div className="progress" aria-hidden="true"><span style={{ width: `${(done / places.length) * 100}%` }} /></div>
         </div>}
         {!ready && filter}
@@ -74,16 +83,17 @@ export default function ListPage() {
         {parted.map((part, i) => (
           <section key={part.name || i} aria-label={part.name || undefined}>
             {part.name && <h2 className="group-title">{part.name}{ready && <small>{part.places.filter(isDone).length} of {part.places.length}</small>}</h2>}
-            <ul className="cards">
+            <ul className="spots">
               {part.shown.map((place) => <li key={place.id}><PlaceCard place={place} state={states.get(place.id)} spot={spotOf(place)} away={away(place)} onOpen={openPlace} /></li>)}
             </ul>
           </section>
         ))}
+        {more && <Button kind="plain" className="wide list-more" onClick={() => see("all")}>See all {count(album.places.length)} places<Icon name="forward" size={18} /></Button>}
         <p className="note">
           {album.source === "wikipedia" ? <>Picked from Wikipedia articles about {album.name}, by their volunteer writers, shortened, under {LICENCE}. It knows the sights better than the food, so add the places you eat under Saved.</>
             : album.status === "ready" ? <>Picked from the <a href={places[0].sourceUrl} target="_blank" rel="noreferrer">Wikivoyage guide to {album.name}</a> by its volunteer writers, shortened, under {LICENCE}. Places close and move, so check before a long trip.</>
             : album.standIn ? <>These are nearby places on the map. Check details before going.</>
-            : <>Nobody has written a guide to {album.name} yet, so this is a shorter list made from nearby places on the map. Check details before going.</>}
+            : <>Nobody has written a guide to {album.name} yet, so this is a shorter list made from nearby places on the map. Check details before going.</>} Each photo's author and licence are on its place's page.
         </p>
       </>}
       <MapCredit className="note" />

@@ -16,6 +16,7 @@ import JournalPage from "../pages/JournalPage";
 import SettingsPage from "../pages/SettingsPage";
 import { Button, ConfirmProvider, Icon, ToastProvider, useConfirm, useToast } from "../ui";
 import { leaveSteps } from "../ui/useBackStep.js";
+import useWide from "../ui/useWide.js";
 import { AppContext } from "./AppContext";
 import ImportDialog from "./ImportDialog";
 import Panel, { forgetScroll } from "./Panel";
@@ -93,11 +94,18 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
     // One place after another takes the first one's step in the history.
     history[pageFromHash() === "place" ? "replaceState" : "pushState"]({ over: under.current }, "", `#${targetHash("place", place.id)}`); setPlaceId(place.id); setPage("place"); }), []);
   const closePlace = useCallback(() => leaveSteps(() => { if (history.state?.over) history.back(); else navigate(under.current, true); }), [navigate]);
+  // The pin you pressed on the map. Its place stands low over the map until
+  // pulled up into the page above; that page closed, it stands there again.
+  const [pinned, setPinned] = useState(null), [peekHeight, setPeekHeight] = useState(0), wide = useWide();
   // Another city: the last one's place goes with it.
   const cityWas = useRef(city.cityId);
   useEffect(() => { if (cityWas.current === city.cityId) return; cityWas.current = city.cityId; if (page === "place") closePlace(); }, [city.cityId]);
   // One you saved or went to elsewhere is not among the open city's places.
   const openPlaceRecord = placeId ? album.placeById.get(placeId) || (opened.current?.id === placeId ? opened.current : null) || outings.find((o) => o.place?.id === placeId)?.place || null : null;
+  // Kept in step with the city's places; let go of once it is not one of them
+  // (swapped out). Another place's page takes the pin along.
+  useEffect(() => { if (album.placeById.size) setPinned((now) => (now && album.placeById.get(now.id)) || null); }, [album.placeById]);
+  useEffect(() => { if (openPlaceRecord) setPinned((now) => now && (album.placeById.get(openPlaceRecord.id) || null)); }, [openPlaceRecord?.id]);
   // After a new visit: the map, on the place, now green, and the new count.
   const visited = (outing) => {
     const effect = stampEffect(album.stamps, journal.libraryRef.current.outings, outing);
@@ -112,7 +120,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   const plans = useMemo(() => sortPlans(outings), [outings]);
   const done = useMemo(() => sortMemories(outings), [outings]);
   const value = {
-    page, navigate, openPlace, openPlaceRecord: page === "place" ? openPlaceRecord : null, choosing, setChoosing,
+    page, navigate, openPlace, openPlaceRecord: page === "place" ? openPlaceRecord : null, choosing, setChoosing, pinned, setPinned, peekHeight,
     cities: city.cities, cityId: city.cityId, setCityId: city.setCityId, city: city.city,
     cityStatus: city.status, cityError: city.error, retryCity: city.retry,
     searchArea:city.searchArea,areaStatus:city.areaStatus,areaMessage:city.areaMessage,photoStatus:city.photoStatus,retryPhotos:city.retryPhotos,
@@ -124,6 +132,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
     toast, confirm, account, backup, store, journal,
   };
   const Page = PAGES[under.current], overlaid = page === "place", name = NAMES[under.current];
+  const standing = overlaid ? openPlaceRecord : page === "map" ? pinned : null, peek = !overlaid && !wide;
   const title = overlaid ? openPlaceRecord?.name || "" : page === "map" ? "" : name;
   useEffect(() => { document.title = title ? `${title}, Boredone` : "Boredone"; }, [title]);
   // What you pressed went with the old page: focus goes to the new one, unless
@@ -159,7 +168,9 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
         )}
         <main className="stage" tabIndex={-1} aria-label="Map"><Boundary><MapPage /></Boundary></main>
         {Page && <Panel key={under.current} keep={`${under.current}:${city.cityId}`} className={`page-${under.current}`} label={name} inert={overlaid ? "" : undefined} onClose={() => navigate("map")}><Boundary><Page /></Boundary></Panel>}
-        {overlaid && <Boundary key={placeId}><PlacePage place={openPlaceRecord} back={Page && name} loading={!ready || album.status === "loading" || city.status === "loading"} onClose={closePlace} /></Boundary>}
+        {(overlaid || standing) && <Boundary key={overlaid ? placeId : standing.id}><PlacePage place={standing} back={overlaid && Page ? name : ""} peek={peek} loading={!ready || album.status === "loading" || city.status === "loading"}
+          onBack={overlaid ? closePlace : () => setPinned(null)} onClose={() => { setPinned(null); if (overlaid) { if (Page) navigate("map"); else closePlace(); } }}
+          onExpand={() => openPlace(standing)} onPeekHeight={setPeekHeight} onPlace={overlaid ? openPlace : setPinned} /></Boundary>}
       </div>
       {editor && (() => {
         const Screen = editor.outing.status === "visited" ? Went : Editor;

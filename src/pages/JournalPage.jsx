@@ -64,21 +64,20 @@ export default function JournalPage() {
         {byMonth(done).map((group) => (
           <section key={group.month} aria-label={monthName(group.month)}>
             <h2 className="group-title">{monthName(group.month)}<small>{group.items.length} {group.items.length === 1 ? "visit" : "visits"}</small></h2>
-            <ul className="cards">
+            <ul className="spots">
               {group.items.map((item) => {
                 const verdict = verdictLabel(item.rating), who = visitFacts({ with: item.with });
                 return (
-                  <li key={item.id} className="card entry">
-                    {item.photos[0] && <PlacePhoto own={item.photos[0]} name={item.place.name} />}
-                    <div className="card-head">
-                      {!item.photos[0] && <PlaceThumb place={cityPlace(item)} />}
-                      <div>
-                        <div className="card-top"><span className="eyebrow">{shortDay(item.visitDate)}</span>{verdict && <span className="state">{verdict}</span>}</div>
-                        <h3><button type="button" onClick={() => setOpen(item.id)}>{item.place.name}</button></h3>
-                        {who && <p className="card-line">{who[0].toUpperCase() + who.slice(1)}</p>}
-                        {item.notes && <p className="card-line">{item.notes}</p>}
-                      </div>
-                    </div>
+                  <li key={item.id}>
+                    <button type="button" className="spot entry" onClick={() => setOpen(item.id)}>
+                      <PlaceThumb place={cityPlace(item)} own={item.photos[0]} size={84} />
+                      <span className="spot-main">
+                        <span className="spot-name">{item.place.name}</span>
+                        <span className="spot-facts">{shortDay(item.visitDate)}{verdict && <> · <span className="state">{verdict}</span></>}</span>
+                        {who && <span className="spot-line">{who[0].toUpperCase() + who.slice(1)}</span>}
+                        {item.notes && <span className="spot-line">{item.notes}</span>}
+                      </span>
+                    </button>
                   </li>
                 );
               })}

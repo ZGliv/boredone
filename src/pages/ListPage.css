@@ -7,3 +7,18 @@
 .page-list section { margin-top: 24px; }
 .page-list .note { margin-top: 24px; }
 .page-list .note + .note { margin-top: 10px; }
+
+.list-view { margin-bottom: 10px; }
+.list-view small { margin-left: 4px; font-size: 13px; font-variant-numeric: tabular-nums; opacity: 0.75; }
+.list-progress b small { color: var(--muted); font-size: 14px; font-weight: 600; }
+.list-more { margin-top: 24px; }
+.page-list .group-title { margin-bottom: 2px; }
+/* Everything: the search and the kinds, then the places. */
+.every { margin-top: 14px; }
+.every-kinds { display: flex; gap: 8px; margin: 12px calc(var(--gutter) * -1) 0; padding: 0 var(--gutter); overflow-x: auto; scrollbar-width: none; }
+.every-kinds::-webkit-scrollbar { display: none; }
+.every-kinds .chip { flex: none; }
+.every .group-title .btn { flex: none; min-height: 36px; padding: 4px; font-size: 14px; }
+.every .group-title { align-items: center; }
+.every .spot { padding: 10px 0; gap: 14px; }
+.every .spot-name { font-size: 16px; font-weight: 700; }

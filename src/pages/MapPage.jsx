@@ -1,15 +1,15 @@
 // The map, always there, with its controls along the top: the city, Tonight,
-// and Map or List. At its foot one card: the place you pressed, else the next
-// one to go to. Every other page opens over it (App.jsx).
+// and Map or List. At its foot the next place to go, or the one you pressed
+// (App.jsx, as every other page over it).
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../app/AppContext";
 import useHashTarget from "../app/useHashTarget";
 import CityPanel from "../city/CityPanel";
 import CityCoverage from "../city/CityCoverage";
 import WorldMap from "../map/WorldMap";
-import { NextDock, PlaceDock } from "../map/Dock";
+import { NextDock } from "../map/Dock";
 import { NO_FILTER, filterPlaces } from "../map/mapFilter.js";
-import { awayText, nextWhy, usesMiles } from "../map/homeText.js";
+import { nextWhy, usesMiles } from "../map/homeText.js";
 import usePileFlow from "../pile/usePileFlow";
 import { distance } from "../recommendations.js";
 import TonightPanel from "../tonight/TonightPanel";
@@ -34,21 +34,16 @@ export default function MapPage() {
   const app = useApp(), wide = useWide();
   const { page, navigate, openPlace, openPlaceRecord, choosing, setChoosing, album, places, placeById, states, city, cityId, cities, cityStatus, cityError, retryCity, saves, outings, ready, actions, canEdit, toast } = app;
   const { searchArea, areaStatus, areaMessage, photoStatus, retryPhotos } = app;
-  const [selected, setSelected] = useState(null);
+  const { pinned: selected, setPinned: setSelected, peekHeight } = app;
   const [pendingPick, setPendingPick] = useState(null), saving = useRef(false);
   const [viewport, setViewport] = useState(null);
-  // Kept in step with the city's places; let go of once it is not one of them
-  // (swapped out).
-  useEffect(() => { if (placeById.size) setSelected((current) => (current && placeById.get(current.id)) || null); }, [placeById]);
   const [follow, setFollow] = useState(0), [asked, setAsked] = useState(false), [warmTo, setWarmTo] = useState(null);
   const [tonightOn, setTonightOn] = useState(false), [openId, setOpenId] = useState(null), [panelHeight, setPanelHeight] = useState(0), [dockHeight, setDockHeight] = useState(90);
-  // "list": only the places on this city's list. "all": every mapped place.
+  // "list": this city's list, with the rest as dots. "all": every place alike.
   const [scope, setScope] = useState("list"), stamps = album.stamps, onList = scope === "list" && stamps.length > 0;
   const [filter, setFilter] = useState(NO_FILTER);
   const { here, status: hereStatus, locate } = useHere();
   const closeTonight = () => { setTonightOn(false); setOpenId(null); };
-  // Moving on to another place's page with a pin held: hold that one instead.
-  useEffect(() => { if (openPlaceRecord) setSelected((now) => now && (placeById.get(openPlaceRecord.id) || null)); }, [openPlaceRecord?.id]);
   // Another city starts afresh; a wider ring of the same one keeps what you chose.
   const last = useRef({ cityId, list: album.id });
   useEffect(() => {
@@ -90,11 +85,9 @@ export default function MapPage() {
   const tonightOpen = tonightOn && page === "map" && !selected && places.length > 0;
   const openPick = tonightOpen ? tonight.picks.find((p) => p.id === openId) : null;
 
-  // A place off the list, once picked, is on the map until it is let go of.
-  const shown = useMemo(() => {
-    if (!onList) return filterPlaces(places, states, filter);
-    return selected && !stamps.some((s) => s.id === selected.id) ? [...stamps, selected] : stamps;
-  }, [onList, stamps, selected, places, states, filter]);
+  // The list stands out; everything else in the city is a dot until you are close.
+  const front = useMemo(() => (onList ? new Set(stamps.map((s) => s.id)) : null), [onList, stamps]);
+  const shown = useMemo(() => (onList ? places : filterPlaces(places, states, filter)), [onList, places, states, filter]);
   // The next ones, best first; "Another" passes over the first for now.
   const [passed, setPassed] = useState([]);
   const next = useMemo(() => nextStamps(stamps, states, { here: inCity, liked: likedSets(outings) }), [stamps, states, inCity, outings]);
@@ -102,9 +95,9 @@ export default function MapPage() {
   const pass = () => setPassed((was) => (was.length + 1 >= next.length ? [] : [...was, upNext.stamp.id]));
 
   const tonightSpots = tonightOpen ? tonight.picks.map((p) => p.spot).filter(Boolean) : [];
-  const padBottom = wide ? 32 : tonightOpen ? panelHeight : dockHeight;
+  const footHeight = selected ? peekHeight : dockHeight, padBottom = wide ? 32 : tonightOpen ? panelHeight : footHeight;
   const focus = page === "place" ? (wide && Number.isFinite(openPlaceRecord?.lat) ? { lat: openPlaceRecord.lat, lng: openPlaceRecord.lng, key: `page-${openPlaceRecord.id}` } : null)
-    : selected ? { lat: selected.lat, lng: selected.lng, key: `place-${selected.id}@${wide ? 0 : Math.round(dockHeight / 40)}` }
+    : selected ? { lat: selected.lat, lng: selected.lng, key: `place-${selected.id}@${wide ? 0 : Math.round(footHeight / 40)}` }
     : openPick?.spot ? { lat: openPick.spot.lat, lng: openPick.spot.lng, key: `${openPick.id}@${Math.round(panelHeight / 40)}` }
     : tonightOpen && panelHeight && tonightSpots.length ? { points: tonightSpots, key: `tonight-${tonightSpots.map((s) => s.lat).join()}@${Math.round(panelHeight / 40)}` }
     : follow && inCity ? { lat: inCity.lat, lng: inCity.lng, key: `here-${follow}` } : null;
@@ -127,11 +120,11 @@ export default function MapPage() {
   // Going to another page puts Tonight away.
   useEffect(() => { if (page !== "map") closeTonight(); }, [page]);
 
-  // Escape closes Tonight, or lets go of the pin (anything over the map closes first).
+  // Escape closes Tonight (anything over the map closes first).
   useEffect(() => {
     const key = (event) => {
       if (event.key !== "Escape" || page !== "map" || document.querySelector(".sheet-layer, [role=dialog]")) return;
-      if (tonightOpen) closeTonight(); else setSelected(null);
+      if (tonightOpen) closeTonight();
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
@@ -183,7 +176,7 @@ export default function MapPage() {
 
   // The card at the foot, when no place is pressed.
   function nextCard() {
-    if (upNext) return { place: upNext.stamp, eyebrow: "Up next", title: upNext.stamp.name, detail: nextWhy(upNext, { stamps, visits: album.visits, miles }), run: () => openPlace(upNext.stamp), onAnother: next.length > 1 ? pass : null };
+    if (upNext) return { place: upNext.stamp, eyebrow: "Up next", title: upNext.stamp.name, detail: nextWhy(upNext, { stamps, visits: album.visits, miles }), run: () => pickPlace(upNext.stamp), onAnother: next.length > 1 ? pass : null };
     if (stamps.length) return { title: `All ${stamps.length} done`, detail: `You have been everywhere on the ${name} list. Pick another city.`, run: openCities };
     if (album.status === "error" || cityStatus === "error") return { title: "Try again", detail: `The ${name} list didn't load.`, run: album.retry };
     if (album.status === "loading" || !cityReady) return { title: name, detail: "Loading the list" };
@@ -193,7 +186,7 @@ export default function MapPage() {
   const total = ready && stamps.length ? `${album.visits.size} of ${stamps.length}` : "", listing = page === "list";
   return (
     <div className="home" style={{ "--foot": `${padBottom}px` }}>
-      <WorldMap places={shown} states={states} loading={cityStatus === "loading" && !shown.length} cityId={cityId} center={center} zoom={opening?.zoom} here={inCity} onViewport={setViewport} warmTo={warmTo} focus={focus} padTop={PAD_TOP} padBottom={padBottom} padLeft={wide ? PAD_LEFT : 0}
+      <WorldMap places={shown} front={front} states={states} loading={cityStatus === "loading" && !shown.length} cityId={cityId} center={center} zoom={opening?.zoom} here={inCity} onViewport={setViewport} warmTo={warmTo} focus={focus} padTop={PAD_TOP} padBottom={padBottom} padLeft={wide ? PAD_LEFT : 0}
         selectedId={(page === "place" ? openPlaceRecord?.id : page === "map" ? selected?.id : null) || openPick?.place?.id || null}
         onSelect={pressMap} />
 
@@ -207,7 +200,7 @@ export default function MapPage() {
           <button type="button" className="home-list" aria-label="List" title="List" aria-pressed={listing} onClick={() => navigate("list")}><Icon name="list" size={20} /></button>
         </div>
       </div>
-      {page === "map" && !(wide && tonightOpen) && <div className="home-notes">
+      {page === "map" && !(wide && (tonightOpen || selected)) && <div className="home-notes">
         {areaButton && <button type="button" className="home-chip home-area" disabled={areaStatus === "loading" || !cityReady} onClick={() => searchArea({ lat: viewport.lat, lng: viewport.lng })}>{areaStatus === "loading" ? "Downloading" : "Search this area"}</button>}
         {findNote && <p role="status">{findNote}</p>}
         {!onList && <CityCoverage city={city} status={cityStatus} error={cityError} retry={retryCity} miles={miles} />}
@@ -226,8 +219,7 @@ export default function MapPage() {
         <TonightPanel key={cityId} tonight={tonight} openId={openId} setOpenId={setOpenId} onClose={closeTonight} miles={miles}
           placeOf={drawnFor} planOf={planOf} canEdit={canEdit} states={states} pendingPick={pendingPick} onSave={savePick} onHeight={setPanelHeight}
           onGo={go} onDone={(plan) => actions.visit(plan)} />
-      ) : selected ? <PlaceDock key={selected.id} place={selected} away={inCity ? awayText(distance(inCity, selected), miles) : ""} canEdit={canEdit} onHeight={setDockHeight} onOpen={() => openPlace(selected)} onClose={() => setSelected(null)} />
-        : <NextDock {...nextCard()} onHeight={setDockHeight} />)}
+      ) : !selected && <NextDock {...nextCard()} onHeight={setDockHeight} />)}
 
       {choosing && <CityPanel onClose={() => setChoosing(false)} {...(page === "map" && { scope, setScope: (value) => { setScope(value); setSelected(null); }, filter, setFilter, onPlace: pickPlace })} />}
       {pile.element}

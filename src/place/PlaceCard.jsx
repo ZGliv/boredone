@@ -1,25 +1,22 @@
 import React, { memo } from "react";
 import { kindLabel } from "../city/placeText";
-import PlacePhoto from "./PlacePhoto";
 import PlaceThumb from "./PlaceThumb";
 
 // One place in a list, the same in every city: its photo when it has one, its
-// kind's icon when not, then its kind, name and one line.
+// kind's icon when not, then its name, its kind and one line.
 //   spot: {rank, among} where it stands, when you have been (standings())
 //   away: how far, in words, when that is known
-export default memo(function PlaceCard({ place, state, spot, away, onOpen }) {
+//   small: a shorter row, for the long lists
+export default memo(function PlaceCard({ place, state, spot, away, small, onOpen }) {
   const said = state === "done" ? (spot ? `Been · #${spot.rank}` : "Been") : state === "planned" ? "Planned" : state === "saved" ? "Saved" : "";
   return (
-    <article className="card">
-      <PlacePhoto photo={place.mapPhoto} name={place.name} width={330} />
-      <div className="card-head">
-        {!place.mapPhoto && <PlaceThumb place={place} />}
-        <div>
-          <div className="card-top"><span className="eyebrow">{[kindLabel(place.category), away].filter(Boolean).join(" · ")}</span>{said && <span className={`state${state === "done" ? "" : " is-saved"}`}>{said}</span>}</div>
-          <h3><button type="button" onClick={() => onOpen(place)}>{place.name}</button></h3>
-          {place.line && <p className="card-line">{place.line}</p>}
-        </div>
-      </div>
-    </article>
+    <button type="button" className="spot" onClick={() => onOpen(place)}>
+      <PlaceThumb place={place} state={small ? state : ""} size={small ? 60 : 84} />
+      <span className="spot-main">
+        <span className="spot-name">{place.name}</span>
+        <span className="spot-facts">{[kindLabel(place.category), away].filter(Boolean).join(" · ")}{said && <> · <span className={`state${state === "done" ? "" : " is-saved"}`}>{said}</span></>}</span>
+        {!small && place.line && <span className="spot-line">{place.line}</span>}
+      </span>
+    </button>
   );
 });

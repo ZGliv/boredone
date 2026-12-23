@@ -1,4 +1,4 @@
-/* Photos, the state words and the card a place has in a list; then its page. */
+/* Photos, the state words and how a place stands in a list; then its page. */
 .photo { position: relative; margin: 0; }
 .photo-frame { position: relative; overflow: hidden; border-radius: 14px; background: var(--soft); }
 .photo-frame img { width: 100%; height: 100%; object-fit: cover; }
@@ -8,10 +8,19 @@
 .save-btn[aria-pressed="true"] { border-color: var(--saved); }
 .save-btn[aria-pressed="true"] path { fill: currentColor; }
 
+/* A place in a list: its photo or its kind, its name, one line. */
+.spots { margin: 0; padding: 0; list-style: none; }
+.spots > li + li { border-top: 1px solid var(--line); }
+.spot { display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.spot:active { opacity: 0.6; }
+.spot-main { flex: 1; display: grid; gap: 3px; min-width: 0; }
+.spot-name { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; overflow-wrap: anywhere; }
+.spot-facts { color: var(--muted); font-size: 13px; font-weight: 600; }
+.spot-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted); font-size: 14px; line-height: 1.4; }
+
+/* A boxed card: a plan, a pick for tonight. */
 .cards { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .card { position: relative; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); }
-.card .photo { margin-bottom: 12px; }
-.card .photo-frame { height: 184px; }
 .card-head { display: flex; align-items: flex-start; gap: 14px; }
 .card-head > div { flex: 1; min-width: 0; }
 .card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -22,23 +31,60 @@
 .card h3 button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .card:has(h3 button:focus-visible) { outline: 3px solid var(--green); outline-offset: 2px; }
 .card h3 button:focus-visible { outline: none; }
-.card figcaption a { position: relative; z-index: 1; }
 .card-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 1.5; }
 @media (hover: hover) { .card:hover { border-color: var(--edge); } }
 
-.place .page-head { padding-bottom: 14px; }
+/* A place's page. Its photo runs to the sheet's edges, the X stands on it. */
+.place .panel-scroll { padding-bottom: calc(var(--safe-bottom) + 28px); }
+.place-bar { position: sticky; z-index: 2; top: 0; display: flex; justify-content: space-between; height: 0; margin: 0 calc(12px - var(--gutter)); }
+.place-bar .icon-btn { width: 40px; height: 40px; margin-top: 14px; border-color: transparent; border-radius: 50%; box-shadow: 0 1px 6px rgb(16 39 29 / 0.22); }
 .place-photo { margin: 0 calc(var(--gutter) * -1); }
-.place-photo .photo-frame { height: clamp(180px, 29dvh, 260px); border-radius: 0; }
-.place-photo figcaption { padding: 0 var(--gutter); }
-.place-text { display: grid; gap: 10px; }
-.place-photo + .place-text { margin-top: 18px; }
-.place-text h1 { font-size: 28px; outline: none; }
-.place-line { font-size: 16px; line-height: 1.5; text-wrap: pretty; }
-.place-states { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.place-photo .photo-frame { height: clamp(130px, 25dvh, 230px); border-radius: 0; }
+.place-photo figcaption { position: absolute; right: 8px; bottom: 8px; max-width: calc(100% - 16px); margin: 0; padding: 2px 7px; border-radius: 6px; background: rgb(255 252 241 / 0.88); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-peek { padding-bottom: calc(var(--safe-bottom) + 16px); }
+.place-text { display: grid; gap: 10px; padding-top: 16px; }
+.is-plain .place-text { padding-top: 28px; }
+.is-plain .place-name { padding-right: 44px; }
+.is-plain:has(.page-back) .place-text { padding-top: 66px; }
+.is-plain:has(.page-back) .place-name { padding-right: 0; }
+.place-name { display: flex; align-items: center; gap: 14px; }
+.place-name > div { flex: 1; min-width: 0; }
+.place-text h1 { font-size: 24px; outline: none; }
+.place-facts { margin-top: 4px; color: var(--muted); font-size: 14px; font-weight: 600; }
+.place-line, .place-about { font-size: 15px; line-height: 1.5; text-wrap: pretty; }
+.is-peek .place-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.place .actions { flex-wrap: nowrap; gap: 8px; margin-top: 4px; }
+.place .actions > .btn { flex: 1 1 auto; padding-inline: 14px; white-space: nowrap; }
+.place .btn-plain { border-color: transparent; background: var(--soft); }
+.place .btn-plain:active:not(:disabled) { background: var(--line); }
+@media (hover: hover) { .place .btn-plain:hover:not(:disabled) { background: var(--line); } }
+.place-rest > section:first-child { margin-top: 10px; }
+.place-rest .note { margin-top: 10px; }
+.place-saved { display: grid; gap: 14px; }
 .place-more { margin-top: 24px; border-top: 1px solid var(--line); }
-.place-more > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); background: none; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+.place-more > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); background: none; font-weight: 600; text-align: left; text-decoration: none; }
+.place-more > :is(a, button) { cursor: pointer; }
 .place-more small { flex: 1; text-align: right; overflow: hidden; color: var(--muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .place-more .icon { color: var(--green); }
-.place-saved { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); }
-.place > .panel-scroll > .note { margin-top: 18px; }
-.place-none { display: grid; justify-items: start; gap: 12px; padding: 12px 0; }
+.place-none { display: grid; justify-items: start; gap: 12px; padding: 72px 0 12px; }
+
+/* Where to go on to: a strip to swipe through. */
+.near { display: flex; gap: 12px; margin: 0 calc(var(--gutter) * -1); padding: 2px var(--gutter) 6px; overflow-x: auto; overscroll-behavior-x: contain; list-style: none; scrollbar-width: none; }
+.near::-webkit-scrollbar { display: none; }
+.near > li { flex: none; width: 136px; }
+.near button { display: grid; gap: 2px; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.near .thumb { margin-bottom: 6px; }
+.near .thumb-mark { right: 6px; bottom: 6px; }
+.near b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 1.25; }
+.near small { color: var(--muted); font-size: 12.5px; }
+
+/* On a phone's map the sheet first stands low, showing its top part. */
+@media (max-width: 899px) {
+  .panel.is-peek { transform: translateY(calc(100% - var(--peek, 300px))); touch-action: none; }
+  .is-peek .panel-scroll { overflow: hidden; }
+  .panel.from-foot { animation-name: from-foot; }
+  .place .panel-grab::after { box-shadow: 0 0 0 1px rgb(255 252 241 / 0.7); background: rgb(23 56 43 / 0.4); }
+}
+@keyframes from-foot { from { transform: translateY(100%); } }
+/* A phone on its side: no photo, so the map shows. */
+@media (max-height: 480px) { .is-peek .place-photo { display: none; } .is-peek .place-name { padding-right: 44px; } .is-peek .place-text { padding-top: 24px; } }

@@ -1,18 +1,25 @@
 // What the Map shows and says about it: the filter (kinds of place, and your
 // state with each), how many places that leaves, and place search by name. Pure: no React, no MapLibre.
-import { VENUE_GROUPS, venueGroup } from "../venues.js";
+import { venueGroup } from "../venues.js";
+import { setOf } from "../album/kinds.js";
 import { normalizeName } from "../cityBoard.js";
 
-// Kinds, in the order the city panel shows them. Each is a venue group.
+// The group a place is filed under. The nearby guide's kinds have their own
+// (venues.js); a cathedral or a beach goes by its set.
+const SET_GROUPS = { sights: "sights", culture: "culture", outdoors: "outdoors", do: "play", eat: "food", drink: "drinks" };
+export const kindGroup = (category) => venueGroup(category) || SET_GROUPS[setOf(category)];
+
+// Kinds, in the order the city panel shows them.
 // noun: [one, many] for the count line ("1 bar", "231 bars").
 export const KIND_FILTERS = [
+  { id: "sights", label: "Sights", noun: ["sight", "sights"] },
   { id: "food", label: "Food", noun: ["place to eat", "places to eat"] },
   { id: "drinks", label: "Bars", noun: ["bar", "bars"] },
   { id: "coffee", label: "Coffee", noun: ["coffee spot", "coffee spots"] },
   { id: "culture", label: "Culture", noun: ["culture spot", "culture spots"] },
   { id: "outdoors", label: "Outdoors", noun: ["park or view", "parks and views"] },
   { id: "play", label: "Things to do", noun: ["thing to do", "things to do"] },
-].filter((kind) => VENUE_GROUPS[kind.id]);
+];
 
 // Your state with a place: been (green), saved or planned (rust), or not yet.
 export const STATE_FILTERS = [
@@ -35,7 +42,7 @@ export const isFiltered = (filter) => !!filter && (filter.kinds.length > 0 || fi
 export function filterPlaces(places, states = new Map(), filter = NO_FILTER) {
   if (!isFiltered(filter)) return places;
   const kinds = new Set(filter.kinds);
-  return places.filter((place) => (!kinds.size || kinds.has(venueGroup(place.category)))
+  return places.filter((place) => (!kinds.size || kinds.has(kindGroup(place.category)))
     && (filter.state === "all" || stateOf(states.get(place.id)) === filter.state));
 }
 
@@ -46,7 +53,7 @@ export function filterCounts(places, states = new Map(), filter = NO_FILTER) {
   const byState = { all: 0, done: 0, pile: 0, todo: 0 };
   const chosen = new Set(filter.kinds);
   for (const place of places) {
-    const group = venueGroup(place.category), state = stateOf(states.get(place.id));
+    const group = kindGroup(place.category), state = stateOf(states.get(place.id));
     if ((filter.state === "all" || state === filter.state) && group in kinds) kinds[group]++;
     if (!chosen.size || chosen.has(group)) { byState.all++; byState[state]++; }
   }

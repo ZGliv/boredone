@@ -11,6 +11,8 @@ function loadJson(url) {
 }
 export const loadAlbumIndex = () => loadJson("/albums/index.json");
 export const loadAlbum = (id) => loadJson(`/albums/${encodeURIComponent(id)}.json`);
+// Not every city has more, and the list stands without it.
+export const loadMore = (id) => loadJson(`/albums/more/${encodeURIComponent(id)}.json`).catch(() => []);
 
 const plain = (value) => (value && typeof value === "object" && !Array.isArray(value) ? value : {});
 function read(key) {
