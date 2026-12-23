@@ -29,16 +29,12 @@ export function shorten(text, max = 64) {
   return `${cut.slice(0, at > 0 ? at : max).replace(/[\s,;:.–-]+$/, "")}…`;
 }
 
-// The letters in a name's longest word, so the name can be set small enough to
-// keep it whole. Scripts written without spaces may break anywhere.
-export const longestWord = (name) => Math.max(1, ...name.split(/[\s–-]+|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u).map((word) => word.length));
-
 // Why this one is next. row: one of nextStamps(). That you planned it comes
 // before anything, then a place you know nearby, then how far you are, then its
 // own reason, then what it is.
 const NEARBY_KM = 1.61;
 export function nextWhy({ stamp, why, km, planned }, { stamps, visits, miles }) {
-  if (planned) return "Next: you planned this one";
+  if (planned) return "You planned this one";
   let near = null;
   for (const other of stamps) {
     if (other.id === stamp.id || !visits.has(other.id)) continue;
@@ -47,6 +43,6 @@ export function nextWhy({ stamp, why, km, planned }, { stamps, visits, miles }) 
   }
   const text = near ? `${awayText(near.away, miles)} from ${near.other.name}`
     : km != null ? `${awayText(km, miles)} from you`
-    : why ? why[0].toLowerCase() + why.slice(1) : shorten(stamp.line || "") || kindLabel(stamp.category).toLowerCase();
-  return text && `Next: ${text}`;
+    : why || shorten(stamp.line || "") || kindLabel(stamp.category);
+  return text && text[0].toUpperCase() + text.slice(1);
 }

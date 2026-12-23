@@ -1,34 +1,45 @@
-/* App shell: the map is home and full-bleed; every other page lies over it
-   as a page of land with its own way back, "Map", in the top corner. */
-.shell { min-height: 100dvh; }
-.page { position: relative; outline: none; }
-.shell-map .page { position: fixed; inset: 0; }
-.shell:not(.shell-map) .page { max-width: 640px; min-height: 100dvh; margin: 0 auto; padding: var(--safe-top) var(--gutter) calc(var(--safe-bottom) + var(--s7)); }
+/* The shell: one header, one map that stays, and every page in the same panel
+   over it (Panel.jsx). */
+:root, .shell { --top: calc(var(--safe-top) + var(--header) + var(--alert, 0px)); }
+.top { position: fixed; z-index: 20; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 8px; height: calc(var(--safe-top) + var(--header)); padding: var(--safe-top) calc(12px + var(--safe-right)) 0 calc(14px + var(--safe-left)); border-bottom: 1px solid var(--line); background: var(--sheet); color: var(--green); }
+.brand { margin-right: auto; padding: 6px 2px 8px; border: 0; background: none; font: 800 27px/1 var(--font-brand); letter-spacing: -0.04em; cursor: pointer; }
+.top-btn { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 12px; border: 1px solid var(--edge); border-radius: 10px; background: none; font-size: 14px; font-weight: 700; cursor: pointer; }
+.top-you { flex: none; justify-content: center; width: 40px; padding: 0; border-radius: 50%; }
+.top-btn[aria-current] { border-color: var(--green); background: var(--green); color: var(--on-green); }
+@media (hover: hover) { .top-btn:not([aria-current]):hover { background: var(--soft); } }
 
-.shell-alert { position: sticky; top: 0; z-index: 35; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: calc(var(--safe-top) + var(--s2)) var(--gutter) var(--s2); background: var(--blue); color: var(--on-blue); font-size: 15px; font-weight: 600; }
+.stage { position: fixed; top: var(--top); right: var(--safe-right); bottom: 0; left: var(--safe-left); outline: none; }
+
+.shell-alert { position: fixed; z-index: 19; top: calc(var(--safe-top) + var(--header)); left: 0; right: 0; display: flex; align-items: center; gap: 12px; padding: 8px var(--gutter); background: var(--saved); color: var(--sheet); font-size: 14px; font-weight: 600; }
 .shell-alert span { flex: 1; }
-.shell-alert button { min-height: var(--touch); padding: 0; border: 0; border-bottom: var(--rule) solid currentColor; background: none; color: inherit; font: 800 21px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; cursor: pointer; }
-.shell-map .shell-alert { position: fixed; left: 0; right: 0; z-index: 35; }
-/* While it is there, everything starts under it, and it alone clears the notch. */
-.shell-map .page, .shell > .place { top: var(--alert, 0px); }
-.shell:has(> .shell-alert) :is(.page, .place) { --safe-top: 0px; }
+.shell-alert button { min-height: 40px; padding: 0 4px; border: 0; background: none; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 
-/* A page's head: its name, and beside its first line the word that takes you
-   back, on a line from the right edge. .page has already cleared the notch. */
-.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4); margin: 0 calc(var(--gutter) * -1) var(--s4) 0; padding-top: 14px; }
-.page-name { min-width: 0; padding-top: 3px; }
-.page-title { font: 800 46px/0.96 var(--font-display); letter-spacing: 0.03em; text-transform: uppercase; overflow-wrap: anywhere; text-wrap: balance; outline: none; }
-.page-title.is-long { font-size: 37px; }
-.page-head > .word { flex: none; }
-@media (min-width: 900px) { .page-title { font-size: 60px; } .page-title.is-long { font-size: 46px; } .page-head { padding-top: 24px; } }
-.broken { max-width: 560px; padding: calc(var(--safe-top) + 72px) var(--gutter) 0; font-size: 18px; }
-.broken p { margin: 14px 0 20px; } .broken .word { margin-left: calc(var(--gutter) * -1); }
-.page-error { padding: var(--s3) 0; font-weight: 600; }
+.panel { position: fixed; z-index: 12; top: calc(var(--top) + 60px); bottom: 0; left: var(--safe-left); right: var(--safe-right); display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--sheet); box-shadow: var(--shadow-sheet); outline: none; overflow: hidden; animation: panel-in var(--t-med) var(--ease); transition: transform var(--t-med) var(--ease); }
+.panel.is-modal { z-index: 40; }
+.panel-scrim { position: fixed; z-index: 39; inset: 0; background: var(--scrim); animation: fade-in var(--t-med) var(--ease); }
+.panel-grab { position: absolute; z-index: 3; top: 0; left: 0; right: 0; height: 24px; touch-action: none; }
+.panel-grab::after { content: ""; position: absolute; top: 9px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--edge); }
+.panel-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 130px 0 16px; padding: 0 var(--gutter) calc(var(--safe-bottom) + 32px); }
+.panel-foot { flex: none; padding: 12px var(--gutter) calc(var(--safe-bottom) + 12px); border-top: 1px solid var(--line); background: var(--sheet); }
+@keyframes panel-in { from { transform: translateY(32px); opacity: 0; } }
 
-/* The parts of a page, each under its name; a word right under a slab. */
-.map-page-side section { margin-top: 32px; }
-.map-page-side section > h2 { margin-bottom: 6px; }
-.under-slab { margin: 6px 0 0 calc(var(--gutter) * -1); }
-.empty-line { padding: var(--s4) 0; font-size: 17px; }
-.import-sheet .word { margin-left: calc(var(--gutter) * -1); }
-.import-sheet .sheet-body { display: grid; align-content: start; gap: var(--s3); font-size: 17px; }
+/* The top of a page stays while the rest scrolls under it. */
+.page-head { position: sticky; z-index: 2; top: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; margin: 0 calc(var(--gutter) * -1); padding: 24px var(--gutter) 12px; background: var(--sheet); }
+.page-back { justify-self: start; min-height: 36px; margin-left: -4px; padding: 4px; font-size: 14px; }
+.page-close { grid-column: 2; grid-row: 1; }
+.page-back ~ .page-name { grid-column: 1 / -1; grid-row: 2; }
+.page-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 27px; outline: none; }
+.panel-scroll section { margin-top: 28px; }
+.page-error { padding: 10px 0; color: var(--saved); font-weight: 600; }
+.broken { display: grid; justify-items: start; gap: 14px; padding: 40px 0; }
+.empty-line { padding: 12px 0; color: var(--muted); }
+
+@media (min-width: 900px) {
+  .top { padding: 0 calc(20px + var(--safe-right)) 0 calc(24px + var(--safe-left)); }
+  .brand { font-size: 31px; }
+  .panel { top: calc(var(--top) + 72px); bottom: 24px; left: calc(24px + var(--safe-left)); right: auto; width: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-sheet); }
+  .panel-grab { display: none; }
+  .panel-scroll { scrollbar-width: thin; }
+}
+/* Zoomed far in: Saved is its icon, so You stays on the screen. */
+@media (max-width: 299px) { .top { gap: 6px; padding-inline: 10px; } .brand { font-size: 18px; } .top-saved { flex: none; justify-content: center; gap: 0; width: 40px; padding: 0; font-size: 0; } }

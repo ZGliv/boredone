@@ -1,9 +1,10 @@
-/* The plain map a damaged journal leaves takes the room your cities have. */
-@media (max-width: 899px) { .you-page > .list-map { min-height: 330px; } }
-.you-start { margin-top: 22px; font-size: 17px; }
-.word.you-all { margin-left: calc(var(--gutter) * -1); }
-/* Three ways on, each a line across the page with what is behind it. */
-.you-more { margin-top: 34px; }
-.you-more .choice-line { justify-content: space-between; }
-.you-more .choice-line .set { font-size: 26px; }
-.you-more .choice-line > span { font-size: 15px; }
+.you-sum { color: var(--muted); font-weight: 600; }
+.page-you .progress { margin-top: 6px; }
+.page-you .row-trail { display: flex; align-items: center; gap: 8px; }
+.page-you .row-trail .icon { color: var(--green); }
+.page-you .note { margin-top: 24px; }
+.you-group + .you-group { margin-top: 24px; }
+.you-group .btn { margin-top: 8px; }
+.row-number { flex: none; min-width: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.you-more { margin-top: 28px; border-block: 1px solid var(--line); }
+.you-more .row-trail { max-width: 70%; }

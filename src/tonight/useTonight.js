@@ -6,8 +6,8 @@ import { outingTypeOptions, pickView, tonightContext, tonightSaves } from "./ton
 // Tonight's Three for the map. The three stay put while you act on them:
 // going, saving or marking one done does not reshuffle the list under your
 // thumb; the choices, "Not tonight", "Three others", a new location, events
-// arriving or the city changing do. (Leaving the map and coming back reads
-// the journal afresh.)
+// arriving or the city changing do. Opening Tonight again reads the journal
+// afresh (refresh), and starts over once every place has been passed by.
 // Only this city's placed saves are candidates (tonightSaves): a save counts
 // when its place is one of the city's or lies within the city's reach. A note
 // with no place yet stays under Saved. Distance is measured from you, else from the city's centre,
@@ -44,6 +44,7 @@ export default function useTonight({ cityId, places, placeById, saves, outings, 
   const picks = useMemo(() => (result ? result.picks.map((pick) => pickView(pick, { location: here, placeOf })) : []), [result, hereKey]);
   return {
     picks, now, family, types: outingTypeOptions(result), pool: result?.pool || 0, explain: result?.explain,
+    refresh() { setNow(new Date()); if (result && !result.pool) setSelection({ cityId, family, exclude: [] }); },
     setFamily: value => setSelection({ cityId, family: value, exclude: [] }),
     company, setCompany,
     energy, setEnergy,

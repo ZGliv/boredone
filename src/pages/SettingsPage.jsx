@@ -5,9 +5,7 @@ import React, { useState } from "react";
 import AccountPanel, { syncLabel } from "../AccountPanel";
 import { useApp } from "../app/AppContext";
 import { tally } from "../app/outings";
-import CityMaps, { useTowns } from "../album/CityMaps";
-import SidePage from "../album/SidePage";
-import { Button, Word } from "../ui";
+import { Button, PageHead } from "../ui";
 import { displayDate as longDate } from "../model";
 import { version } from "../../package.json";
 import "./SettingsPage.css";
@@ -18,16 +16,15 @@ function License({ text }) {
   return <li>{parts.map((part, i) => (i % 2 ? <React.Fragment key={i}> <a href={part} target="_blank" rel="noreferrer">{new URL(part).hostname.replace(/^www\./, "")}</a></React.Fragment> : part))}</li>;
 }
 
-// Choosing a backup: a file field that looks like the word or slab it is.
-function Choose({ slab, disabled, onChange, children }) {
+// Choosing a backup: a file field that looks like the button it is.
+function Choose({ kind, disabled, onChange, children }) {
   return (
-    <label className={`choose ${slab ? "btn" : "word word-left"}${disabled ? " is-disabled" : ""}`}>
-      {slab ? children : <span className="word-line"><span className="set">{children}</span></span>}
+    <label className={`choose btn btn-${kind}${disabled ? " is-disabled" : ""}`}>
+      {children}
       <input className="sr-only" type="file" accept="application/json,.json" onChange={onChange} disabled={disabled} />
     </label>
   );
 }
-const Been = () => <CityMaps towns={useTowns().towns} />;
 
 export default function SettingsPage() {
   const { account, journal, backup, ready, canEdit, outings, city, store, drafts, toast, confirm, forgetAlbums } = useApp();
@@ -64,40 +61,47 @@ export default function SettingsPage() {
   }
 
   return (
-    <SidePage title="Settings" credit={false} map={<Been />}>
-      <section aria-label="Your places">
-        <h2 className="set settings-here">{here || (ready && !journal.recovery ? "Nothing kept yet" : "Your places")}</h2>
+    <div className="settings">
+      <PageHead title="Settings" back={["you", "You"]} />
+      <section className="card" aria-label="Your places">
+        <h2 className="settings-here">{here || (ready && !journal.recovery ? "Nothing kept yet" : "Your places")}</h2>
         {journal.recovery ? <>
           <p>Your places on this device could not be read. Choose a Boredone backup to put in their place, or download the original data.</p>
-          <Choose slab onChange={backup.importFile}>Choose a backup</Choose>
-          <Word side="left" onClick={backup.exportOriginal}>Download the original</Word>
+          <div className="actions">
+            <Choose kind="main" onChange={backup.importFile}>Choose a backup</Choose>
+            <Button kind="plain" onClick={backup.exportOriginal}>Download the original</Button>
+          </div>
         </> : <>
           <p>{here && `${syncLabel(account, journal.library.sync)}. `}A backup is one file with every visit, plan, saved place and photo, your ranking, and the places you swapped.</p>
-          {here && <Button disabled={!ready} onClick={backup.exportJournal}>Save a backup</Button>}
-          <Choose disabled={!canEdit} onChange={backup.importFile}>Add from a backup</Choose>
+          <div className="actions">
+            {here && <Button disabled={!ready} onClick={backup.exportJournal}>Save a backup</Button>}
+            <Choose kind="plain" disabled={!canEdit} onChange={backup.importFile}>Add from a backup</Choose>
+          </div>
           {journal.retainedOriginal && <>
             <p>The original data from the last recovery is still on this device. It is kept to be safe; it cannot be added back as a backup.</p>
-            <Word side="left" onClick={backup.exportOriginal}>Download the original</Word>
+            <div className="actions"><Button kind="plain" onClick={backup.exportOriginal}>Download the original</Button></div>
           </>}
         </>}
       </section>
 
       {account && <AccountPanel account={account} library={journal.library} onChanged={journal.load} onExport={backup.exportJournal} />}
 
+      {!owner && !!any && <section className="card" aria-label="Delete">
+        <h2>Delete everything</h2>
+        <p>Everything you keep on this device goes: visits, plans, saved places, photos and your ranking. There is no undo.</p>
+        <div className="actions"><Button kind="plain" className="settings-delete" disabled={!canEdit || erasing} onClick={eraseDevice}>{erasing ? "Deleting" : "Delete everything"}</Button></div>
+      </section>}
+
       <section>
-        <h2 className="t-caps">Sources</h2>
-        <ul className="settings-sources">
+        <h2 className="group-title">Sources</h2>
+        <ul className="settings-sources note">
           {(city.licences || []).map((text) => <License key={text} text={text} />)}
           <li>Notes and city lists: Wikivoyage and Wikipedia contributors, shortened, CC BY-SA 4.0</li>
-          <li>Photos: Wikimedia Commons contributors</li>
+          <li>Photos: Wikimedia Commons contributors, credited on each place’s page</li>
           <li>Map: OpenFreeMap, OpenMapTiles, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors</li>
           <li>Boredone {version}{city.builtAt ? `, ${city.name} places from ${longDate(city.builtAt.slice(0, 10))}` : ""}</li>
         </ul>
       </section>
-
-      {!owner && !!any && <section aria-label="Delete">
-        <Word side="left" disabled={!canEdit || erasing} onClick={eraseDevice}>{erasing ? "Deleting" : "Delete everything"}</Word>
-      </section>}
-    </SidePage>
+    </div>
   );
 }

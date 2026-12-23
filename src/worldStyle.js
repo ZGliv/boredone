@@ -1,47 +1,43 @@
-// Boredone day map over the OpenMapTiles schema (OpenFreeMap tiles).
-// Geography is unmodified; the look is paint only: warm
-// paper land, sage parks, pale teal water and cream streets, all light and low
-// in colour, so green (done), rust (saved) and the photo pins are the strongest
-// things on it. Districts are named in the app's
-// display face, in caps.
+// Boredone's own look over the OpenMapTiles schema (OpenFreeMap tiles): warm
+// paper land, sage parks and woods, pale teal water with a darker shore, cream
+// streets. Geography is unmodified; the look is paint only, the same in every
+// city, and quiet enough that the pins are the strongest things on it.
 const source = (layer) => ({ source: "world", "source-layer": layer });
 const name = ["coalesce", ["get", "name:latin"], ["get", "name_en"], ["get", "name"]];
 const lineWidth = (small, large) => ["interpolate", ["linear"], ["zoom"], 10, small, 16, large, 20, large * 4];
 export const MAP_COLORS = {
-  night: "#ece8c9", land: "#e6e0bd", park: "#c1d39c", water: "#a9ceca", shore: "#87b3ad", building: "#ded1ad", edge: "#bfb38c",
-  major: "#fffaf0", road: "#faf3d8", minor: "#f3ecd0", label: "#506443", quiet: "#877f61", river: "#557f79",
+  land: "#dbd9bc", park: "#b2c591", water: "#9dc1bd", shore: "#7ea8a2", building: "#cec4a2", road: "#e8e3ca",
+  label: "#465a3a", quiet: "#58623f", street: "#665e42", river: "#3d625c",
 };
 const c = MAP_COLORS;
-// Labels are drawn in the browser from the app's own bundled faces (no glyphs
-// URL: MapLibre then rasterises each letter locally once the face has loaded),
-// so the map fetches no fonts. Instrument Sans for streets and water,
-// Big Shoulders Display for district and town names, as in the rest of the app.
-export const LABEL_FONT = ["Instrument Sans Variable"];
-export const DISTRICT_FONT = ["Big Shoulders Display"];
+export const MAP_FONT = ["Noto Sans Regular"], MAP_FONT_BOLD = ["Noto Sans Bold"];
+const STREETS = ["match", ["get", "class"], ["motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service"], true, false];
+const round = { "line-cap": "round", "line-join": "round" };
 export function worldStyle() {
   return {
     version: 8,
-    name: "Boredone day",
+    name: "Boredone",
+    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
     sources: { world: { type: "vector", url: "https://tiles.openfreemap.org/planet", attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> · <a href="https://www.openmaptiles.org">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>' } },
     layers: [
-      { id: "night", type: "background", paint: { "background-color": c.night } },
-      { id: "land", type: "fill", ...source("landuse"), paint: { "fill-color": c.land } },
-      { id: "green", type: "fill", ...source("landcover"), filter: ["match", ["get", "class"], ["grass", "wood", "scrub"], true, false], paint: { "fill-color": c.park, "fill-opacity": 0.75 } },
-      { id: "parks", type: "fill", ...source("park"), paint: { "fill-color": c.park } },
+      { id: "paper", type: "background", paint: { "background-color": c.land } },
+      { id: "neighborhoods", type: "fill", ...source("landuse"), paint: { "fill-color": ["match", ["get", "class"], "residential", "#d6d1b1", "commercial", "#d4c9af", "industrial", "#cdc8b1", "#d6d3b7"], "fill-opacity": 0.65 } },
+      { id: "meadows", type: "fill", ...source("landcover"), filter: ["match", ["get", "class"], ["grass", "wood", "scrub"], true, false], paint: { "fill-color": ["match", ["get", "class"], "wood", "#a2b07e", "#b9c793"], "fill-opacity": 0.85 } },
+      { id: "gardens", type: "fill", ...source("park"), paint: { "fill-color": c.park, "fill-outline-color": "#88a26e" } },
+      { id: "garden-edges", type: "line", ...source("park"), paint: { "line-color": "#819c60", "line-width": 1, "line-dasharray": [2, 3], "line-opacity": 0.7 } },
+      { id: "shore", type: "line", ...source("water"), filter: ["!=", ["get", "brunnel"], "tunnel"], paint: { "line-color": c.shore, "line-width": 6 } },
       { id: "water", type: "fill", ...source("water"), filter: ["!=", ["get", "brunnel"], "tunnel"], paint: { "fill-color": c.water } },
-      // A faint lighter shoreline gives the rivers an edge at city zoom.
-      { id: "shore", type: "line", ...source("water"), filter: ["!=", ["get", "brunnel"], "tunnel"], minzoom: 11, paint: { "line-color": c.shore, "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.6, 16, 1.4] } },
-      { id: "streams", type: "line", ...source("waterway"), paint: { "line-color": c.water, "line-width": lineWidth(1, 4) } },
-      { id: "buildings", type: "fill", ...source("building"), minzoom: 14, paint: { "fill-color": c.building, "fill-outline-color": c.edge } },
-      { id: "minor-roads", type: "line", ...source("transportation"), filter: ["match", ["get", "class"], ["minor", "service", "path", "track"], true, false], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.minor, "line-width": lineWidth(0.5, 4) } },
-      { id: "roads", type: "line", ...source("transportation"), filter: ["match", ["get", "class"], ["secondary", "tertiary"], true, false], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.road, "line-width": lineWidth(0.9, 7) } },
-      { id: "main-roads", type: "line", ...source("transportation"), filter: ["match", ["get", "class"], ["motorway", "trunk", "primary"], true, false], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.major, "line-width": lineWidth(1.2, 8) } },
-      { id: "rails", type: "line", ...source("transportation"), filter: ["match", ["get", "class"], ["rail", "transit"], true, false], paint: { "line-color": c.minor, "line-width": 1, "line-dasharray": [3, 3] } },
-      { id: "river-names", type: "symbol", ...source("water_name"), layout: { "symbol-placement": "line", "text-field": name, "text-font": LABEL_FONT, "text-size": 12, "text-letter-spacing": 0.18, "symbol-spacing": 500 }, paint: { "text-color": c.river, "text-halo-color": c.water, "text-halo-width": 1 } },
-      { id: "street-names", type: "symbol", ...source("transportation_name"), minzoom: 15, layout: { "symbol-placement": "line", "text-field": name, "text-font": LABEL_FONT, "text-size": 10, "symbol-spacing": 350 }, paint: { "text-color": c.quiet, "text-halo-color": c.night, "text-halo-width": 1.2 } },
-      { id: "neighborhood-names", type: "symbol", ...source("place"), filter: ["match", ["get", "class"], ["suburb", "quarter", "neighbourhood"], true, false], minzoom: 11.5, maxzoom: 16, layout: { "text-field": name, "text-font": DISTRICT_FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 12, 13, 15, 17], "text-letter-spacing": 0.12, "text-transform": "uppercase", "text-max-width": 8, "text-padding": 8 }, paint: { "text-color": c.label, "text-opacity": 0.85, "text-halo-color": c.night, "text-halo-width": 1.6 } },
-      { id: "town-names", type: "symbol", ...source("place"), filter: ["match", ["get", "class"], ["town", "village"], true, false], maxzoom: 14.5, layout: { "text-field": name, "text-font": DISTRICT_FONT, "text-size": ["interpolate", ["linear"], ["zoom"], 10, 14, 14, 17], "text-letter-spacing": 0.1, "text-transform": "uppercase", "text-padding": 10 }, paint: { "text-color": c.quiet, "text-halo-color": c.night, "text-halo-width": 2 } },
-      { id: "city-names", type: "symbol", ...source("place"), filter: ["==", ["get", "class"], "city"], maxzoom: 11, layout: { "text-field": name, "text-font": DISTRICT_FONT, "text-size": 19, "text-letter-spacing": 0.1, "text-transform": "uppercase" }, paint: { "text-color": c.label, "text-halo-color": c.night, "text-halo-width": 2 } },
+      { id: "streams", type: "line", ...source("waterway"), paint: { "line-color": "#8eb3ab", "line-width": lineWidth(1, 4) } },
+      { id: "building-shadows", type: "fill", ...source("building"), minzoom: 13, paint: { "fill-color": "#afa686", "fill-translate": [2, 3], "fill-opacity": 0.55 } },
+      { id: "little-buildings", type: "fill", ...source("building"), minzoom: 13, paint: { "fill-color": c.building, "fill-outline-color": "#b2a884" } },
+      { id: "road-edges", type: "line", ...source("transportation"), filter: STREETS, layout: round, paint: { "line-color": "#c1b997", "line-width": lineWidth(1.8, 8) } },
+      { id: "roads", type: "line", ...source("transportation"), filter: STREETS, layout: round, paint: { "line-color": c.road, "line-width": lineWidth(0.8, 5.5) } },
+      { id: "paths", type: "line", ...source("transportation"), filter: ["match", ["get", "class"], ["path", "track"], true, false], paint: { "line-color": "#aaa17a", "line-width": lineWidth(0.2, 1.5), "line-dasharray": [2, 2] } },
+      { id: "rails", type: "line", ...source("transportation"), filter: ["match", ["get", "class"], ["rail", "transit"], true, false], paint: { "line-color": "#a29a7c", "line-width": 1, "line-dasharray": [4, 3], "line-opacity": 0.6 } },
+      { id: "river-names", type: "symbol", ...source("water_name"), layout: { "symbol-placement": "line", "text-field": name, "text-font": ["Noto Sans Italic"], "text-size": 13, "text-letter-spacing": 0.1, "symbol-spacing": 500 }, paint: { "text-color": c.river, "text-halo-color": "#bbd1c6", "text-halo-width": 1 } },
+      { id: "street-names", type: "symbol", ...source("transportation_name"), minzoom: 14, layout: { "symbol-placement": "line", "text-field": name, "text-font": MAP_FONT, "text-size": 10, "symbol-spacing": 350 }, paint: { "text-color": c.street, "text-halo-color": c.road, "text-halo-width": 1.4 } },
+      { id: "neighborhood-names", type: "symbol", ...source("place"), filter: ["match", ["get", "class"], ["suburb", "quarter", "neighbourhood"], true, false], minzoom: 12, layout: { "text-field": name, "text-font": MAP_FONT, "text-size": 12, "text-letter-spacing": 0.12, "text-transform": "uppercase", "text-max-width": 10 }, paint: { "text-color": c.quiet, "text-halo-color": c.land, "text-halo-width": 2 } },
+      { id: "town-names", type: "symbol", ...source("place"), filter: ["match", ["get", "class"], ["city", "town", "village"], true, false], maxzoom: 13, layout: { "text-field": name, "text-font": MAP_FONT, "text-size": 17, "text-letter-spacing": 0.06 }, paint: { "text-color": c.label, "text-halo-color": c.land, "text-halo-width": 2 } },
     ],
   };
 }

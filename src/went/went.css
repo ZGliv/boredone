@@ -1,63 +1,30 @@
-/* I went: the building with its rank, the visit, and the order it stands in. */
-.went { position: fixed; inset: 0; z-index: 42; overflow-y: auto; overscroll-behavior: contain; background: var(--land); outline: none;
-  /* A row reached by keyboard stops above the slab at the foot. */
-  scroll-padding-bottom: calc(76px + var(--safe-bottom)); }
-.went fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
-.went-ground { position: relative; display: grid; height: calc(216px + var(--safe-top)); }
-/* Typed by hand, it has no ground to show: its name comes first. */
-.went-ground.is-typed { position: static; height: 0; }
-.went-leave { position: absolute; z-index: 1; top: calc(var(--safe-top) + 6px); right: 0; }
-.went-form { --bleed: 0px; padding-bottom: calc(76px + var(--safe-bottom)); }
+/* I went: the visit, and the order it stands in, in a Panel over everything. */
+/* A field reached by keyboard stops below the name. */
+.went .panel-scroll { scroll-padding: 110px 0 16px; }
+.went-name { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.went-name .thumb + h1 { min-width: 0; font-size: 22px; }
 
-.went-ask { padding: 14px var(--gutter) 0; font-size: 28px; line-height: 0.98; text-wrap: balance; overflow-wrap: anywhere; }
-.went-form .typed-place { padding: calc(var(--safe-top) + 62px) 0 0 var(--gutter); }
-.went-verdicts { padding: 0 var(--gutter); }
+.went-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.went-photos figure { position: relative; margin: 0; aspect-ratio: 1; }
+.went-photos img { width: 100%; height: 100%; border-radius: var(--r-control); object-fit: cover; }
+.went-photos .icon-btn { position: absolute; top: 0; right: 0; border: 0; background: none; }
+.went-photos .icon-btn .icon { width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: var(--sheet); }
+.went-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 1; padding: 6px; border: 1px solid var(--edge); border-radius: var(--r-control); background: var(--card); font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center; cursor: pointer; }
+.went-add .icon { color: var(--green); }
+/* None yet: the whole width, as low as a field. */
+.went-add:only-child { grid-column: 1 / -1; flex-direction: row; gap: 10px; aspect-ratio: auto; min-height: 56px; font-size: 15px; }
+.went-add:focus-within { outline: 3px solid var(--green); outline-offset: 2px; }
+@media (hover: hover) { .went-add:hover { background: var(--soft); } }
 
-/* A photo, or room for one, flush with the edge; the date and note beside it. */
-.went-facts { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: var(--gutter); margin-top: 12px; }
-.went-facts > div { display: flex; flex-direction: column; justify-content: flex-end; }
-.went figure { margin: 0; width: 104px; }
-.went figure img { display: block; width: 104px; height: 104px; object-fit: cover; }
-.went figure .word { padding-left: var(--gutter); }
-.went-add { display: flex; align-items: flex-end; min-height: 104px; padding: 10px 8px 9px var(--gutter); background: #ded1ad; font: 800 21px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; cursor: pointer; }
-.went-more { cursor: pointer; }
-.went .went-add:focus-within { outline: 3px solid var(--ink); outline-offset: -6px; }
-.went-photos { display: flex; flex-wrap: wrap; margin-top: 2px; gap: 2px; }
-.went .with-line { padding: 0 var(--gutter); }
+.went .went-order { margin-top: 10px; }
+.went-order b { flex: none; min-width: 20px; font-size: 16px; font-variant-numeric: tabular-nums; }
+/* The visit itself, its number in line with the others. */
+.went-order .is-slot { position: relative; z-index: 1; margin: 0 -10px; padding: 0 10px; border: 0; border-radius: 14px; background: var(--soft); }
+.went-order .is-slot + li { border-top: 0; }
+.is-slot .thumb { background: var(--card); }
+.is-slot .row-trail { display: flex; gap: 6px; max-width: none; }
+.is-slot .icon-btn[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+.went .panel-foot .error-line { margin-bottom: 10px; }
 
-.went-order { padding-top: 18px; }
-.went-order h2 { padding: 0 var(--gutter) 4px; }
-.went-order > p { padding: 0 var(--gutter) 6px; font-size: 16px; color: var(--muted); }
-.went-order ol { list-style: none; margin: 0; padding: 0; }
-.went-order li > button:first-child, .is-slot { display: flex; align-items: center; width: 100%; min-height: 48px; }
-.went-order li > button:first-child { padding: 4px var(--gutter) 4px 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; outline-offset: -3px; }
-.went-order b { flex: none; width: 46px; padding-left: var(--gutter); font-size: 22px; font-variant-numeric: tabular-nums; }
-.went-order .shape { margin: 0 11px 0 0; }
-.went-order li span.set { flex: 1; min-width: 0; font-size: 26px; overflow-wrap: anywhere; }
-.went-order li > button .shape { margin: 0 16px 0 5px; }
-/* The open slot: pale, and the slab that keeps it there is part of it. */
-.is-slot { position: relative; z-index: 1; flex-wrap: wrap; background: var(--road); }
-.is-slot b { font-size: 26px; }
-.is-slot span.set { flex: 1 1 0; padding: 12px 0; font-size: 30px; }
-.is-slot span.is-long { font-size: 26px; }
-.is-slot > button:not(.btn) { flex: none; display: grid; place-items: center; width: 48px; min-height: 58px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; touch-action: manipulation; outline-offset: -3px; }
-.is-slot > button[aria-disabled="true"] { opacity: 0.25; cursor: default; }
-.is-slot .btn { flex: 0 0 100%; }
-/* In line with the names it stands among. */
-.went .went-keep { padding-left: 101px; }
-.went svg path { stroke-linejoin: miter; }
-.went button > svg:not(.shape) path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: square; }
-
-.went-foot { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; background: var(--ink); padding-bottom: var(--safe-bottom); }
-.went-both { padding: 2px 0 14px; background: var(--road); }
-
-/* Wide: the visit at the left, its building filling the rest. */
-@media (min-width: 900px) {
-  .went-ground, .went-ground.is-typed { position: fixed; left: var(--col); right: 0; top: 0; bottom: 0; height: auto; }
-  .went-leave { top: 20px; }
-  .went-ground .list-map { height: 100%; }
-  .went-form, .went-foot { width: var(--col); }
-  .went-foot { right: auto; }
-  .went-ask { padding-top: 28px; font-size: 44px; }
-  .went-form .typed-place { padding-top: 28px; }
-}
+/* The narrowest phones: the name needs the photo's room. */
+@media (max-width: 359px) { .went-name .thumb, .is-slot .thumb { display: none; } }

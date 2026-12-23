@@ -1,43 +1,31 @@
-/* Saved, and the sheets a save goes through (shared with the Map). */
-.pile-list { margin: 0; padding: 0; list-style: none; }
-
-/* A place with what is known about it: big lettering beside its outline. Saved,
-   planned and unfinished ones, here and in the Journal. */
-.pile-row .row, .plan .row { align-items: flex-start; gap: 14px; padding: 9px 0; }
-.pile-row .row .shape, .plan .row .shape { margin-top: -2px; }
-.pile-row .row-title, .plan .row-title { font-size: 31px; }
-.pile-clock { color: var(--blue); font-weight: 700; }
+/* Saved, and the sheets a save goes through (shared with the Map and a
+   place's own page). */
+.pile-clock { color: var(--saved); font-weight: 700; }
 .pile-past .pile-clock { color: var(--muted); }
 
-/* No place yet: your own words, not lettering, with no outline. */
-.pile-loose { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4); margin-right: calc(var(--gutter) * -1); padding: 8px 0; }
-.pile-loose .word { flex: none; margin-top: -10px; }
-.pile-words { display: grid; gap: 3px; min-width: 0; min-height: 48px; align-content: start; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
-.pile-words:active { opacity: 0.55; }
-.pile-words q, .pile-words cite { font-style: normal; font-size: 20px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* No place yet: your own words, with "Find it" beside them, or under them
+   when there is no room. */
+.pile-loose { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
+.pile-loose .pile-words { flex: 1 1 150px; min-height: 44px; align-content: center; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.pile-words:active { opacity: 0.6; }
+.pile-words > .row-title { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-style: normal; }
 
 /* Sheets */
-.pile-sheet .sheet-body, .pile-form { display: grid; align-content: start; gap: var(--s4); }
-.pile-sheet .word-left { margin-left: calc(var(--gutter) * -1); }
-.pile-from, .pile-facts { color: var(--muted); }
-.pile-facts > span { display: block; }
-.pile-error { font-weight: 600; }
+.pile-quote { margin: 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pile-source { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.pile-source .btn, .pile-keep { margin-left: -4px; }
+.pile-dates { display: grid; gap: 14px; }
 .pile-reading::after { content: ""; display: inline-block; width: 1.2em; text-align: left; animation: pile-dots 1.2s steps(4, end) infinite; }
 @keyframes pile-dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
 
-/* Is this the place? On the map, edge to edge. */
-.pile-ground { height: 250px; margin: 0 calc(var(--gutter) * -1); }
-.pile-ground .ground { height: 100%; }
-.pile-cand-name { font-size: 40px; line-height: 0.96; overflow-wrap: anywhere; text-wrap: balance; }
-.pile-cand .pile-facts { margin-top: 6px; }
-.pile-cand.has-photo { display: grid; grid-template-columns: 112px 1fr; gap: var(--s4); margin: calc(var(--s4) * -1) 0 0 calc(var(--gutter) * -1); }
-.pile-cand.has-photo > div { padding-top: var(--s4); }
-.pile-cand img { width: 112px; height: 100%; min-height: 112px; object-fit: cover; }
+/* Is this the place? */
+.pile-cand { display: grid; gap: 14px; }
+.pile-cand .photo-frame { height: 184px; }
+.pile-cand .row { padding: 0; }
+.pile-cand-name { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
 
-/* One save with no place yet, and finding it. */
-.pile-quote { margin: 0; font-size: 18px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Finding a place by name; Clear stands inside the field. */
 .pile-search { position: relative; }
-.pile-search input::-webkit-search-decoration, .pile-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
-.pile-search .field input { padding-right: 70px; }
-.pile-search > .word { position: absolute; top: 17px; right: 0; }
-.pile-dates { display: grid; margin-right: calc(var(--gutter) * -1); }
+.pile-search .input { padding-right: 52px; }
+.pile-search .input::-webkit-search-decoration, .pile-search .input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.pile-search .icon-btn { position: absolute; right: 2px; bottom: 2px; border-color: transparent; background: none; }

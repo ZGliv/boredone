@@ -1,18 +1,13 @@
 /* The account (Settings, only when signing in is set up) and the moment before
    the app knows whose places to show. Everything else uses src/ui. */
-.account-panel .account-email { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
-.account-words { margin-top: 8px; }
-.account-panel details { width: 100%; }
-.account-panel summary { display: flex; align-items: center; min-height: 48px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.card.account-panel .account-email { color: var(--ink); font-weight: 700; }
+.account-panel summary { display: flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .account-panel summary::-webkit-details-marker { display: none; }
-.account-conflict { display: grid; gap: 4px; width: 100%; margin-top: 14px; }
-.account-conflict h3 { font-size: 31px; overflow-wrap: anywhere; }
-.account-photos { display: flex; gap: 3px; margin-top: 8px; overflow-x: auto; }
-.account-photos img { width: 120px; height: 90px; object-fit: cover; }
-.account-removal .sheet-body { display: grid; justify-items: start; gap: var(--s4); }
-.account-removal p { overflow-wrap: anywhere; font-size: 17px; }
-.account-removal .field { width: 100%; }
+.account-panel details .btn { margin-top: 12px; }
+.account-conflict { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.account-conflict + .actions { padding-top: 14px; border-top: 1px solid var(--line); }
+.account-photos { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; }
+.account-photos img { flex: none; width: 120px; height: 90px; border-radius: 10px; object-fit: cover; }
 
-/* Lettered where the city's name will stand; only seen when opening is slow. */
-.account-loading { min-height: 100dvh; padding: calc(var(--safe-top) + 24px) var(--gutter); }
-.account-loading p { font-size: 34px; animation: fade-in var(--t-med) 500ms both; }
+/* The app's own header, empty, so nothing moves when the rest arrives. */
+.account-loading { min-height: 100dvh; background: var(--sheet); }

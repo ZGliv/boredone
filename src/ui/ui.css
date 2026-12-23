@@ -1,149 +1,106 @@
-/* Primitives. Square, flat and lettered like the map (tokens.css). */
+/* Primitives: outlined controls on cream, one green button for the main thing. */
 .icon { flex: none; }
 
-/* Word: a word you press, standing on a thick straight line. From a side of
-   the screen the line runs in from that edge. */
-.word { display: inline-flex; align-items: flex-end; min-width: 48px; min-height: 48px; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; text-decoration: none; cursor: pointer; font-size: 21px; touch-action: manipulation; }
-.word-line { display: block; padding-bottom: 6px; border-bottom: var(--rule) solid currentColor; transition: padding var(--t-med) var(--ease); }
-.word .set { display: block; white-space: nowrap; }
-.word small { display: block; margin-top: 3px; font: 600 15px/18px var(--font-text); }
-.word-left, .word-right { font-size: 24px; }
-.word-left .word-line { padding-left: var(--gutter); padding-right: 6px; }
-.word-right .word-line { padding-left: 6px; padding-right: var(--gutter); }
-.word-right { justify-content: flex-end; }
-.word-left:active .word-line { padding-right: 18px; } .word-right:active .word-line { padding-left: 18px; }
-/* Focus: the line it stands on thickens. */
-.word:focus-visible, .sheet-close:focus-visible { outline: none; }
-.word:focus-visible .word-line, .sheet-close:focus-visible > span { box-shadow: 0 5px 0 currentColor; }
-.word:disabled { opacity: 0.45; cursor: not-allowed; }
-.word-over .set { paint-order: stroke; -webkit-text-stroke: 6px var(--land); }
-.word-over small { paint-order: stroke; -webkit-text-stroke: 4px var(--land); }
-.word-over:not(:focus-visible) .word-line { box-shadow: 0 3px 0 var(--land); }
-.word-saved { color: var(--blue); }
-/* Words under each other or side by side, each on its own line. */
-.words { display: flex; flex-wrap: wrap; gap: 2px 24px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 10px 18px; border: 1px solid transparent; border-radius: var(--r-control); font-weight: 700; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; touch-action: manipulation; transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
+.btn-main { background: var(--green); color: var(--on-green); }
+.btn-plain { border-color: var(--edge); background: var(--card); }
+.btn-text { margin-left: -4px; padding: 10px 4px; background: none; color: var(--green); }
+.btn-main:active:not(:disabled) { background: var(--ink); }
+.btn-plain:active:not(:disabled) { background: var(--soft); }
+@media (hover: hover) { .btn-main:hover:not(:disabled) { background: var(--ink); } .btn-plain:hover:not(:disabled) { background: var(--soft); } .btn-text:hover:not(:disabled) { text-decoration: underline; } }
+.btn-main.btn-danger, .btn-main.btn-danger:is(:hover, :active):not(:disabled) { background: var(--saved); }
+.btn:disabled, .icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn.is-saved { border-color: var(--saved); color: var(--saved); }
+.wide { width: 100%; }
 
-/* Button: a solid slab across the full width, green for the one main thing,
-   ink for writing down what you typed. It covers its container's gutters;
-   where there are none, set --bleed to 0px. */
-.btn {
-  display: flex; align-items: center; min-height: 64px;
-  width: calc(100% + 2 * var(--bleed, var(--gutter))); margin: 0 calc(var(--bleed, var(--gutter)) * -1); padding: 8px var(--gutter);
-  border: 0; border-radius: 0; background: var(--gold); color: var(--road);
-  font: 800 28px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; text-align: left;
-  cursor: pointer; touch-action: manipulation; transition: background var(--t-fast) var(--ease);
-}
-.btn-ink { background: var(--ink); }
-.btn:active:not(:disabled) { background: var(--ink); }
-.btn-ink:active:not(:disabled) { background: var(--gold); }
-@media (hover: hover) { .btn:not(.btn-ink):hover:not(:disabled) { background: var(--ink); } }
-.btn:focus-visible { outline-color: var(--road); outline-offset: -7px; }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.icon-btn { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--edge); border-radius: var(--r-control); background: var(--sheet); color: var(--green); cursor: pointer; touch-action: manipulation; }
+.icon-btn:active:not(:disabled) { background: var(--soft); }
+@media (hover: hover) { .icon-btn:hover:not(:disabled) { background: var(--soft); } }
 
-/* Row: a name in the map's lettering, what it is beside or under it. No
-   lines between rows; the lettering keeps them apart. */
-.row {
-  display: flex; align-items: center; gap: 12px;
-  width: 100%; min-height: 48px; padding: 5px 0;
-  border: 0; background: none; color: var(--ink); text-align: left;
-}
-.row-button { cursor: pointer; transition: opacity var(--t-fast) var(--ease); }
-.row-button:active { opacity: 0.55; }
+/* Buttons side by side; the main one takes what is left. */
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.actions > .btn-main { flex: 1 1 auto; }
+.actions > .btn-text { margin: 0 10px 0 0; }
+
+/* Small words over a name, and a heading over a group of rows. */
+.eyebrow { display: block; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.05em; line-height: 1.35; text-transform: uppercase; }
+.group-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-size: 18px; }
+.group-title small { flex: none; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: 0; }
+
+/* A place in small: its photo, or its kind on a pale tile. */
+.thumb { position: relative; display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 14px; background: var(--soft); color: var(--green); }
+.thumb img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.thumb-mark { position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--sheet); border-radius: 50%; background: var(--green); color: var(--on-green); }
+.thumb-mark.is-saved { background: var(--saved); }
+
+/* Rows, in a list with thin lines between them. */
+.rows { margin: 0; padding: 0; list-style: none; }
+.rows > li + li { border-top: 1px solid var(--line); }
+.row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 12px 0; border: 0; background: none; text-align: left; }
+.row-button { cursor: pointer; }
+.row-button:active { opacity: 0.6; }
 .row-main { flex: 1; display: grid; gap: 2px; min-width: 0; }
-.row-title { font: 800 26px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; overflow-wrap: anywhere; text-wrap: pretty; }
-.row-detail { font-size: 15px; line-height: 1.3; color: var(--muted); }
+.row-title { font-size: 16px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.row-detail { color: var(--muted); font-size: 14px; line-height: 1.35; }
 .row-detail > * { display: block; }
-.row-trail { flex: none; max-width: 42%; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.row-trail { flex: none; max-width: 42%; color: var(--muted); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 
-/* Fields: what it is for, then what you wrote, standing on a line. */
-.field { display: grid; gap: 0; }
-.field > span { font-size: 15px; font-weight: 600; color: var(--muted); }
-.field :is(input, textarea) { width: 100%; min-height: 44px; padding: 8px 0; border: 0; border-bottom: var(--hair); border-radius: 0; background: none; font-size: 17px; resize: none; }
-.field ::placeholder { color: var(--faint); opacity: 1; }
-/* Being written in: the line itself thickens, no box around the words. */
-.field :is(input, textarea):focus { outline: none; box-shadow: inset 0 -3px 0 var(--ink); }
+.field { display: grid; gap: 6px; }
+.field > span { font-size: 14px; font-weight: 700; }
+.input { display: block; width: 100%; min-height: 48px; padding: 12px 14px; border: 1px solid var(--edge); border-radius: var(--r-control); background: var(--card); font-size: 16px; line-height: 22px; resize: none; -webkit-appearance: none; appearance: none; }
+.input::placeholder { color: var(--muted); opacity: 1; }
+.input:is(:focus, :focus-within) { outline: 2px solid var(--green); outline-offset: -1px; border-color: transparent; }
+.error-line { color: var(--saved); font-weight: 600; }
 
-/* Choices: words side by side; the chosen one stands on the line. */
-.segmented { display: flex; flex-wrap: wrap; gap: 0 22px; }
-.segmented button { display: flex; align-items: flex-end; min-width: 44px; min-height: 48px; padding: 0 0 5px; border: 0; border-bottom: var(--rule) solid transparent; background: none; color: var(--muted); font: 800 21px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; cursor: pointer; }
-.segmented button[aria-checked="true"] { border-color: var(--ink); color: var(--ink); }
-.segmented button:focus-visible { outline: none; box-shadow: 0 5px 0 var(--ink); }
+/* One of a few: a bar in parts, or names over a line. */
+.segmented { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--edge); border-radius: 14px; background: var(--card); }
+.segmented button { flex: 1; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; font-weight: 700; cursor: pointer; }
+.segmented button[aria-pressed="true"] { background: var(--green); color: var(--on-green); }
+.tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); }
+.tabs button { min-height: 44px; margin-bottom: -1px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-weight: 700; cursor: pointer; }
+.tabs button[aria-pressed="true"] { border-color: var(--green); color: var(--ink); }
 
-/* Choice: a question with its answer on one line, "Kind: anything". Press it
-   and the answers stand under it, one to a line, with how many each has. */
-.choice-line { display: flex; align-items: baseline; gap: 8px; width: calc(100% + 2 * var(--gutter)); min-height: 52px; margin: 0 calc(var(--gutter) * -1); padding: 18px var(--gutter) 7px; border: 0; border-bottom: var(--rule) solid currentColor; background: none; color: inherit; text-align: left; cursor: pointer; }
-.choice-line > span { font-size: 17px; font-weight: 600; }
-.choice-line .set { font-size: 24px; }
-.choice-line:focus-visible { outline: none; box-shadow: inset 0 -5px 0 currentColor; }
-.choice-answers { margin: 4px 0 14px; padding: 0; list-style: none; }
-.choice-answers button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
-.choice-answers .set { padding: 3px 0; border-bottom: var(--rule) solid transparent; font-size: 24px; opacity: 0.72; }
-.choice-answers small { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.choice-answers [aria-checked="true"] .set { border-color: currentColor; opacity: 1; }
-.choice-answers button:focus-visible { outline-color: currentColor; outline-offset: -3px; }
-.choice-answers button:disabled { opacity: 0.45; cursor: not-allowed; }
+.choice { display: grid; gap: 8px; }
+.choice-label { font-size: 14px; font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px; border: 1px solid var(--edge); border-radius: 20px; background: var(--card); font-size: 14px; font-weight: 600; cursor: pointer; }
+.chip small { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.chip:is([aria-checked="true"], [aria-pressed="true"]) { border-color: var(--green); background: var(--green); color: var(--on-green); }
+.chip:is([aria-checked="true"], [aria-pressed="true"]) small { color: inherit; }
+.chip:disabled { opacity: 0.45; cursor: not-allowed; }
 
-/* Sheet: a slab of land with a thick edge that covers the foot of the screen,
-   or on a wide one the whole left side. Its name is lettered on it and the
-   way out is a word. */
-.sheet-layer { position: fixed; inset: 0; z-index: 44; display: flex; align-items: flex-end; }
+/* How far along a list is. */
+.progress { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.progress > span { display: block; height: 100%; border-radius: inherit; background: var(--green); }
+
+.note { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.empty { display: grid; justify-items: center; gap: 14px; padding: 28px 22px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); text-align: center; }
+.empty p { max-width: 34ch; text-wrap: balance; color: var(--muted); }
+
+/* Sheet */
+.sheet-layer { position: fixed; inset: 0; z-index: 44; display: flex; align-items: flex-end; padding: 0 var(--safe-right) 0 var(--safe-left); }
 .sheet-scrim { position: absolute; inset: 0; background: var(--scrim); animation: fade-in var(--t-med) var(--ease); }
-.sheet {
-  position: relative; width: 100%; max-height: calc(100dvh - var(--safe-top) - 48px);
-  display: flex; flex-direction: column;
-  background: var(--land); border-top: 6px solid var(--ink);
-  padding-bottom: var(--safe-bottom);
-  animation: sheet-in var(--t-slow) var(--ease);
-  transition: transform var(--t-med) var(--ease);
-  outline: none;
-}
+.sheet { position: relative; display: flex; flex-direction: column; width: 100%; max-height: calc(100dvh - var(--safe-top) - var(--header) - 8px); padding-bottom: var(--safe-bottom); border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--sheet); box-shadow: var(--shadow-sheet); outline: none; animation: sheet-in var(--t-slow) var(--ease); transition: transform var(--t-med) var(--ease); }
 .sheet-leaving { pointer-events: none; }
 .sheet-leaving .sheet { transform: translateY(105%); }
 .sheet-leaving .sheet-scrim { opacity: 0; transition: opacity var(--t-med) var(--ease); }
-.sheet-head { flex: none; min-height: 60px; padding: 18px 110px 10px var(--gutter); touch-action: none; }
-.sheet-title { font: 800 34px/0.98 var(--font-display); letter-spacing: 0.03em; text-transform: uppercase; overflow-wrap: anywhere; text-wrap: balance; }
-.sheet-body { overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--gutter) var(--s5); }
-/* The slab that ends a sheet lies along its foot, always in reach. */
-.sheet-body .btn { position: sticky; z-index: 2; bottom: calc(var(--s5) * -1); margin-bottom: calc(var(--s5) * -1); }
-/* The way out, a word on a line from the right edge, level with the name. */
-.sheet-close { position: absolute; top: 0; right: 0; display: flex; align-items: flex-end; min-height: 50px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; font: 800 24px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; }
-.sheet-close > span { padding: 0 var(--gutter) 6px 6px; border-bottom: var(--rule) solid currentColor; }
+.sheet-head { flex: none; min-height: 72px; padding: 24px 76px 14px var(--gutter); touch-action: none; }
+.sheet-title { font-size: 25px; }
+.sheet-body { display: grid; align-content: start; gap: 18px; overflow-y: auto; overscroll-behavior: contain; padding: 2px var(--gutter) 24px; }
+.sheet-body > form { display: grid; gap: 18px; }
+.sheet-close { position: absolute; top: 16px; right: var(--gutter); }
+.confirm .sheet-head { padding-right: var(--gutter); }
+.confirm .actions > .btn { flex: 1 1 0; }
 
-/* A yes or no: ink, with the question, what goes, and the way to keep it. */
-.sheet.confirm { background: var(--ink); color: var(--road); }
-.confirm .sheet-head { min-height: 0; padding-right: var(--gutter); }
-.confirm p { font-size: 17px; }
-.confirm .word { color: inherit; margin: 6px 0 18px calc(var(--gutter) * -1); }
-.confirm .btn, .confirm .btn:is(:hover, :active):not(:disabled) { background: var(--road); color: var(--ink); }
-.confirm .btn:focus-visible { outline-color: var(--ink); }
+.toast-slot { position: fixed; z-index: 60; left: 0; right: 0; bottom: calc(16px + var(--safe-bottom)); display: grid; justify-items: center; padding: 0 16px; pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 16px; min-height: 46px; max-width: 420px; padding: 10px 18px; border-radius: 14px; background: var(--ink); color: var(--on-green); font-weight: 600; box-shadow: var(--shadow-sheet); animation: fade-in var(--t-med) var(--ease); }
+.toast button { min-height: 32px; padding: 0 4px; border: 0; background: none; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; pointer-events: auto; cursor: pointer; }
 
 @media (min-width: 900px) {
-  .sheet-layer { align-items: stretch; }
-  .sheet-scrim { background: none; }
-  .sheet { width: var(--col); max-height: none; border-top: 0; border-right: 6px solid var(--ink); animation-name: sheet-in-side; }
-  /* Over a page with the map at its left, a sheet covers exactly the map. */
-  body:has(.map-page):not(:has(.place)) .sheet:not(.confirm) { width: calc(100vw - var(--side)); }
-  .sheet-leaving .sheet { transform: translateX(-105%); }
-  .sheet-head { padding-top: 28px; }
-  .sheet-title { font-size: 44px; }
-  .sheet-close { top: 20px; }
-  .sheet-body .btn { position: static; margin-bottom: 0; }
-  /* A question stands where you pressed. */
-  .sheet-layer .sheet.confirm { position: absolute; left: var(--at-x, 0); bottom: var(--at-y, 0); width: var(--col); border: 0; animation-name: fade-in; }
-  .sheet-leaving .sheet.confirm { transform: none; opacity: 0; }
-  .confirm .sheet-head { padding-top: 20px; }
-  .confirm .sheet-body .btn { margin-bottom: calc(var(--s5) * -1); }
+  /* The map shows what you choose in the city's own sheet. */
+  .sheet-layer:has(.city-panel) .sheet-scrim { background: none; }
+  .sheet { position: absolute; left: 24px; top: calc(var(--header) + 72px); width: var(--panel); max-height: calc(100dvh - var(--header) - 96px); padding-bottom: 0; border: 1px solid var(--edge); border-radius: var(--r-sheet); animation-name: fade-in; }
+  .sheet-leaving .sheet { transform: none; opacity: 0; transition: opacity var(--t-med) var(--ease); }
 }
-
-/* Toast: a dark band across the foot of the screen. Only its word takes a
-   press, so what lies under it still works. */
-.toast-slot { position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; pointer-events: none; }
-.toast { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 64px; padding: var(--s2) var(--gutter) calc(var(--s2) + var(--safe-bottom)); background: var(--ink); color: var(--road); font: 800 24px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; animation: toast-in var(--t-med) var(--ease); }
-.toast .word { color: inherit; margin-right: calc(var(--gutter) * -1); pointer-events: auto; }
-.is-raised .toast { padding-bottom: var(--s2); }
-@media (min-width: 900px) { .toast { max-width: var(--col); } }
-
 @keyframes sheet-in { from { transform: translateY(100%); } }
-@keyframes sheet-in-side { from { transform: translateX(-100%); } }
 @keyframes fade-in { from { opacity: 0; } }
-@keyframes toast-in { from { opacity: 0; transform: translateY(100%); } }

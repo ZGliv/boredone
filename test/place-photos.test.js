@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, existsSync} from 'node:fs';
 import {cityFromPack, enrichPlaces} from '../src/city/cityPlaces.js';
-import {atlasCell, guidePhoto, photoIndex, photoCredit} from '../src/city/placePhotos.js';
+import {commonsPhoto, guidePhoto, photoIndex, photoCredit, photoSrc} from '../src/city/placePhotos.js';
 import {buildPlacePhotos} from '../scripts/build-place-photos.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -82,16 +82,14 @@ test('credit lines: author and licence for Commons, the site for website photos'
   assert.equal(photoCredit(null), null);
 });
 
-test('atlasCell shows the row-major cell, a touch oversized and centred', () => {
-  const photo = {atlas: '/photo-previews/pins.webp', columns: 16, rows: 34, index: 35};
-  // Cell 35 is column 3, row 2. At 50 px the cell is drawn at 53 px.
-  assert.deepEqual(atlasCell(photo, 50), {
-    backgroundImage: 'url("/photo-previews/pins.webp")',
-    backgroundSize: '848px 1802px',
-    backgroundPosition: '-160.5px -107.5px',
-  });
-  assert.equal(atlasCell({...photo, index: 16 * 34}, 50), null);
-  assert.equal(atlasCell({...photo, index: -1}, 50), null);
-  assert.equal(atlasCell(null, 50), null);
-  assert.equal(atlasCell({...photo, atlas: ''}, 50), null);
+test('a listed place\'s Commons photo: sizes Wikimedia keeps ready, and a full credit', () => {
+  const photo = commonsPhoto(['a/ab/Old_Town_Hall.jpg', 'Ana', 'CC BY-SA 3.0 de']);
+  assert.equal(photoSrc(photo, 112), 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Old_Town_Hall.jpg/120px-Old_Town_Hall.jpg');
+  assert.match(photoSrc(photo, 480), /\/500px-/);
+  assert.match(photoSrc(photo, 4000), /\/960px-/, 'never larger than the largest');
+  assert.deepEqual(photoCredit(photo), {text: 'Ana', href: 'https://commons.wikimedia.org/wiki/File:Old_Town_Hall.jpg', licence: 'CC BY-SA 3.0 de', licenceHref: 'https://creativecommons.org/licenses/by-sa/3.0/de/'});
+  assert.equal(photoCredit(commonsPhoto(['a/ab/X.jpg', 'B', 'CC0'])).licenceHref, 'https://creativecommons.org/publicdomain/zero/1.0/');
+  assert.equal(photoCredit(commonsPhoto(['a/ab/X.jpg', 'B', 'Public domain'])).licenceHref, '');
+  assert.equal(photoSrc({card: '/photo-previews/x.webp'}, 900), '/photo-previews/x.webp');
+  assert.equal(photoSrc(null, 100), '');
 });

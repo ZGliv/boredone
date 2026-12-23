@@ -1,13 +1,12 @@
 import React from "react";
 
-// options: [{value, label}]. A radio group drawn as words; the
-// chosen one stands on a line.
-export default function SegmentedControl({ options, value, onChange, label, className = "" }) {
+// options: [{value, label}]. One of them is on: equal parts of one bar, or
+// with tabs, names over a line.
+export default function SegmentedControl({ options, value, onChange, label, tabs = false, className = "" }) {
   return (
-    <div className={`segmented ${className}`} role="radiogroup" aria-label={label}>
+    <div className={`${tabs ? "tabs" : "segmented"} ${className}`} role="group" aria-label={label}>
       {options.map((option) => (
-        <button key={option.value} type="button" role="radio" aria-checked={option.value === value}
-          onClick={() => onChange(option.value)}>{option.label}</button>
+        <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>
       ))}
     </div>
   );

@@ -1,10 +1,26 @@
-// The marks inside the map's round badges, and for a place with no outline to
-// draw. They are nowhere else: everything you press is a word. Drawn on a 24
-// grid, one 1.6 px round stroke, no fills. Each entry is one SVG path string.
-// Add new ones here in the same hand; never import an icon library.
+// Every icon in the app, drawn on a 24 grid with one round stroke. Each entry
+// is one SVG path string. Add new ones here in the same hand.
 import { normalizeKind, venueGroup } from "../venues.js";
 
 export const ICONS = {
+  // Things you press.
+  map: "M9 4.500 3.500 6.700v13L9 17.500l6 2.200 5.500-2.200v-13L15 6.700Z M9 4.500v13 M15 6.700v13",
+  list: "M4 7h16 M4 12h16 M4 17h16",
+  bookmark: "M6.500 4h11v16L12 16l-5.500 4Z",
+  person: "M12 12.200a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M4.500 20c.8-3.600 3.800-5.200 7.500-5.200s6.700 1.600 7.500 5.200",
+  close: "M6.500 6.500l11 11 M17.500 6.500l-11 11",
+  back: "M19 12H5 M11 6l-6 6 6 6",
+  forward: "M5 12h14 M13 6l6 6-6 6",
+  down: "M6 9.500l6 6 6-6",
+  up: "M6 14.500l6-6 6 6",
+  plus: "M12 5v14 M5 12h14",
+  check: "M5 12.800l4.600 4.600L19 7.600",
+  locate: "M12 17.500a5.500 5.500 0 1 0 0-11 5.500 5.500 0 0 0 0 11Z M12 2.800v3.700 M12 17.500v3.700 M2.800 12h3.700 M17.500 12h3.700",
+  shuffle: "M4 7h3.400c3.800 0 5.400 10 9.200 10H20 M4 17h3.400c1.500 0 2.600-1.500 3.600-3.400 M13.200 9.600C14.200 8 15.200 7 16.600 7H20 M17.200 4.200 20 7l-2.800 2.800 M17.200 14.200 20 17l-2.800 2.800",
+  out: "M7 17 17 7 M9 7h8v8",
+  camera: "M4 8.200h3.600L9 5.800h6l1.400 2.400H20v10.600H4Z M12 16.300a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400Z",
+  filter: "M4 7h16 M7 12h10 M10 17h4",
+  search: "M10.800 17a6.200 6.200 0 1 0 0-12.400 6.200 6.200 0 0 0 0 12.400Z M15.400 15.400 20 20",
   // Kinds of place; "place" is any other.
   place: "M12 20.4s6-5.5 6-10.4a6 6 0 0 0-12 0c0 4.9 6 10.4 6 10.4Z M12 10h.01",
   landmark: "M9.400 18 10.400 8.400 12 3.600l1.600 4.800L14.600 18 M7 18h10 M5.600 20.400h12.800",

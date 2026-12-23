@@ -6,7 +6,7 @@
 // the answer against the city's places; whatever the resolver does, the save
 // is already kept.
 //   position: {lat, lng} of the person, or null (never asks for it)
-// Returns { open(sheet), isOpen, element, dates(save, change), tonight(save),
+// Returns { open(sheet), element, dates(save, change), tonight(save),
 // goLabel(save) }: open({type: "add"}), open({type: "save", id, finding?});
 // render `element` once.
 import React, { useRef, useState } from "react";
@@ -154,5 +154,5 @@ export default function usePileFlow(position = null) {
       )}
     </>
   );
-  return { open: setSheet, isOpen: !!sheet, element, dates, tonight, goLabel: (save) => goLabel(save, now) };
+  return { open: setSheet, element, dates, tonight, goLabel: (save) => goLabel(save, now) };
 }

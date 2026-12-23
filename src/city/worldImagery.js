@@ -1,4 +1,5 @@
 import { sameVenue } from '../cityBoard.js';
+import { photoKey } from './placePhotos.js';
 
 const https = (value, hosts) => {
   try {const url=new URL(value);return url.protocol==='https:' && (!hosts || hosts.includes(url.hostname)) ? url.href : ''; } catch {return '';}
@@ -23,11 +24,6 @@ export function validPhoto(photo) {
   if(!url || !sourceUrl)return null;
   const articleUrl=validArticleUrl(photo.articleUrl);
   return {url,sourceUrl,author:photo.author.slice(0,300),license:photo.license.slice(0,80),licenseUrl:https(photo.licenseUrl),title:String(photo.title||'').slice(0,300),cropped:true,...(articleUrl && {articleUrl})};
-}
-function photoKey(url) {
-  let hash=2166136261;
-  for(const ch of url){hash^=ch.codePointAt(0);hash=Math.imul(hash,16777619)>>>0;}
-  return hash.toString(36);
 }
 export function withGuidePhotos(places) {
   return places.map(place=> {

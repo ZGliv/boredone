@@ -12,8 +12,8 @@
 //   /api/events        answers with no events
 //
 // The loop at 390x844: paste a caption in Saved -> "Is this the place?" ->
-// Yes -> it is saved on the List and in the Map's band -> in Tonight's three ->
-// Go tonight -> I went -> how was it -> Keep it 1st -> the band says so -> List
+// Yes -> it is saved on the List and on the Map's card -> in Tonight's three ->
+// Go tonight -> I went -> how was it -> Save as #1 -> the card says so -> List
 // and You count up -> reload: all kept.
 //
 // Then at both sizes: Back closes the city panel -> two visits typed by the
@@ -70,7 +70,7 @@ function snapshot() {
     links: pick("a[href]"),
     sheet: pick(".sheet .sheet-title, .sheet [aria-label]:is(section)"),
     mapCanvas: !!document.querySelector(".world-map canvas"),
-    count: pick(".home-way, .list-city b, .you-town").join(" | "),
+    count: pick(".home-city small, .list-progress b").join(" | "),
   };
 }
 
@@ -112,15 +112,15 @@ async function steps(browser, [width, height], out, full) {
   const button = (name, exact = true) => page.getByRole("button", { name, exact });
   // Saved, Journal and Settings are reached from You.
   const inside = async (name) => { await go("you"); await page.locator(".you-more button", { hasText: name }).click(); await page.locator(".page-title", { hasText: name }).waitFor(); };
-  const beenCount = async () => { await page.locator(".list-city b").waitFor(); return parseInt(await page.locator(".list-city b").innerText(), 10); };
-  const line = (name) => page.locator(".lines li", { hasText: name });
-  const band = (text) => page.locator(".home-band", { hasText: text }).waitFor();
+  const beenCount = async () => { await page.locator(".list-progress b").waitFor(); return Number(/(\d+) of \d+/.exec(await page.locator(".list-progress b").innerText())[1]); };
+  const card = (name) => page.locator(".card", { hasText: name });
+  const dock = (text) => page.locator(".dock", { hasText: text }).waitFor();
 
   // What both sizes do last.
   async function both() {
     const layer = async (selector, open) => { await page.locator(selector).waitFor({ state: open ? "visible" : "detached" }); };
     const at = async (hash) => { await page.waitForTimeout(300); const now = new URL(page.url()).hash; check(now === hash, `on ${now || "(none)"}, not ${hash}`); };
-    const ranking = () => page.locator(".line-numbered").allInnerTexts().then((lines) => lines.map((text) => text.replace(/\s+/g, " ").trim()).join(" | "));
+    const ranking = () => page.locator(".you-group .row").allInnerTexts().then((lines) => lines.map((text) => text.replace(/\s+/g, " ").trim()).join(" | "));
 
     // Back closes the city panel and nothing else.
     await go("list"); await go("map"); await page.locator(".home-city").click();
@@ -138,7 +138,7 @@ async function steps(browser, [width, height], out, full) {
       await button("Add a visit").click();
       await page.getByLabel("Name of the place").fill(name.toLowerCase());
       await page.locator(".went").getByRole("button", { name: `Use ${name}` }).click();
-      await page.getByRole("radio", { name: "Loved it" }).click();
+      await page.getByRole("button", { name: "Loved it" }).click();
       for (let i = 0; i < moves; i++) await button("Move down").click();
       await page.waitForTimeout(300);
       await record(`typed ${name}`);
@@ -151,7 +151,7 @@ async function steps(browser, [width, height], out, full) {
     await go("list");
     check((await beenCount()) === was + 3, "typed names did not count on the list");
     await go("you");
-    await page.locator(".line-numbered", { hasText: "National Aviary" }).waitFor();
+    await page.locator(".you-group .row", { hasText: /National Aviary.*Pittsburgh/s }).waitFor();
     const before = await ranking();
     await record("you with three typed");
 
@@ -188,12 +188,13 @@ async function steps(browser, [width, height], out, full) {
       await layer(".import-sheet", false);
     } finally { rmSync(folder, { recursive: true, force: true }); }
     await go("you");
-    await page.locator(".line-numbered", { hasText: "National Aviary" }).waitFor();
+    await page.locator(".you-group .row", { hasText: /National Aviary.*Pittsburgh/s }).waitFor();
     const after = await ranking();
     check(after === before, `ranking was ${before}, is ${after}`);
     await page.reload();
-    await page.locator(".line-numbered", { hasText: "National Aviary" }).waitFor();
-    check((await ranking()) === before, "ranking lost on reload");
+    await page.locator(".you-group .row", { hasText: /National Aviary.*Pittsburgh/s }).waitFor();
+    const kept = await ranking();
+    check(kept === before, `after a reload the ranking was ${kept}, not ${before}`);
     await record("you after the backup");
 
     // Cologne, by its English name, first and with its list.
@@ -207,22 +208,22 @@ async function steps(browser, [width, height], out, full) {
     await first.click();
     await layer(".city-panel", false);
     await go("list");
-    await page.locator(".list-city b", { hasText: /^0 of \d+/ }).waitFor();
-    check(/cologne/i.test(await page.locator(".list-city").innerText()), "Cologne did not open");
+    await page.locator(".list-progress b", { hasText: /^Been to 0 of \d+/ }).waitFor();
+    check(/cologne/i.test(await page.locator(".page-title").innerText()), "Cologne did not open");
     await record("the Cologne list");
 
     out.push(`page errors: ${errors.length ? errors.join(" | ") : "none"}`, "");
     check(!errors.length, `page errors: ${errors.join(" | ")}`);
   }
 
-  // Load: the map, with one place to go next in the band.
+  // Load: the map, with one place to go next on its card.
   await page.goto(ORIGIN + "/");
-  await band("Next:");
+  await dock("Up next");
   await record("map");
 
   if (!full) {
     await page.locator(".home-list").click();
-    await line("Primanti").waitFor();
+    await card("Primanti").waitFor();
     await record("list");
     await go("you");
     await page.locator(".you-more").waitFor();
@@ -254,17 +255,17 @@ async function steps(browser, [width, height], out, full) {
   await page.locator(".pile-row button", { hasText: "Primanti" }).first().click();
   await page.locator(".place-saved").waitFor();
   await record("place saved");
-  await page.locator(".place-back").click();
+  await page.locator(".place .page-back").click();
   await page.locator(".place").waitFor({ state: "detached" });
 
   // 3. The List says so; from its page, find it on the Map.
   await go("list");
-  await line("Primanti").waitFor();
-  check(/saved/i.test(await line("Primanti").innerText()), "the list does not show the save");
+  await card("Primanti").waitFor();
+  check(/saved/i.test(await card("Primanti").innerText()), "the list does not show the save");
   await record("list with a save");
-  await line("Primanti").locator("button").click();
-  await button("Show on map").click();
-  await band("Saved");
+  await card("Primanti").locator("button").click();
+  await button("Show on map", false).click();
+  await dock("Saved");
   await record("map with it picked");
 
   // 4. It is one of tonight's three.
@@ -279,24 +280,24 @@ async function steps(browser, [width, height], out, full) {
   // 5. I went: how it was, where it ranks, keep it.
   await page.locator(".tn .is-open").getByRole("button", { name: /I went/ }).click();
   await page.locator(".went").waitFor();
-  await page.getByRole("radio", { name: "Loved it" }).click();
+  await page.getByRole("button", { name: "Loved it" }).click();
   await record("how was it");
-  await page.locator(".went").getByRole("button", { name: "Keep it 1st" }).click();
+  await page.locator(".went").getByRole("button", { name: "Save as #1" }).click();
   await page.locator(".went").waitFor({ state: "detached" });
-  await band("Been, 1st");
+  await dock("Been · #1 in food and drink");
   await record("been");
 
   // 6. The list counts up.
   await go("list");
   check((await beenCount()) === before + 1, "list count did not go up");
-  check(/been/i.test(await line("Primanti").innerText()), "the list does not show the visit");
+  check(/been/i.test(await card("Primanti").innerText()), "the list does not show the visit");
   await record("list after");
 
   // 7. Reload: all still there, and ranked on You.
   await page.reload();
   check((await beenCount()) === before + 1, "list count lost on reload");
   await go("you");
-  await page.locator(".line-numbered", { hasText: "Primanti" }).waitFor();
+  await page.locator(".you-group .row", { hasText: "Primanti" }).waitFor();
   await record("you after reload");
   await inside("Journal");
   await page.locator(".entry", { hasText: "Primanti" }).click();

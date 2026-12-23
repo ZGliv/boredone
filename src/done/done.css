@@ -1,29 +1,15 @@
-/* One visit's page and its photo viewer. */
-.memory-words { display: grid; justify-items: start; gap: 4px; padding-bottom: 20px; }
-.memory-facts { font-size: 18px; font-weight: 600; }
+/* One visit's page (the rest is in place.css) and its photo viewer. */
+.memory :is(.photo, .memory-photo) + .place-text { margin-top: 18px; }
+.memory-photo { display: block; width: 100%; padding: 0; border: 0; border-radius: 14px; background: var(--soft); overflow: hidden; cursor: zoom-in; }
+.page-head + .memory-photo { width: calc(100% + 2 * var(--gutter)); margin: 0 calc(var(--gutter) * -1); border-radius: 0; }
+.memory-photo img { width: 100%; max-height: 46dvh; object-fit: cover; }
+.memory-photos { display: grid; gap: 12px; margin-top: 20px; }
+.memory-facts { font-size: 16px; font-weight: 700; }
 .memory-where { color: var(--muted); }
-.memory-notes { margin-top: 8px; font-size: 18px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
-.memory-photos { display: grid; gap: 3px; margin: 0 calc(var(--gutter) * -1); }
-.memory-photos button { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
-.memory-photos button:focus-visible { outline-offset: -3px; }
-.memory-photos img { width: 100%; height: auto; max-height: 78vh; object-fit: cover; }
-/* The first one leaves room for the words above it and the map below. */
-.memory-photos button:first-child img { max-height: 45vh; object-position: 50% 25%; }
-.memory-place .ground { height: 280px; }
-.memory-way { position: absolute; right: 0; bottom: 18px; }
-.memory-do > .words { margin-top: 10px; }
-@media (max-width: 899px) {
-  /* The map stands between the photos and what you can do. */
-  .memory { display: flex; flex-direction: column; }
-  .memory .map-page-side { display: contents; }
-  .memory .map-page-map { margin-top: 0; order: 1; text-align: right; }
-  .memory-do { order: 2; }
-}
-@media (min-width: 900px) { .memory .map-page-side { padding-top: 0; } .memory-place .ground { height: 100%; } .memory-way { bottom: 32px; } .memory-do { margin-top: 20px; } }
+.memory-notes { font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* A photo alone on dark ink, with words at the edges. */
-.viewer { position: fixed; inset: 0; z-index: 70; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--ink); color: var(--road); outline: none; animation: fade-in var(--t-med) var(--ease); }
-.viewer .word { color: inherit; }
-.viewer-top { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: calc(var(--safe-top) + 6px) 0 10px var(--gutter); font-weight: 600; }
+/* A photo alone on dark ink. */
+.viewer { position: fixed; inset: 0; z-index: 70; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: var(--safe-top) 0 var(--safe-bottom); background: var(--ink); color: var(--on-green); outline: none; touch-action: pinch-zoom; animation: fade-in var(--t-med) var(--ease); }
+.viewer :focus-visible { outline-color: var(--on-green); }
+.viewer-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 12px var(--gutter); font-weight: 700; }
 .viewer img { width: 100%; height: 100%; object-fit: contain; }
-.viewer-nav { display: flex; justify-content: space-between; padding: 6px 0 calc(var(--safe-bottom) + 14px); }

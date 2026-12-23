@@ -19,6 +19,6 @@ export default function JournalRoot({App,guestStore}){
     }).catch(()=>{if(active)setState({key:'guest',phase:'failed',error:'Account offline. Using this device.'});});
     return()=>{active=false;controller?.close();};
   },[]);
-  if(url&&key&&!state)return <main className="account-loading" role="status"><p className="set">Opening</p></main>;
+  if(url&&key&&!state)return <main className="account-loading" role="status"><div className="top"><span className="brand" aria-hidden="true">boredone</span></div><span className="sr-only">Opening</span></main>;
   return <App key={state?.key||'guest'} store={state?.store||guestStore} account={state?.signIn?state:null} accountError={state?.phase==='failed'?state.error:''}/>;
 }

@@ -1,73 +1,89 @@
-// Where you have been: every city on one map at its true spot, what you have
-// saved, and everything you ranked, across all cities.
+// Where you have been: your cities and how far along each one is, then
+// everything you ranked, across all of them, and the ways on to Saved,
+// Journal and Settings.
 import React, { useMemo, useState } from "react";
 import { useApp } from "../app/AppContext";
 import { targetHash } from "../app/routes";
 import { placeForOuting } from "../city/cityPlaces";
-import CityMaps, { useTowns } from "../album/CityMaps";
+import { kindLabel } from "../city/placeText";
 import MapCredit from "../album/MapCredit";
 import PlaceLine from "../album/PlaceLine";
 import { RANK_GROUPS, standings } from "../album/ranks.js";
-import { Word } from "../ui";
+import { useOpenTown, useTowns } from "../album/useTowns.js";
+import PlaceThumb from "../place/PlaceThumb";
+import { Button, Icon, PageHead, Row } from "../ui";
 import "./YouPage.css";
 
-const TOP = 10, FIRST_SAVED = 4;
-const visits = (n) => (n ? `${n} ${n === 1 ? "visit" : "visits"}` : "No visits yet");
+const TOP = 10;
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export default function YouPage() {
   const { account, outings, done, saves, plans, ranks, places, placeById, ready, navigate, openPlace } = useApp();
-  const { towns, settled } = useTowns(), been = towns.filter((t) => t.places.length);
+  const { towns, settled } = useTowns(), openTown = useOpenTown(), been = towns.filter((t) => t.places.length);
   const drawn = useMemo(() => new Map(towns.flatMap((t) => t.places.map((p) => [p.id, p]))), [towns]);
   const townOf = useMemo(() => new Map(towns.flatMap((t) => t.visitIds.map((id) => [id, t.name]))), [towns]);
-  const { groups } = useMemo(() => standings(ranks, outings), [ranks, outings]);
+  const { groups } = useMemo(() => standings(ranks, outings), [ranks, outings]), ranked = RANK_GROUPS.filter(({ id }) => groups[id].length);
   const [whole, setWhole] = useState({});
   const here = (outing) => placeForOuting(outing, places, placeById);
-  const placed = saves.filter((s) => s.place);
+  // Two visits to one place count once, also when one was typed by its name.
+  const placesBeen = useMemo(() => new Set(done.map((o) => here(o)?.id || `${o.place.name.trim().toLowerCase()}|${townOf.get(o.id)}`)).size, [done, places, placeById, townOf]);
 
   return (
-    <div className="map-page you-page">
-      <h1 className="sr-only">You</h1>
-      <CityMaps towns={towns} />
-      <Word side="right" over className="map-page-back" onClick={() => navigate("map")}>Map</Word>
-      <div className="map-page-side">
-        {settled && !done.length && <p className="you-start">You have not been anywhere yet. Open a place and press “I went”, and it shows up here.</p>}
+    <>
+      <PageHead title="You" />
+      {settled && (done.length > 0
+        ? <p className="you-sum">{[been.length > 0 && count(been.length, "city", "cities"), `${count(placesBeen, "place", "places")} been`, saves.length > 0 && `${saves.length} saved`].filter(Boolean).join(" · ")}</p>
+        : <div className="empty"><p>You have not been anywhere yet. Open a place and press “I went”, and it shows up here.</p><Button onClick={() => navigate("list")}>Pick a place</Button></div>)}
 
-        {saves.length > 0 && <section aria-label="Saved">
-          <h2 className="t-caps">Saved</h2>
-          <ul className="lines">
-            {placed.slice(0, FIRST_SAVED).map((save) => {
-              const place = here(save);
-              return <li key={save.id}><PlaceLine place={{ ...(place || save.place), name: save.place.name }} state="saved" fact="" onClick={() => openPlace(place || save.place)} /></li>;
-            })}
-          </ul>
-          <Word side="left" className="you-all" onClick={() => navigate("pile")}>{saves.length > 1 ? `All ${saves.length} saved` : "Open saved"}</Word>
-        </section>}
+      {been.length > 0 && <section aria-label="Your cities">
+        <h2 className="group-title">Your cities</h2>
+        <ul className="rows">
+          {been.map((town) => {
+            const last = done.find((o) => town.visitIds.includes(o.id)), [, had, all] = town.count.match(/^(\d+) of (\d+)$/) || [];
+            const place = town.places.find((p) => p.id === last?.place.id || p.name === last?.place.name) || (last && here(last)) || last?.place || town.places[0];
+            return (
+              <li key={town.id}>
+                <Row lead={<PlaceThumb place={place} own={last?.photos[0]} />} title={town.name} detail={town.count} trail={<Icon name="forward" size={18} />} onClick={() => openTown(town)}>
+                  {all && <span className="progress"><span style={{ width: `${(had / all) * 100}%` }} /></span>}
+                </Row>
+              </li>
+            );
+          })}
+        </ul>
+      </section>}
 
-        {RANK_GROUPS.map(({ id, name }) => {
+      {done.length > 0 && <section aria-label="Your ranking">
+        <h2 className="group-title">Your ranking</h2>
+        {!ranked.length && <p className="empty-line">Say how a place was when you add a visit, and your ranking starts here.</p>}
+        {ranked.map(({ id, name }) => {
           const list = groups[id], more = list.length > TOP && !whole[id];
-          return list.length > 0 && <section key={id} aria-label={`Your ranking, ${name}`}>
-            <h2 className="t-caps">{name}<small>your ranking</small></h2>
-            <ol className="lines">
-              {(more ? list.slice(0, TOP) : list).map((outing, i) => {
-                const place = here(outing);
-                return <li key={outing.id}><PlaceLine number={i + 1} place={{ ...(place || drawn.get(outing.place.id) || outing.place), name: outing.place.name }} state="done" fact={been.length > 1 ? townOf.get(outing.id) || "" : ""}
-                  onClick={() => (place ? openPlace(place) : navigate(targetHash("journal", outing.id)))} /></li>;
-              })}
-            </ol>
-            {more && <Word side="left" className="you-all" onClick={() => setWhole((was) => ({ ...was, [id]: true }))}>All {list.length}</Word>}
-          </section>;
+          return (
+            <div key={id} className="you-group">
+              <h3 className="eyebrow">{name}</h3>
+              <ol className="rows">
+                {(more ? list.slice(0, TOP) : list).map((outing, i) => {
+                  const place = here(outing);
+                  return <li key={outing.id}><PlaceLine number={i + 1} own={outing.photos[0]} place={{ ...(place || drawn.get(outing.place.id) || outing.place), name: outing.place.name }}
+                    fact={[kindLabel(outing.place.category), townOf.get(outing.id)].filter(Boolean).join(" · ")}
+                    onClick={() => (place ? openPlace(place) : navigate(targetHash("journal", outing.id)))} /></li>;
+                })}
+              </ol>
+              {more && <Button kind="plain" className="wide" onClick={() => setWhole((was) => ({ ...was, [id]: true }))}>Show all {list.length}</Button>}
+            </div>
+          );
         })}
-        {done.length > 0 && !groups.food.length && !groups.go.length && <p className="you-start">Say how a place was when you add a visit, and your ranking starts here.</p>}
+      </section>}
 
-        <nav className="you-more" aria-label="More">
-          {[["pile", "Saved", saves.length ? `${saves.length} ${saves.length === 1 ? "place" : "places"}` : ready ? "Nothing yet" : ""],
-            ["journal", "Journal", [(ready || done.length > 0) && visits(done.length), plans.length > 0 && `${plans.length} planned`].filter(Boolean).join(", ")],
+      <nav className="you-more" aria-label="More">
+        <ul className="rows">
+          {[["pile", "Saved", saves.length ? count(saves.length, "place", "places") : ready ? "Nothing yet" : ""],
+            ["journal", "Journal", [(ready || done.length > 0) && (done.length ? count(done.length, "visit", "visits") : "No visits yet"), plans.length > 0 && `${plans.length} planned`].filter(Boolean).join(", ")],
             ["settings", "Settings", account ? "Backup and account" : "Backup"]].map(([page, name, fact]) => (
-            <button key={page} type="button" className="choice-line" onClick={() => navigate(page)}><b className="set">{name}</b><span>{fact}</span></button>
+            <li key={page}><Row title={name} trail={<>{fact}<Icon name="forward" size={18} /></>} onClick={() => navigate(page)} /></li>
           ))}
-        </nav>
-        <MapCredit />
-      </div>
-    </div>
+        </ul>
+      </nav>
+      <MapCredit className="note" />
+    </>
   );
 }

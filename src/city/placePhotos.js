@@ -51,18 +51,26 @@ function siteName(host) {
   return parts.slice(-keep).join(".");
 }
 
-// Background styles that show one row-major cell of the atlas at `size` px.
-// The cell is drawn a touch larger than the tile and centred, so a
-// neighbouring cell never shows along an edge.
-export function atlasCell(photo, size) {
-  if (!photo?.atlas || !Number.isInteger(photo.index) || photo.index < 0) return null;
-  const { atlas, columns, rows, index } = photo;
-  if (!columns || !rows || index >= columns * rows) return null;
-  const cell = size * 1.06, inset = (cell - size) / 2;
-  const px = (n) => `${Math.round(n * 100) / 100}px`;
-  return {
-    backgroundImage: `url("${atlas}")`,
-    backgroundSize: `${px(columns * cell)} ${px(rows * cell)}`,
-    backgroundPosition: `${px(-(index % columns) * cell - inset)} ${px(-Math.floor(index / columns) * cell - inset)}`,
-  };
+// The picture to show about `width` px wide: Commons has it ready in a few
+// sizes; any other photo has the one card.
+const WIDTHS = [120, 250, 330, 500, 960];
+export function photoSrc(photo, width) {
+  if (!photo?.commons) return photo?.card || "";
+  return commonsThumb(photo.commons, WIDTHS.find((w) => w >= width) || 960);
+}
+const COMMONS = "https://upload.wikimedia.org/wikipedia/commons/";
+const commonsThumb = (path, width) => `${COMMONS}thumb/${path}/${width}px-${path.split("/").pop()}`;
+// A listed place's photo as its city file has it ([path, author, licence],
+// scripts/albums/photos.mjs), in the shape every screen reads.
+export function commonsPhoto([path, author, license]) {
+  const cc = /^CC BY(-SA)? (\d\.\d)(?: ([a-z]{2,3}))?$/i.exec(license);
+  const licenseUrl = cc ? `https://creativecommons.org/licenses/by${(cc[1] || "").toLowerCase()}/${cc[2]}/${cc[3] ? `${cc[3].toLowerCase()}/` : ""}` : /^CC0/i.test(license) ? "https://creativecommons.org/publicdomain/zero/1.0/" : "";
+  return { kind: "licensed", commons: path, remoteKey: photoKey(path), pin: commonsThumb(path, 120), card: commonsThumb(path, 500),
+    credit: { url: COMMONS + path, sourceUrl: `https://commons.wikimedia.org/wiki/File:${path.split("/").pop()}`, author, license, licenseUrl, cropped: true } };
+}
+// A short name for a picture, safe in the map's image names.
+export function photoKey(url) {
+  let hash = 2166136261;
+  for (const ch of url) { hash ^= ch.codePointAt(0); hash = Math.imul(hash, 16777619) >>> 0; }
+  return hash.toString(36);
 }

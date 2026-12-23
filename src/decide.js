@@ -15,6 +15,8 @@ const RECENT_DAYS = 14;
 // "Tonight" runs until 5 am, the same reset the Tonight list uses, so the
 // session day is the local date five hours ago.
 const RESET_HOURS = 5;
+// Mostly shut or dark in the evening: suggested then only when little else is.
+const DAYTIME = new Set(['park','viewpoint','beach','zoo','museum','gallery','art_gallery','historic_house','worship','books']);
 // Something longer than this (an exhibition, a festival) is never "on now".
 const LONG_EVENT_MS = 18 * HOUR;
 // An event with no map location is ranked as if this far away, and the
@@ -301,6 +303,7 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
   const facts=placeFacts(place, false);if(!facts)continue;
   let score=facts.score;
   if(!historyOf(place)&&visits.size)score+=5;
+  if((nowLocal.hour>=17||nowLocal.hour<RESET_HOURS)&&DAYTIME.has(kindOf(place)))score-=30;
   const reasons=facts.reasons.length?facts.reasons:[kindText(place)].filter(Boolean);
   candidates.push({key:`place:${place.id}`, raw:place.id, kind:'place', place, score, reasons, group:facts.group});
  }

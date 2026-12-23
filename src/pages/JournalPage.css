@@ -1,18 +1,7 @@
-/* A plan's words stand under its name, clear of its outline (its row is in
-   PilePage.css). */
-.plan + .plan { margin-top: 14px; }
-.plan .row { padding-bottom: 0; }
-.plan-when { display: block; color: var(--blue); }
-.plan-words { padding-left: 70px; }
-
-/* A visit: its photo from edge to edge, or its outline in green. */
-.entry { display: flex; align-items: flex-start; gap: 14px; width: 100%; padding: 9px 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
-.entry-text { display: grid; gap: 3px; min-width: 0; }
-.entry-name { font-size: 31px; overflow-wrap: anywhere; text-wrap: pretty; }
-.entry-facts { color: var(--muted); }
-.entry-note { margin-top: 3px; font-size: 17px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.entry.has-photo { display: block; width: calc(100% + 2 * var(--gutter)); margin: 6px calc(var(--gutter) * -1) 14px; padding: 0; }
-.entry.has-photo img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; object-position: 50% 35%; }
-.entry.has-photo .entry-text { padding: 14px var(--gutter) 0; }
-.entry.has-photo .entry-name { font-size: 38px; }
-.entry:active { opacity: 0.55; }
+/* A plan's buttons stand over its card, which is a button too. */
+.plan .actions { position: relative; z-index: 1; margin-top: 14px; }
+.plan .actions > .btn { flex: 1 1 auto; }
+.page-journal .empty .actions { justify-content: center; }
+.page-journal .note { margin-top: 24px; }
+/* Words that are buttons start where the name over them does. */
+.draft .actions { margin: 0 0 -10px -4px; }

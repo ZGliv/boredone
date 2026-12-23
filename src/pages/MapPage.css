@@ -1,85 +1,65 @@
-/* The map fills the screen. Words stand on land at its edges, and the foot is
-   solid: finding and adding, one place on ink, then the two ways on. */
+/* The map, its controls along the top and the card at its foot. */
 .home { position: absolute; inset: 0; overflow: hidden; }
+.home-top { position: absolute; z-index: 5; top: 8px; left: 10px; right: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; pointer-events: none; }
+.home-top > * { pointer-events: auto; }
+.home-chip { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 44px; padding: 0 13px; border: 1px solid var(--edge); border-radius: var(--r-control); background: var(--sheet); box-shadow: var(--shadow); color: var(--green); font-size: 14px; font-weight: 700; cursor: pointer; }
+.home-chip:disabled { color: var(--muted); cursor: default; }
+.home-chip[aria-pressed="true"] { border-color: var(--green); background: var(--green); color: var(--on-green); }
+.home-city { justify-self: start; max-width: 100%; }
+.home-city > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-city small { flex: none; color: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.home-switch { display: flex; padding: 3px; border: 1px solid var(--edge); border-radius: var(--r-control); background: var(--sheet); box-shadow: var(--shadow); color: var(--green); }
+.home-switch button { display: grid; place-items: center; width: 40px; height: 36px; border: 0; border-radius: 9px; background: none; cursor: pointer; }
+.home-switch button[aria-pressed="true"] { background: var(--green); color: var(--on-green); }
 
-/* Each word has its own strip of land, so no street or name runs through it. */
-.home-top { position: absolute; z-index: 5; top: calc(var(--safe-top) + 8px); left: 0; right: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; pointer-events: none; }
-.home-top > *, .home-notes > * { pointer-events: auto; }
-.home-top .word-line, .home-area .word-line { padding-top: 9px; background: var(--land); }
-.home-top > .word-right { flex: none; min-height: 52px; font-size: 26px; }
-.home .home-city { min-width: 0; min-height: 52px; font-size: 34px; }
-.home .home-city.is-long { font-size: 27px; }
-.home .home-city.is-longer { font-size: 23px; }
-.home-city .word-line { min-width: 0; padding-right: 12px; }
-.home .home-city .set { white-space: normal; overflow-wrap: anywhere; }
-/* The arrow stays beside the last word. */
-.home-city-end { white-space: nowrap; }
-.home-city svg { display: inline-block; margin-left: 9px; vertical-align: 3px; }
-.home-city path { fill: var(--ink); }
+/* What the map has to say about its places, under the controls. */
+.home-notes { position: absolute; z-index: 4; top: 62px; left: 10px; right: 10px; display: grid; justify-items: start; gap: 8px; pointer-events: none; }
+.home-notes > * { pointer-events: auto; }
+.home-notes p { max-width: 400px; padding: 9px 13px; border-radius: var(--r-control); background: var(--sheet); box-shadow: var(--shadow); font-size: 13px; line-height: 1.4; }
+.home-notes p button { min-height: 28px; margin-left: 8px; padding: 0; border: 0; background: none; color: var(--green); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-/* News about the map's places, in slabs from the edge under the city's name. */
-.home-notes { position: absolute; z-index: 4; top: calc(var(--safe-top) + 92px); left: 0; display: grid; justify-items: start; width: min(420px, 100%); pointer-events: none; }
-.home-notes p { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 14px; padding: 7px 14px 7px var(--gutter); background: var(--land); color: var(--ink); font-size: 15px; line-height: 1.35; }
-.home-notes button { min-height: 44px; padding: 6px 0 0; border: 0; background: none; color: var(--ink); font: 800 21px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; text-decoration: underline 3px; text-underline-offset: 6px; cursor: pointer; }
-
-.home-foot { opacity: 0.999; /* as .tn in tonight.css */ position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; background: var(--land); animation: home-foot var(--t-med) var(--ease); }
-@keyframes home-foot { from { transform: translateY(40%); } }
-.home-words { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; padding-bottom: 12px; }
-.home-area { position: absolute; left: 0; bottom: calc(100% + 12px); }
-
-.home-band { display: flex; align-items: stretch; background: var(--ink); color: var(--road); }
-.home-band-go { flex: 1; display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 84px; padding: 6px 12px 6px 14px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
-.home-band.is-plain .home-band-go { padding-left: var(--gutter); }
-.home-band-go:disabled { cursor: default; }
-.home-band-go > span:last-child { flex: 1; min-width: 0; container-type: inline-size; }
-.home-band .word { flex: none; padding-bottom: 14px; color: inherit; font-size: 21px; }
-/* As large as lets its longest word stand on one line: a capital is about half
-   as wide as it is tall. */
-.home-band-go .set { --most: 29px; display: block; font-size: clamp(17px, 100cqi / (var(--letters) * 0.53), var(--most)); overflow-wrap: anywhere; }
-.home-band-go .set.is-long { --most: 23px; }
-.home-why { display: block; margin-top: 4px; font-size: 15px; font-weight: 500; line-height: 1.25; }
-.home-band-go:active:not(:disabled) .set { text-decoration: underline 3px; text-underline-offset: 5px; }
-/* On ink every outline is cream; the words say the rest. */
-.home-band .shape > path { fill: var(--road); stroke: var(--road); }
-.home-band .shape-round > span { background: var(--road); box-shadow: none; color: var(--ink); }
-.home-band-go:focus-visible { outline-color: var(--road); outline-offset: -6px; }
-
-.home-ways { display: grid; grid-template-columns: 1fr auto; gap: 18px; padding-bottom: var(--safe-bottom); }
-.home-ways > button { display: flex; flex-direction: column; height: 84px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
-.home-ways > button:focus-visible { outline: none; }
-.home-ways > button:focus-visible .home-way { box-shadow: 0 5px 0 var(--ink); }
-.home-way { display: flex; align-items: baseline; gap: 10px; height: 38px; padding-top: 10px; border-bottom: var(--rule) solid var(--ink); }
-.home-way .set { font-size: 24px; }
-.home-list { min-width: 0; }
-.home-list .home-way { padding-left: var(--gutter); }
-/* A row of whole outlines: what does not fit wraps out of sight. */
-.home-run { display: flex; flex-wrap: wrap; gap: 6px 8px; height: 38px; padding: 6px 0 0 var(--gutter); overflow: hidden; }
-.home-you { min-width: 104px; }
-.home-you > span { padding-left: 6px; padding-right: var(--gutter); white-space: nowrap; }
-.home-you > span:last-child { padding-top: 11px; }
-
-/* Whose map it is: on the map, just over the foot; the rest of the names are
-   in the city panel. */
-.home-credit { position: absolute; z-index: 3; right: 0; bottom: var(--foot); padding: 2px 8px; background: var(--land); font-size: 15px; }
-.home-credit a { color: var(--ink); text-decoration: none; }
+.home-tools { position: absolute; z-index: 4; right: 10px; bottom: calc(var(--foot) + 12px); display: grid; gap: 8px; }
+.home-tools .icon-btn { box-shadow: var(--shadow); }
+.home-tools .icon-btn:disabled { opacity: 1; color: var(--edge); }
+.home-credit { position: absolute; z-index: 3; left: 10px; bottom: calc(var(--foot) + 6px); padding: 1px 6px; border-radius: 5px; background: rgb(255 252 241 / 0.75); font-size: 11px; font-weight: 600; }
+.home-credit a { color: var(--muted); text-decoration: none; }
 .home-credit span { display: none; }
 
+.dock { position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; padding: 14px 16px calc(var(--safe-bottom) + 14px); border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--sheet); box-shadow: var(--shadow-sheet); }
+.dock-next { display: flex; align-items: center; gap: 12px; }
+.dock-go { flex: 1; display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 60px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.dock-go:disabled { cursor: default; }
+.dock-go .row-title, .dock-go .row-detail { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.dock-place { display: grid; gap: 12px; padding-top: 22px; touch-action: none; animation: panel-in var(--t-med) var(--ease); }
+.dock-handle { position: absolute; top: 9px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--edge); }
+.dock-close { position: absolute; z-index: 2; top: 30px; right: 24px; width: 38px; height: 38px; border-radius: 50%; }
+.dock-place:not(:has(.photo)) .dock-close { top: 22px; right: 16px; width: 44px; height: 44px; border-radius: var(--r-control); }
+.dock-photo .photo-frame { height: clamp(72px, 21dvh, 180px); }
+.dock-photo figcaption { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); margin: 0; padding: 2px 7px; border-radius: 6px; background: rgb(255 252 241 / 0.9); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-head { display: flex; align-items: flex-start; gap: 12px; }
+.dock-head > div { flex: 1; min-width: 0; }
+.dock-place:not(:has(.photo)) .dock-head { padding-right: 54px; }
+.dock-head h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 22px; }
+.dock-head p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; color: var(--muted); font-size: 14px; }
+.dock-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted); font-size: 14px; }
+
 @media (min-width: 900px) {
-  .home-foot { right: auto; width: var(--col); }
-  .home-credit { bottom: 0; }
-  .home-credit > span { display: inline; }
+  .home-top { top: 14px; left: 24px; right: 24px; grid-template-columns: minmax(0, var(--panel)) auto 1fr; }
+  .home-switch { justify-self: end; }
+  .home-notes { top: 72px; left: 24px; }
+  .home-tools { right: 24px; bottom: 40px; }
+  .home-credit { left: auto; right: 12px; bottom: 10px; }
+  .home-credit span { display: inline; }
+  .dock { left: 24px; right: auto; bottom: 24px; width: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-sheet); }
+  .dock-handle { display: none; }
 }
-@media (max-width: 379px) { .home-band-go .set { --most: 26px; } }
-/* A narrow window: the words need the room the outline took. */
-@media (max-width: 359px) {
-  .home .home-city { font-size: 27px; }
-  .home-band .shape { display: none; }
-  .home-band-go { padding-left: var(--gutter); }
+/* A narrow window: the count goes first, then the city's name shortens. */
+@media (max-width: 359px) { .home-city small { display: none; } .home-chip { padding: 0 10px; } .dock-head .thumb { display: none; } }
+
+@media (max-width: 259px) { .home-top { grid-template-columns: auto auto; justify-content: start; } .home-city { grid-column: 1 / -1; order: 3; } .home-notes { top: 114px; } }
+/* A phone on its side: the card goes without its photo, so the map shows. */
+@media (max-height: 480px) {
+  .dock-photo { display: none; }
+  .dock-place .dock-close { top: 22px; right: 16px; width: 44px; height: 44px; border-radius: var(--r-control); }
+  .dock-place .dock-head { padding-right: 54px; }
 }
-@media (max-width: 259px) {
-  .home .home-city, .home-top > .word-right { font-size: 20px; }
-  .home-band { flex-direction: column; align-items: flex-end; }
-  .home-band-go { align-self: stretch; }
-  .home-list .t-tab { display: none; }
-}
-@media (prefers-reduced-motion: reduce) { .home-foot { animation: none; } }

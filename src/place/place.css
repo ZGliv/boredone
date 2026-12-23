@@ -1,43 +1,44 @@
-/* A place's own page: lettering, photo, words, then the ground it stands on. */
-.place { position: fixed; inset: 0; z-index: 30; overflow-y: auto; overscroll-behavior: contain; background: var(--land); outline: none; }
-.place-back { position: absolute; z-index: 2; top: calc(var(--safe-top) + 4px); right: 0; }
-/* The first screenful, down to the words that begin the small things. */
-.place-top { display: flex; flex-direction: column; min-height: calc(100dvh - var(--alert, 0px) - 62px); padding-top: calc(var(--safe-top) + 59px); }
-.place-head { padding: 0 var(--gutter) 12px; }
-.place-name { line-height: 0.94; text-wrap: balance; overflow-wrap: anywhere; }
-.place-photo { width: 100%; height: clamp(160px, 23dvh, 230px); object-fit: cover; background: var(--raised); }
-.place-words { padding: 10px var(--gutter) 12px; }
-.place-line { font-size: 18px; font-weight: 500; line-height: 1.32; text-wrap: pretty; }
-.place-facts, .place-credit { margin-top: 5px; font-size: 15px; line-height: 1.35; color: var(--muted); }
-.place-credit { margin-top: 2px; }
-.place-credit a, .place-more p a { text-underline-offset: 3px; }
+/* Photos, the state words and the card a place has in a list; then its page. */
+.photo { position: relative; margin: 0; }
+.photo-frame { position: relative; overflow: hidden; border-radius: 14px; background: var(--soft); }
+.photo-frame img { width: 100%; height: 100%; object-fit: cover; }
+.photo figcaption { margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.35; }
+.state { color: var(--green); font-size: 13px; font-weight: 700; }
+.state.is-saved, .save-btn[aria-pressed="true"] { color: var(--saved); }
+.save-btn[aria-pressed="true"] { border-color: var(--saved); }
+.save-btn[aria-pressed="true"] path { fill: currentColor; }
 
-.place-ground { flex: 1 0 340px; }
-.place-ground.is-bare { flex: none; }
-.place-do { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; pointer-events: none; }
-.place-do .word { pointer-events: auto; font-size: 26px; min-width: 0; }
-.place-do .word small { max-width: 44vw; }
-.is-bare .place-do { position: static; padding-bottom: 14px; }
+.cards { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.card { position: relative; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); }
+.card .photo { margin-bottom: 12px; }
+.card .photo-frame { height: 184px; }
+.card-head { display: flex; align-items: flex-start; gap: 14px; }
+.card-head > div { flex: 1; min-width: 0; }
+.card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.card-top .state { flex: none; }
+.card h3 { margin-top: 3px; font-size: 20px; }
+.card h3 button { padding: 0; border: 0; background: none; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+/* The whole card is the button; the credit's links stand over it. */
+.card h3 button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.card:has(h3 button:focus-visible) { outline: 3px solid var(--green); outline-offset: 2px; }
+.card h3 button:focus-visible { outline: none; }
+.card figcaption a { position: relative; z-index: 1; }
+.card-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+@media (hover: hover) { .card:hover { border-color: var(--edge); } }
 
-.place-more { padding: 6px var(--gutter) calc(var(--safe-bottom) + 28px); }
-.place-saved { display: grid; gap: 14px; margin: 16px 0 10px; }
-.place-saved .word { justify-self: start; }
-.place-more .place-saved p { margin: 0; }
-.place-more p { margin-top: 14px; font-size: 15px; line-height: 1.45; color: var(--muted); }
-
-.place-none { padding: calc(var(--safe-top) + 72px) var(--gutter) 0; font-size: 18px; line-height: 1.4; }
-.place-none .word { margin: 18px 0 0 calc(var(--gutter) * -1); }
-.place-none h1 { margin-bottom: 14px; font-size: 52px; line-height: 0.94; }
-
-/* Wide: the place in words at the left, its ground filling the rest. */
-@media (min-width: 900px) {
-  .place-top { min-height: 0; width: var(--col); padding-top: 36px; }
-  .place-back { position: fixed; top: calc(20px + var(--alert, 0px)); }
-  .place-photo { height: 290px; }
-  .place-line { font-size: 20px; }
-  .place .place-ground { position: fixed; left: var(--col); right: 0; top: var(--alert, 0px); bottom: 0; }
-  .place-do { bottom: 32px; }
-  .place-do .word small { max-width: 340px; }
-  .place-more { width: var(--col); }
-  .place-none { max-width: 560px; }
-}
+.place .page-head { padding-bottom: 14px; }
+.place-photo { margin: 0 calc(var(--gutter) * -1); }
+.place-photo .photo-frame { height: clamp(180px, 29dvh, 260px); border-radius: 0; }
+.place-photo figcaption { padding: 0 var(--gutter); }
+.place-text { display: grid; gap: 10px; }
+.place-photo + .place-text { margin-top: 18px; }
+.place-text h1 { font-size: 28px; outline: none; }
+.place-line { font-size: 16px; line-height: 1.5; text-wrap: pretty; }
+.place-states { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.place-more { margin-top: 24px; border-top: 1px solid var(--line); }
+.place-more > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); background: none; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+.place-more small { flex: 1; text-align: right; overflow: hidden; color: var(--muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.place-more .icon { color: var(--green); }
+.place-saved { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); }
+.place > .panel-scroll > .note { margin-top: 18px; }
+.place-none { display: grid; justify-items: start; gap: 12px; padding: 12px 0; }

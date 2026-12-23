@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { Button, Sheet, Word } from "../ui";
+import { Button, Sheet } from "../ui";
 
 const canPaste = () => typeof navigator !== "undefined" && !!navigator.clipboard?.readText && window.isSecureContext;
 const Reading = () => <span className="pile-reading">Reading</span>;
@@ -24,17 +24,19 @@ export function AddSheet({ onSubmit, onClose }) {
     try { await onSubmit(text); } catch (e) { setError(e.message); setBusy(false); }
   }
   return (
-    <Sheet title="Save a place" onClose={onClose} className="pile-sheet">
-      <form className="pile-form" onSubmit={submit}>
+    <Sheet title="Save a place" onClose={onClose}>
+      <form onSubmit={submit}>
         <label className="field">
           <span>A link, a caption or a name</span>
-          <textarea id="pile-add-input" ref={field} data-autofocus rows={3} maxLength={4000} value={text} disabled={busy}
+          <textarea id="pile-add-input" className="input" ref={field} data-autofocus rows={3} maxLength={4000} value={text} disabled={busy}
             onChange={(event) => { setText(event.target.value); setError(""); }}
             onKeyDown={(event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) submit(event); }} />
         </label>
-        {error && <p className="pile-error" role="alert">{error}</p>}
-        {canPaste() && !text && <Word side="left" onClick={paste}>Paste</Word>}
-        <Button type="submit" ink disabled={!text.trim() || busy}>{busy ? <Reading /> : "Save"}</Button>
+        {error && <p className="error-line" role="alert">{error}</p>}
+        <div className="actions">
+          <Button type="submit" disabled={!text.trim() || busy}>{busy ? <Reading /> : "Save"}</Button>
+          {canPaste() && !text && <Button kind="plain" onClick={paste}>Paste</Button>}
+        </div>
       </form>
     </Sheet>
   );
@@ -50,16 +52,18 @@ export function CaptionSheet({ source, onSubmit, onClose }) {
     try { await onSubmit(text.trim()); } finally { setBusy(false); }
   }
   return (
-    <Sheet title="What was it?" onClose={onClose} className="pile-sheet">
-      <p className="pile-from">{source}</p>
-      <form className="pile-form" onSubmit={submit}>
+    <Sheet title="What was it?" onClose={onClose}>
+      <p className="note">{source}</p>
+      <form onSubmit={submit}>
         <label className="field">
           <span>Its name, or what the post says</span>
-          <input id="pile-caption-input" data-autofocus value={text} disabled={busy} maxLength={2000}
+          <input id="pile-caption-input" className="input" data-autofocus value={text} disabled={busy} maxLength={2000}
             onChange={(event) => setText(event.target.value)} />
         </label>
-        <Word side="left" onClick={onClose}>Keep as a note</Word>
-        <Button type="submit" ink disabled={!text.trim() || busy}>{busy ? <Reading /> : "Look it up"}</Button>
+        <div className="actions">
+          <Button type="submit" disabled={!text.trim() || busy}>{busy ? <Reading /> : "Look it up"}</Button>
+          <Button kind="plain" onClick={onClose}>Keep as a note</Button>
+        </div>
       </form>
     </Sheet>
   );

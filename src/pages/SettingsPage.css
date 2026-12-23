@@ -1,12 +1,11 @@
-/* Settings, and the account inside it: sentences, then one slab, then words
-   on lines from the edge. */
-.settings-here { font-size: 31px; line-height: 1.02; text-wrap: balance; }
-.shell-settings section > p { max-width: 56ch; margin: 10px 0; font-size: 16px; }
-.shell-settings section > .word-left { display: flex; margin: 6px 0 0 calc(var(--gutter) * -1); }
-.shell-settings .settings-notice { font-weight: 600; }
-.choose:not(.is-disabled) { cursor: pointer; }
-.choose.is-disabled { opacity: 0.45; }
-.choose.word:focus-within .word-line { box-shadow: 0 5px 0 currentColor; }
-.choose.btn:focus-within { outline: 3px solid var(--road); outline-offset: -7px; }
-.settings-sources { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; color: var(--muted); }
-.settings-sources a { color: var(--ink); text-underline-offset: 3px; }
+/* Settings: a card for each thing to do, the account's among them, then who
+   made the map and the lists. */
+.settings .card { display: grid; gap: 12px; margin-top: 14px; padding: 18px; }
+.settings .card h2 { font-size: 18px; }
+.settings .card p { color: var(--muted); overflow-wrap: anywhere; }
+.settings .card .error-line { color: var(--saved); }
+.settings .settings-delete { color: var(--saved); }
+.choose { position: relative; flex: 1 1 auto; }
+.choose.is-disabled { opacity: 0.45; cursor: not-allowed; }
+.choose:focus-within { outline: 3px solid var(--green); outline-offset: 2px; }
+.settings-sources { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }

@@ -7,9 +7,8 @@ import React, { useEffect, useMemo } from "react";
 import { useApp } from "../app/AppContext";
 import useHashTarget from "../app/useHashTarget";
 import { placeForOuting } from "../city/cityPlaces";
-import SidePage, { PlacesMap } from "../album/SidePage";
 import { usesMiles } from "../map/homeText.js";
-import { Button } from "../ui";
+import { Button, Icon, PageHead } from "../ui";
 import PileRow from "../pile/PileRow";
 import usePileFlow from "../pile/usePileFlow";
 import useHere from "../tonight/useHere";
@@ -33,11 +32,11 @@ export default function PilePage() {
 
   const placeOf = (save) => (save.place ? placeForOuting(save, places, placeById) || save.place : null);
   const groups = useMemo(() => groupPile(saves, { today, near: position, placeOf }), [saves, today, position, places]);
-  const spots = useMemo(() => saves.map(placeOf).filter(Boolean), [saves, places]), miles = usesMiles(city, album.index);
-  const part = (name, list, className = "") => list.length > 0 && (
-    <section className={`part ${className}`} aria-label={name}>
-      <h2 className="t-caps">{name}</h2>
-      <ul className="pile-list">
+  const miles = usesMiles(city, album.index);
+  const part = (name, list, className) => list.length > 0 && (
+    <section className={className} aria-label={name}>
+      <h2 className="group-title">{name}</h2>
+      <ul className="rows">
         {list.map((save) => (
           <PileRow key={save.id} save={save} place={placeOf(save)} near={position} miles={miles} today={today} now={now} canEdit={canEdit}
             onOpen={() => (save.place ? openPlace(placeOf(save)) : sheets.open({ type: "save", id: save.id }))} onFind={() => sheets.open({ type: "save", id: save.id, finding: true })} />
@@ -46,15 +45,19 @@ export default function PilePage() {
     </section>
   );
 
+  const add = <Button className={ready && !saves.length ? "" : "wide"} disabled={!canEdit} onClick={() => sheets.open({ type: "add" })}><Icon name="plus" size={18} />Save a place</Button>;
+
   return (
-    <SidePage title="Saved" empty={ready && !saves.length} map={<PlacesMap places={spots} state="saved" />}>
-      <Button disabled={!canEdit} onClick={() => sheets.open({ type: "add" })}>Save a place</Button>
-      {ready && saves.length === 0 && <p className="empty-line">Save a place from the map, or paste a link or a name here.</p>}
+    <>
+      <PageHead title="Saved" />
+      {ready && !saves.length
+        ? <div className="empty"><p>Keep the places you want to go. Press Save on any place, or paste a link or a name here.</p>{add}</div>
+        : add}
       {part("Soon", groups.soon)}
       {part(groups.byDistance ? "Nearest first" : "Newest first", groups.placed)}
       {part("No place yet", groups.unplaced)}
       {part("Past", groups.past, "pile-past")}
       {sheets.element}
-    </SidePage>
+    </>
   );
 }

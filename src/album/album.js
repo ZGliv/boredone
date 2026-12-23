@@ -4,6 +4,7 @@
 // In code the list is an "album" and its places "stamps", older names.
 import { distanceM, matchVisits, normalizeName, sameVenue, venueKey } from "../cityBoard.js";
 import { normalizeKind, venueGroup } from "../venues.js";
+import { commonsPhoto } from "../city/placePhotos.js";
 import { SETS, setOf } from "./kinds.js";
 
 const km = (a, b) => distanceM(a, b) / 1000;
@@ -42,10 +43,12 @@ const wikiUrl = (site, title) => `https://en.${site}.org/wiki/${encodeURICompone
 // A district the map names only in the script used there is left out: the app is
 // in English, and a heading nobody can read says nothing.
 const LATIN = /\p{Script=Latin}/u;
+// So is a numbered block ("Barangay 12"), which is no name for a part of town.
+const BLOCK = /^(Tổ dân phố|Khu phố|(Poblacion )?Barangay|Poblacion|Purok) [\dⅠ-Ⅻ]+(-\w)?$/i;
 const stampPlace = (album, stamp) => ({
   id: `al:${album.id}:${stamp.i}`, name: stamp.n, category: stamp.k, kind: stamp.k, set: setOf(stamp.k),
   lat: stamp.lat, lng: stamp.lng, address: stamp.a || "", website: stamp.u || "", line: stamp.t || "", weight: stamp.s || 5,
-  ...("o" in stamp ? { outline: stamp.o } : {}), district: LATIN.test(stamp.h || "") ? stamp.h : "",
+  ...(stamp.p && { mapPhoto: commonsPhoto(stamp.p) }), district: LATIN.test(stamp.h || "") && !BLOCK.test(stamp.h) ? stamp.h : "",
   // A Wikipedia list credits each place's own article; a guide list its guide.
   ...(album.source === "wikipedia" ? { source: "Wikipedia", sourceUrl: wikiUrl("wikipedia", stamp.w || stamp.n) } : { source: "Wikivoyage", sourceUrl: wikiUrl("wikivoyage", album.guide) }),
 });
@@ -186,5 +189,5 @@ export function albumView(stamps) {
   const center = { lat: middle(stamps.map((s) => s.lat)), lng: middle(stamps.map((s) => s.lng)) };
   const reach = Math.max(0.5, stamps.map((s) => km(center, s)).sort((a, b) => a - b)[Math.floor(stamps.length * 0.6)]);
   const zoom = Math.log2((78271.5 * Math.cos((center.lat * Math.PI) / 180) * 165) / (reach * 1000));
-  return { center, zoom: Math.min(14, Math.max(11, zoom)) };
+  return { center, zoom: Math.min(14, Math.max(9, zoom)) };
 }

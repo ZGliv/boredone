@@ -1,7 +1,0 @@
-/* The plan form: its lines run off the right edge, its slab fills the foot. */
-.plan-sheet fieldset { margin: 0 calc(var(--gutter) * -1) 0 0; padding: 0; border: 0; min-width: 0; }
-.plan-sheet .with-line { padding-right: var(--gutter); border-bottom: 2px solid var(--ink); }
-.plan-sheet textarea { min-height: 72px; }
-.plan-sheet fieldset > .word { margin: 4px 0 18px calc(var(--gutter) * -1); }
-.plan-sheet .btn { margin-top: 18px; }
-@media (min-width: 900px) { .plan-sheet .btn { margin-bottom: 0; } }

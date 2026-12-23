@@ -4,8 +4,7 @@ import { SETS } from "./kinds.js";
 // A city's list in parts you could do in an afternoon: its places by the
 // district the map names, small districts joined to the nearest one. A part
 // is named after its biggest districts: "Downtown", "Downtown and Gateway",
-// "Shadyside and nearby" (then `lead` is "Shadyside", for setting the rest
-// small). Lists without district names go by kind.
+// "Shadyside and nearby". Lists without district names go by kind.
 //   from: {lat, lng} the parts are ordered by distance to, nearest first
 const middle = (list) => ({ lat: list.reduce((n, p) => n + p.lat, 0) / list.length, lng: list.reduce((n, p) => n + p.lng, 0) / list.length });
 // In Japan the map names city blocks, "Roppongi 6" or "Chuo 1-chome": the
@@ -42,7 +41,7 @@ export function districts(places, from, { least = 4, reach = 3000 } = {}) {
   const far = groups.filter((g) => !g.names.size || g.places.length < 2), near = groups.filter((g) => !far.includes(g));
   const parts = near.map((g) => {
     const names = [...g.names].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
-    return { name: names.length < 3 ? names.join(" and ") : `${names[0]} and nearby`, ...(names.length > 2 && { lead: names[0] }), places: g.places };
+    return { name: names.length < 3 ? names.join(" and ") : `${names[0]} and nearby`, places: g.places };
   }).sort((a, b) => distanceM(from, middle(a.places)) - distanceM(from, middle(b.places)));
   if (far.length) parts.push({ name: parts.length ? "Further out" : "", places: far.flatMap((g) => g.places) });
   return parts.map((part) => ({ ...part, places: [...part.places].sort((a, b) => a.number - b.number) }));

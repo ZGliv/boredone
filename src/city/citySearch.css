@@ -1,21 +1,15 @@
-/* The city panel: a sheet grown to the whole screen, or the whole left side. */
-.sheet.city-panel { height: 100dvh; max-height: none; padding-top: var(--safe-top); border-top: 0; }
-.city-panel .sheet-head { min-height: 58px; padding: 0; }
-.city-panel .sheet-close { top: calc(var(--safe-top) + 4px); }
-.city-panel .sheet-body { padding-bottom: 40px; }
-.city-field { display: block; width: calc(100% + var(--gutter) * 2); height: 60px; margin: 0 calc(var(--gutter) * -1); padding: 8px var(--gutter) 4px; border: 0; border-bottom: 6px solid var(--ink); border-radius: 0; background: none; color: var(--ink); font: 800 38px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; -webkit-appearance: none; appearance: none; }
-.city-field::placeholder { color: var(--muted); opacity: 0.75; }
+/* The city panel. It keeps one height, so it stands still while you type. */
+.city-panel { height: 100dvh; }
+.city-panel .sheet-body { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.city-search { position: relative; }
+.city-search .icon { position: absolute; top: 14px; left: 14px; color: var(--muted); pointer-events: none; }
+.city-search .city-field { padding-left: 44px; }
 .city-field::-webkit-search-cancel-button { display: none; }
-.city-field:focus-visible { outline: none; box-shadow: 0 3px 0 var(--ink); }
-.city-panel section { margin-top: 26px; }
-.city-panel h2 { margin-bottom: 4px; }
-.city-panel .row-trail { white-space: nowrap; }
-.city-been { display: flex; gap: 5px; height: 26px; margin-top: 3px; overflow: hidden; }
-.city-note { margin: 14px 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
-.city-note button { display: block; min-height: 48px; padding: 0; border: 0; background: none; color: var(--ink); font: 800 21px/1 var(--font-display); letter-spacing: 0.035em; text-transform: uppercase; text-decoration: underline 3px; text-underline-offset: 6px; cursor: pointer; }
-.city-panel .sheet-body .btn.city-show { position: static; margin-bottom: 0; }
-.city-edge { margin-left: calc(var(--gutter) * -1); }
-.city-more { margin: 14px 0 6px; }
-.city-photo { margin: 26px calc(var(--gutter) * -1) 0; }
-.city-photo img { width: 100%; height: 190px; object-fit: cover; }
-.city-photo figcaption { padding: 8px var(--gutter) 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.city-error { display: grid; justify-items: start; gap: 10px; }
+.city-found { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.city-panel .group-title { margin-bottom: 2px; }
+.city-panel .row-trail { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.city-panel .row-trail .icon { color: var(--green); }
+.city-none { padding: 10px 0; color: var(--muted); }
+.city-map { display: grid; gap: 16px; }
+.city-photo .photo-frame { height: 160px; }

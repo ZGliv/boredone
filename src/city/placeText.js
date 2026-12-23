@@ -1,6 +1,6 @@
 // Short factual text about places and saves. Pure.
 import { normalizeKind } from "../venues.js";
-import { ELSEWHERE } from "../cityBoard.js";
+import { ELSEWHERE, normalizeName } from "../cityBoard.js";
 
 const KIND_WORDS = { books: "Bookshop", ice_cream: "Ice cream", biergarten: "Beer garden", amusement_arcade: "Arcade", escape_game: "Escape room", theatre: "Theater", worship: "Place of worship" };
 // "Coffee shop", "Music venue"; "" when the category is empty.
@@ -12,10 +12,11 @@ export function kindLabel(category = "") {
   return words[0].toUpperCase() + words.slice(1);
 }
 // "Bar in Polish Hill"; "Bar near Baixa" when all that is known is the nearest
-// district name on the map; or just "Bar".
+// district name on the map; or just "Bar", also when that district is the place
+// itself.
 export function placeLine(place) {
   const kind = kindLabel(place?.category);
-  const hood = (place?.neighborhood !== ELSEWHERE && place?.neighborhood) || "", near = hood || place?.district || "";
+  const hood = (place?.neighborhood !== ELSEWHERE && place?.neighborhood) || "", area = hood || place?.district || "", near = area && normalizeName(area) === normalizeName(place?.name || "") ? "" : area;
   return kind && near ? `${kind} ${hood ? "in" : "near"} ${near}` : kind || near;
 }
 // The street in an address, to stand under "Directions": "800 Vinial Street",

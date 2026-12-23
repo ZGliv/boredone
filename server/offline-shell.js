@@ -109,7 +109,7 @@ self.addEventListener('fetch', event => {
         const write=remotePhotoWrite.then(async()=>{
           const bytes=await copy.arrayBuffer();if(bytes.byteLength>2000000)return;
           await cache.put(event.request,new Response(bytes,{status:200,headers:response.headers}));
-          const keys=await cache.keys();for(const key of keys.slice(0,Math.max(0,keys.length-48)))await cache.delete(key);
+          const keys=await cache.keys();for(const key of keys.slice(0,Math.max(0,keys.length-300)))await cache.delete(key);
         }).catch(()=>{});
         remotePhotoWrite=write;await write;
       }

@@ -1,5 +1,2 @@
-// Self-hosted type, bundled and cached by the service worker.
-// Display: Big Shoulders Display (titles, numerals). Text: Instrument Sans.
-import "@fontsource/big-shoulders-display/700";
-import "@fontsource/big-shoulders-display/800";
+// Self-hosted type for devices without Avenir Next, cached by the service worker.
 import "@fontsource-variable/instrument-sans/wght";

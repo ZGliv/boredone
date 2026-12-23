@@ -1,7 +1,7 @@
 import React from "react";
 
-// One line in a list: an optional lead (a <Shape>), a name, a detail line, and
-// a trailing fact. Becomes a button when given onClick.
+// One line in a list: an optional lead (a <PlaceThumb>), a name, a detail
+// line, and a trailing fact. Becomes a button when given onClick.
 export default function Row({ lead, title, detail, trail, onClick, className = "", children, ...rest }) {
   const body = (
     <>

@@ -14,10 +14,11 @@ import PlacePage from "../place/PlacePage";
 import Went from "../went/Went";
 import JournalPage from "../pages/JournalPage";
 import SettingsPage from "../pages/SettingsPage";
-import { ConfirmProvider, ToastProvider, Word, useConfirm, useToast } from "../ui";
+import { Button, ConfirmProvider, Icon, ToastProvider, useConfirm, useToast } from "../ui";
 import { leaveSteps } from "../ui/useBackStep.js";
 import { AppContext } from "./AppContext";
 import ImportDialog from "./ImportDialog";
+import Panel, { forgetScroll } from "./Panel";
 import { guestStore } from "./guestStore";
 import { hashTarget, pageFromHash, targetHash } from "./routes";
 import { sortMemories, sortPlans } from "./outings";
@@ -26,7 +27,8 @@ import useOutingActions from "./useOutingActions";
 import useBackup from "./useBackup";
 import "./shell.css";
 
-const PAGES = { map: MapPage, list: ListPage, you: YouPage, pile: PilePage, journal: JournalPage, settings: SettingsPage };
+// The map is always there; these open over it.
+const PAGES = { list: ListPage, you: YouPage, pile: PilePage, journal: JournalPage, settings: SettingsPage };
 const NAMES = { map: "Map", list: "List", you: "You", pile: "Saved", journal: "Journal", settings: "Settings" };
 
 // A page that breaks says so and offers a way on, instead of a blank screen.
@@ -39,7 +41,7 @@ class Boundary extends Component {
       <div className="broken" role="alert">
         <h1 className="page-title" tabIndex={-1}>This page stopped working</h1>
         <p>Your visits and saved places are not touched.</p>
-        <Word side="left" onClick={() => location.reload()}>Load it again</Word>
+        <Button onClick={() => location.reload()}>Load it again</Button>
       </div>
     );
   }
@@ -61,7 +63,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   useEffect(() => watchRanks(() => setRanks(readRanks())), []);
   const [page, setPage] = useState(pageFromHash);
   const [editor, setEditor] = useState(null);
-  // News is about what came before: it would lie over the form's own slab.
+  // News is about what came before the form.
   useEffect(() => { if (editor) toast(null); }, [editor]);
   useEffect(() => {
     const sync = () => {
@@ -76,26 +78,31 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   // or in place of this one (instead), adds nothing for Back to step through.
   const navigate = useCallback((next, instead = false) => leaveSteps(() => {
     const to = pageFromHash(`#${next}`);
+    forgetScroll(to);
     if (instead || pageFromHash() === to) { history.replaceState(null, "", `#${next}`); window.dispatchEvent(new Event("hashchange")); }
     else location.hash = next;
     setPage(to);
-    window.scrollTo(0, 0);
   }), []);
+  const [choosing, setChoosing] = useState(false);
   // A place's page opens over the page you were on, which stays as it was. Its
   // step in the history says which that is (over); a link straight to it has none.
   const [placeId, setPlaceId] = useState(() => (pageFromHash() === "place" ? hashTarget() : "")), opened = useRef(null);
   const under = useRef(page === "place" ? history.state?.over || "map" : page);
   if (page !== "place") under.current = page;
-  const openPlace = useCallback((place) => leaveSteps(() => { opened.current = place; history.pushState({ over: under.current }, "", `#${targetHash("place", place.id)}`); setPlaceId(place.id); setPage("place"); }), []);
+  const openPlace = useCallback((place) => leaveSteps(() => { opened.current = place;
+    // One place after another takes the first one's step in the history.
+    history[pageFromHash() === "place" ? "replaceState" : "pushState"]({ over: under.current }, "", `#${targetHash("place", place.id)}`); setPlaceId(place.id); setPage("place"); }), []);
   const closePlace = useCallback(() => leaveSteps(() => { if (history.state?.over) history.back(); else navigate(under.current, true); }), [navigate]);
+  // Another city: the last one's place goes with it.
+  const cityWas = useRef(city.cityId);
+  useEffect(() => { if (cityWas.current === city.cityId) return; cityWas.current = city.cityId; if (page === "place") closePlace(); }, [city.cityId]);
   // One you saved or went to elsewhere is not among the open city's places.
   const openPlaceRecord = placeId ? album.placeById.get(placeId) || (opened.current?.id === placeId ? opened.current : null) || outings.find((o) => o.place?.id === placeId)?.place || null : null;
   // After a new visit: the map, on the place, now green, and the new count.
   const visited = (outing) => {
     const effect = stampEffect(album.stamps, journal.libraryRef.current.outings, outing);
     const id = effect?.stamp.id || outing.place.id, onMap = album.placeById.has(id);
-    // The map adds this to the place it opens on. With none to open on, it names its own.
-    toast(effect ? `${effect.done} of ${effect.total} in ${album.name}` : onMap ? "In your journal" : `${outing.place.name} is in your journal`, { adds: onMap, ms: 6000 });
+    toast(effect ? `${effect.done} of ${effect.total} in ${album.name}` : onMap ? "In your journal" : `${outing.place.name} is in your journal`, { ms: 6000 });
     navigate(onMap ? targetHash("map", id) : "map");
   };
   const actions = useOutingActions({ journal, account, setEditor, toast, confirm, visited });
@@ -105,7 +112,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   const plans = useMemo(() => sortPlans(outings), [outings]);
   const done = useMemo(() => sortMemories(outings), [outings]);
   const value = {
-    page, navigate, openPlace,
+    page, navigate, openPlace, openPlaceRecord: page === "place" ? openPlaceRecord : null, choosing, setChoosing,
     cities: city.cities, cityId: city.cityId, setCityId: city.setCityId, city: city.city,
     cityStatus: city.status, cityError: city.error, retryCity: city.retry,
     searchArea:city.searchArea,areaStatus:city.areaStatus,areaMessage:city.areaMessage,photoStatus:city.photoStatus,retryPhotos:city.retryPhotos,
@@ -124,7 +131,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    const timer = setTimeout(() => { if (document.activeElement === document.body) document.getElementById("main")?.focus({ preventScroll: true }); });
+    const timer = setTimeout(() => { if (document.activeElement === document.body) [...document.querySelectorAll(".stage, .panel:not([inert])")].at(-1)?.focus({ preventScroll: true }); });
     return () => clearTimeout(timer);
   }, [page]);
   // How far down the error bar reaches, so nothing starts under it (shell.css).
@@ -137,7 +144,12 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   }, []);
   return (
     <AppContext.Provider value={value}>
-      <div ref={shell} className={`shell shell-${under.current}`}>
+      <div ref={shell} className="shell">
+        <header className="top">
+          <button type="button" className="brand" aria-label="Boredone, back to the map" onClick={() => navigate("map")}>boredone</button>
+          <button type="button" className="top-btn top-saved" aria-current={page === "pile" ? "page" : undefined} onClick={() => navigate("pile")}><Icon name="bookmark" size={18} />Saved</button>
+          <button type="button" className="top-btn top-you" aria-label="You" title="You" aria-current={page === "you" ? "page" : undefined} onClick={() => navigate("you")}><Icon name="person" size={20} /></button>
+        </header>
         {(accountError || storageError) && (
           <div ref={bar} className="shell-alert" role="alert">
             <span>{accountError || (page === "settings" ? storageError.replace(/ Open Settings[^.]*\./, "") : storageError)}</span>
@@ -145,8 +157,9 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
             {storageError && <button type="button" onClick={() => { setStorageError(""); load(); }}>Reload</button>}
           </div>
         )}
-        <main className="page" id="main" tabIndex={-1} aria-label={name} inert={overlaid ? "" : undefined}><Boundary key={under.current}><Page /></Boundary></main>
-        {overlaid && <Boundary key={placeId}><PlacePage place={openPlaceRecord} back={name} loading={!ready || album.status === "loading" || city.status === "loading"} onClose={closePlace} /></Boundary>}
+        <main className="stage" tabIndex={-1} aria-label="Map"><Boundary><MapPage /></Boundary></main>
+        {Page && <Panel key={under.current} keep={`${under.current}:${city.cityId}`} className={`page-${under.current}`} label={name} inert={overlaid ? "" : undefined} onClose={() => navigate("map")}><Boundary><Page /></Boundary></Panel>}
+        {overlaid && <Boundary key={placeId}><PlacePage place={openPlaceRecord} back={Page && name} loading={!ready || album.status === "loading" || city.status === "loading"} onClose={closePlace} /></Boundary>}
       </div>
       {editor && (() => {
         const Screen = editor.outing.status === "visited" ? Went : Editor;

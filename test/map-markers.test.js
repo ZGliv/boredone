@@ -3,11 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {markerTone, markerTier, markerRanks, placeFeatures, badgeName, parseBadgeName, photoName, parsePhotoName, photoCell, districtFeatures} from '../src/map/markers.js';
 import {ICONS} from '../src/ui/icons.js';
-import * as markers from '../src/map/markers.js';
 
 const place = (id, category = 'restaurant', extra = {}) => ({id, name: id, lat: 40.44, lng: -80, category, ...extra});
 
-test('tone: gold for done, blue for saved and planned, neutral otherwise', () => {
+test('tone: green for done, rust for saved and planned, neutral otherwise', () => {
   assert.equal(markerTone('done'), 'done');
   assert.equal(markerTone('saved'), 'saved');
   assert.equal(markerTone('planned'), 'saved');
@@ -91,27 +90,4 @@ test('district names: one per neighbourhood with enough places, at its median, b
   const pack = JSON.parse(readFileSync(new URL('../data/city-packs/pittsburgh.json', import.meta.url), 'utf8'));
   const real = districtFeatures(pack.places).features.map(f => f.properties.name);
   assert.ok(real.length >= 20 && real.includes('Strip District'), `${real.length} districts`);
-});
-
-test('label image names round-trip, ids with colons included, and reject anything else', () => {
-  const {labelName, parseLabelName} = markers;
-  assert.deepEqual(parseLabelName(labelName('ofm-1', 'done')), {id: 'ofm-1', tone: 'done', photo: false, selected: false});
-  assert.deepEqual(parseLabelName(labelName('a:b:c', 'saved', {photo: true})), {id: 'a:b:c', tone: 'saved', photo: true, selected: false});
-  assert.deepEqual(parseLabelName(labelName('x', 'none', {photo: true, selected: true})), {id: 'x', tone: 'none', photo: true, selected: true});
-  assert.equal(labelName('x', 'none', {selected: true}), 'slabel:x:none');
-  for (const bad of ['label:x:red', 'label::none', 'badge:coffee:done', 'photo:3:none', 'remote:abc:none', 'label']) assert.equal(parseLabelName(bad), null, bad);
-  assert.equal(parseBadgeName(labelName('coffee', 'done')), null, 'a label name is not a badge name');
-});
-
-test('fitText keeps a name that fits, else cuts it with an ellipsis, at a word when that keeps most of it', () => {
-  const {fitText} = markers;
-  const measure = (text) => text.length * 10; // 10 px a character
-  assert.equal(fitText('San Lorenzo', 200, measure), 'San Lorenzo');
-  assert.equal(fitText('  Two   spaces ', 200, measure), 'Two spaces');
-  const cut = fitText('The Parlor Dim Sum House', 120, measure);
-  assert.ok(measure(cut) <= 120, cut);
-  assert.equal(cut, 'The Parlor…');
-  assert.equal(fitText('Supercalifragilistic', 80, measure), 'Superca…', 'one long word is cut mid-word');
-  assert.equal(fitText('Bar, Grill', 60, measure), 'Bar…', 'no stray punctuation before the ellipsis');
-  assert.equal(fitText('', 80, measure), '');
 });

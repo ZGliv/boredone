@@ -18,11 +18,6 @@ export function rankGroup(place) {
   return ["food", "drinks", "coffee"].includes(venueGroup(kind)) || ["eat", "drink"].includes(setOf(kind)) ? "food" : "go";
 }
 
-export function ordinal(n) {
-  const tens = n % 100, ones = n % 10;
-  return `${n}${tens > 10 && tens < 14 ? "th" : ones === 1 ? "st" : ones === 2 ? "nd" : ones === 3 ? "rd" : "th"}`;
-}
-
 // Two visits to one place: the same record, or the same name in the same
 // town. Two towns may each have a Chinatown.
 const nameOf = (o) => o.place.name.trim().toLowerCase(), located = (o) => Number.isFinite(o.place.lat) && Number.isFinite(o.place.lng);

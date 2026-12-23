@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { sheetDragAction } from "../sheetGesture.js";
+import IconButton from "./IconButton.jsx";
 import useBackStep from "./useBackStep.js";
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -8,16 +9,15 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
 // confirm over a sheet closes alone.
 const open = [];
 
-// A slab over the foot of the screen. Goes away with its word "Close", Escape,
-// Back, a press outside it, or a swipe down on its top edge.
+// A sheet from the foot of the screen, or on a wide one a card at its left.
+// Goes away with its X, Escape, Back, a press outside it, or a swipe down.
 // Focus is trapped and returns to the opener on close.
 // Render it only while open: {place && <Sheet onClose={...}>}.
 // children may be a function of close, for buttons that end the sheet.
 // Mark the field to focus on open with data-autofocus (not autoFocus: React
 // focuses that before the sheet can see who opened it).
-// plain: no "Close", for a question whose answers are its ways out.
-// at: a style for where it stands (Confirm).
-export default function Sheet({ title, label, onClose, canDismiss = true, plain = false, at, className = "", children }) {
+// plain: no X, for a question whose answers are its ways out.
+export default function Sheet({ title, label, onClose, canDismiss = true, plain = false, className = "", children }) {
   const sheet = useRef(null), drag = useRef(null);
   // Read during the first render, before any child takes focus.
   const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
@@ -78,7 +78,7 @@ export default function Sheet({ title, label, onClose, canDismiss = true, plain 
     else setOffset(0);
   }
 
-  const style = !leaving && offset ? { ...at, transform: `translateY(${offset}px)`, transition: "none" } : at;
+  const style = !leaving && offset ? { transform: `translateY(${offset}px)`, transition: "none" } : undefined;
   return createPortal(
     <div className={`sheet-layer${leaving ? " sheet-leaving" : ""}`}>
       <div className="sheet-scrim" onClick={close} />
@@ -88,7 +88,7 @@ export default function Sheet({ title, label, onClose, canDismiss = true, plain 
           {title && <h2 id={titleId} className="sheet-title">{title}</h2>}
         </header>
         <div className="sheet-body">{typeof children === "function" ? children(close) : children}</div>
-        {!plain && <button type="button" className="sheet-close" onClick={close}><span>Close</span></button>}
+        {!plain && <IconButton icon="close" label="Close" className="sheet-close" onClick={close} />}
       </section>
     </div>,
     document.body,

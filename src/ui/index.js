@@ -1,12 +1,12 @@
 // Shared primitives. Screens import from "../ui"; only kindIcon knows about places.
 export { default as Icon } from "./Icon.jsx";
+export { default as IconButton } from "./IconButton.jsx";
 export { default as Button } from "./Button.jsx";
 export { default as PageHead } from "./PageHead.jsx";
-export { default as Word } from "./Word.jsx";
 export { default as Choice } from "./Choice.jsx";
 export { default as Row } from "./Row.jsx";
 export { default as SegmentedControl } from "./SegmentedControl.jsx";
 export { default as Sheet } from "./Sheet.jsx";
-export { ToastProvider, useToast, useToastHere } from "./Toast.jsx";
+export { ToastProvider, useToast } from "./Toast.jsx";
 export { ConfirmProvider, useConfirm } from "./Confirm.jsx";
 export { kindIcon } from "./icons.js";

@@ -323,8 +323,8 @@ export async function downloadCity(city, { signal, fetcher = fetch, center = cit
   if (!validCity(city)) throw new Error('Choose a city from the search results.');
   const params = new URLSearchParams({ lat: center.lat, lng: center.lng, radius: radiusFor({center}), category: 'all' });
   const response = await fetcher(`/api/offline-area?${params}`, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(26000)]) : AbortSignal.timeout(26000) });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Places could not be downloaded. Try again.');
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) throw new Error(result?.error || 'Places could not be downloaded. Try again.');
   const guide = validateGuide({ ...city, slug: city.id, shortName: city.name, city: city.name, nearby: true, radiusKm: GUIDE_RADIUS / 1000,
     center: city.center, areas:[{center:result.center,radius:result.radius||radiusFor({center}),fetchedAt:result.fetchedAt}], release: `openfreemap-${result.datasetVersion}`, builtAt: result.fetchedAt,
     sourceUpdatedAt: result.sourceUpdatedAt, source: result.attribution, imagesAt:null,

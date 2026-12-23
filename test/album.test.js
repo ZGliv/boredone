@@ -8,7 +8,6 @@ import { ALBUM_KINDS, SETS, setOf } from "../src/album/kinds.js";
 import { placeStates } from "../src/city/cityPlaces.js";
 import { validateOuting } from "../src/model.js";
 import { VENUE_KINDS } from "../src/venues.js";
-import { area, unpackOutline } from "../src/shapes/outline.js";
 import { ICONS, kindIcon } from "../src/ui/icons.js";
 
 const at = (n) => ({ lat: 40.44 + n * 0.01, lng: -80 });
@@ -135,12 +134,6 @@ test("the next stamp weighs fame, distance and saves, says why, and never repeat
   assert.equal(nextStamps(stamps, states, { skip: ["al:town:p2", "al:town:p30"] }).length, 0);
   const lovedOne = visit("x", { id: "x", name: "Point State Park", category: "bar", ...at(3) });
   assert.equal(nextStamps(stamps.filter((s) => s.set === "drink"), new Map(), { liked: likedSets([lovedOne]) })[0].why, "Because you loved Point State Park");
-});
-
-test("a glasshouse is not drawn as the park around it", () => {
-  const { places, spares } = JSON.parse(readFileSync(new URL("../public/albums/pittsburgh.json", import.meta.url)));
-  const all = [...places, ...spares], shape = (name) => unpackOutline(all.find((p) => p.n === name).o)[0], size = (ring) => Math.abs(area(ring));
-  assert.ok(size(shape("Phipps Conservatory")) < size(shape("Schenley Park")) / 20);
 });
 
 test("rankings keep food apart from sights, follow a changed verdict and forget deleted visits", () => {
