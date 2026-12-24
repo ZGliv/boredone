@@ -117,6 +117,11 @@ test("a part of town to finish has a name, three places or more, and is the same
   assert.equal(districts(TOWN.map((p) => ({ ...p, district: "Old Town", lat: 40.44 })), TOWN[0])[0].area, false, "all of the list is the city");
   const long = (name) => districts(TOWN.map((p) => ({ ...p, district: name[+(p.number > 6)], lat: 40.44 })), TOWN[0])[0].short;
   assert.equal(long(["Lawrenceville", "Lawrenceville"]), "Lawrenceville");
+  // Named after its biggest, with two others joined to it.
+  const joined = (name) => districts(TOWN.map((p, i) => ({ ...p, district: i < 5 ? name : i < 13 ? "Elsewhere" : `Bit ${i}`, lat: (i < 5 || i > 12 ? 40.44 : 40.48) + i * 0.0001 })), TOWN[0])[0];
+  assert.deepEqual([joined("7th Arrondissement").name, joined("7th Arrondissement").short], ["7th Arrondissement and nearby", "7th Arrondissement"]);
+  assert.deepEqual([joined("Strip District").short, joined("Samphanthawong").short], ["Strip District and nearby", "Samphanthawong"], "a long word leaves no room for the rest");
+  assert.deepEqual(["Centro Storico Nord e Est", "Centro Storico Sud e Est"].map((name) => joined(name).short), ["Centro Storico Nord e Est", "Centro Storico Sud e Est"], "a name that fits is never cut");
   assert.equal(long(["Charlottenburg-Wilmersdorf-Nord", "Charlottenburg-Wilmersdorf-Nord"]), "Charlottenburg-Wilmersdorf…");
   assert.equal(long(["Historischer Ortskern - Centro Storico", "Historischer Ortskern - Centro Storico"]), "Historischer Ortskern…");
   assert.equal(districts(TOWN, TOWN[0], { city: "Old Town" })[0].area, false, "the city's own name is the whole list's");

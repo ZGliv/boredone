@@ -17,7 +17,8 @@ const inJapan = (p) => p.lat > 24 && p.lat < 46 && p.lng > 122 && p.lng < 146;
 const nameOf = (p) => (inJapan(p) ? p.district.replace(/ \d+(-ch[oō]me)?$/, "") : p.district);
 const ROOM = 28;
 const cut = (name) => { const at = name.lastIndexOf(" ", ROOM - 1); return `${name.slice(0, at > 8 ? at : ROOM - 1).replace(/[\s,;:.(–-]+$/, "")}…`; };
-const shortName = (name, first) => [name, `${first} and nearby`].find((n) => n.length <= ROOM) || cut(first);
+// On a narrow phone a long word and "and nearby" would take a line each.
+const shortName = (name, first) => [name, `${first} and nearby`, first].find((n) => n.length <= ROOM && !/\S{12,} and nearby$/.test(n)) || cut(first);
 // Best first: what the place is known for, then the ones there is a photo of.
 const bestFirst = (a, b) => (b.weight || 5) - (a.weight || 5) || !a.mapPhoto - !b.mapPhoto || a.number - b.number;
 export function districts(places, from, { least = 4, reach = 3000, city = "" } = {}) {
