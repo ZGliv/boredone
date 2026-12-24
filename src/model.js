@@ -41,8 +41,13 @@ export function validDate(value) {
   const d = new Date(value + "T12:00:00");
   return !isNaN(d) && localDate(d) === value;
 }
+// A visit must have a date, here and in the database. One you were at before
+// you kept count has this one, which is never shown: it reads "Some time ago".
+export const LONG_AGO = "1900-01-01", SOME_TIME = "Some time ago";
+export const isLongAgo = (value) => !!value && value.slice(0, 7) === LONG_AGO.slice(0, 7);
 export function displayDate(value) {
   if (!value) return "Whenever you feel like it";
+  if (isLongAgo(value)) return SOME_TIME;
   return new Date(value + "T12:00:00").toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
