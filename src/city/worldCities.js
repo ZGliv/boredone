@@ -6,7 +6,7 @@ import { validatePlace } from '../model.js';
 import { validPhoto } from './worldImagery.js';
 import { normalizeName, sameVenue } from '../cityBoard.js';
 import { albumRowFor } from '../album/album.js';
-import { venueGroup } from '../venues.js';
+import { venueGroup, withoutDocks } from '../venues.js';
 import { distance } from '../recommendations.js';
 
 const CITY_ID = /^(geonames-\d+|list-[\p{L}\d-]+)$/u;
@@ -36,18 +36,19 @@ export function cityFromRow(row) {
 }
 
 // A city from the index of written lists: [slug, name, region, country, lat,
-// lng, count, GeoNames id]. That id is the nearest town on record, so where two
-// lists share one (Songdo has Incheon's), or there is none, or it is known to be
-// some other town's (own = false), the city goes by its list's slug instead.
+// lng, count, GeoNames id, 1 when that id is another town's]. The id is the
+// nearest town on record, so where two lists share one (Songdo has Incheon's),
+// there is none, or the town is more than 8 km off (Jekyll Island has Saint
+// Simons'), the city goes by its list's slug instead.
 const sharedIds = new WeakMap();
-export function cityFromList(row, index, own = true) {
+export function cityFromList(row, index) {
   if (!sharedIds.has(index)) {
     const seen = new Set(), shared = new Set();
     for (const { 7: id } of index) if (seen.has(id)) shared.add(id); else seen.add(id);
     sharedIds.set(index, shared);
   }
   const city = cityFromRow([row[7] || '0', row[1], '', row[2], row[3], row[4], row[5]]);
-  return own && row[7] && !sharedIds.get(index).has(row[7]) ? city : { ...city, id: `list-${row[0]}` };
+  return row[7] && !row[8] && !sharedIds.get(index).has(row[7]) ? city : { ...city, id: `list-${row[0]}` };
 }
 
 // USPS Publication 28, Appendix B: https://pe.usps.com/text/pub28/28apb.htm
@@ -106,8 +107,7 @@ function listIndex(index,sources) {
   const entries=index.map(list=>{
     const [,name,region,country,lat,lng,,id]=list,town=towns.get(id);
     indexCountry(country);
-    // Before any directory is in, a list's town is taken to be its own.
-    return {list,town:town&&plain(town[1]),own:town?distance({lat,lng},{lat:town[5],lng:town[6]})<=8:!sources.length,row:[id,name,name,region,country,lat,lng,town?.[7]||0],
+    return {list,town:town&&plain(town[1]),row:[id,name,name,region,country,lat,lng,town?.[7]||0],
       names:[fold(name).split(/[\s,]+/).join(' '),plain(name)],haystack:fold([name,plain(name),region,country].join(' '))};
   });
   listIndexes.set(index,{of:sources.length,entries,towns:new Map(entries.map(entry=>[entry.list,entry.town]))});
@@ -173,7 +173,7 @@ export function searchCityDirectories(sources, query, limit = 12, index = null) 
   for(const entry of matches){
     if(cities.length>=limit)break;
     // A city is its list, or the town on record when it has none.
-    const list=ownList(entry,index)?.[0],city=preferredCity(entry.row,entry.list&&cityFromList(entry.list,index,entry.own));
+    const list=ownList(entry,index)?.[0],city=preferredCity(entry.row,entry.list&&cityFromList(entry.list,index));
     if(taken.has(city.id)||taken.has(list))continue;
     taken.add(city.id);if(list)taken.add(list);
     cities.push(city);
@@ -212,7 +212,7 @@ export function closeCities(sources, index, query, limit = 3) {
     if(entry.names.some(name=>name.length>3&&within(typed,name,Math.max(typed.length,name.length)>=8?2:1)))matches.push(entry);
   const listed=new Map(matches.map(entry=>[entry,index?ownList(entry,index):null])),cities=[],taken=new Set();
   for(const entry of matches.sort((a,b)=>!listed.get(a)-!listed.get(b)||(b.row[7]||0)-(a.row[7]||0)||(b.list?.[6]||0)-(a.list?.[6]||0))){
-    const list=listed.get(entry)?.[0],city=preferredCity(entry.row,entry.list&&cityFromList(entry.list,index,entry.own));
+    const list=listed.get(entry)?.[0],city=preferredCity(entry.row,entry.list&&cityFromList(entry.list,index));
     if(taken.has(city.id)||taken.has(list))continue;
     taken.add(city.id);if(list)taken.add(list);
     if(cities.push(city)===limit)break;
@@ -377,7 +377,8 @@ export async function downloadCity(city, { signal, fetcher = fetch, center = cit
     center: city.center, areas:[{center:result.center,radius:result.radius||radiusFor({center}),fetchedAt:result.fetchedAt}], release: `openfreemap-${result.datasetVersion}`, builtAt: result.fetchedAt,
     sourceUpdatedAt: result.sourceUpdatedAt, source: result.attribution, imagesAt:null, made:GUIDE_MADE,
     licences: ['Places: OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright)', 'Map places: OpenFreeMap / OpenMapTiles (https://openfreemap.org/)', 'Cities: GeoNames, CC BY 4.0 (https://www.geonames.org/)'],
-    places: result.places });
+    // Docks would fill the room for real places.
+    places: Array.isArray(result.places) ? withoutDocks(result.places) : result.places });
   if (!guide) throw new Error('The downloaded places could not be read. Try again.');
   return guide;
 }
