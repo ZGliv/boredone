@@ -237,7 +237,7 @@ test('the loop: save, resolve, decide, plan, visit, board, decide again', t => {
   // Nothing else outranks a save: the best non-save scores below the worst save.
   const rest = decideTonight({saves: pile, places: pack.places, events, outings: [], context, seed: 0, exclude: pile.map(s => `save:${s.id}`)});
   for (const pick of rest.picks) t.diagnostic(`5c-rest ${line(pick)}`);
-  assert.equal(rest.explain.wrapped, false);
+  assert.equal(rest.picks.length, 3);
   assert.ok(rest.picks.every(p => p.kind !== 'save'));
   assert.ok(Math.max(...rest.picks.map(p => p.score)) < Math.min(...first.picks.map(p => p.score)));
   for (const pick of rest.picks) assertBacked(pick, {saves: pile});

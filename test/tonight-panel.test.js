@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { saveFromPick, outingTypeOptions, eventsQuery, isoWithOffset, linkEvents, pickDay, pickView, planFor, planFromPick, saveForPlace, sessionDate, tonightContext, tonightEnd, tonightSaves } from "../src/tonight/tonightModel.js";
+import { inPlace, passedPick, planBack, planOff, planToAsk, saveFromPick, outingTypeOptions, eventsQuery, isoWithOffset, linkEvents, pickDay, pickView, planFor, planFromPick, poolKey, saveForPlace, sessionDate, tonightContext, tonightEnd, tonightSaves } from "../src/tonight/tonightModel.js";
+import { mergePlaces, nearbyAlbumPlaces } from "../src/album/album.js";
 import { decideTonight } from "../src/decide.js";
 import { makeSave } from "../src/saves.js";
 
@@ -81,6 +82,7 @@ test("an unplaced note is never one of tonight's three; a placed save is", () =>
   const view = views.find((v) => v.save?.id === placed.id);
   assert.equal(view.title, "Gooski's");
   assert.equal(view.reasons[0].tone, "blue");
+  assert.equal(view.beyond, false);
   assert.match(view.reasons[0].text, /^Saved/);
 });
 
@@ -207,4 +209,106 @@ test('outing choices expose only eligible families with actual counts, keeping E
     { value: 'all', label: 'Anything', count: 6 }, { value: 'food', label: 'Food', count: 3 },
     { value: 'outdoors', label: 'Outdoors', count: 2 }, { value: 'event', label: 'Events', count: 1 },
   ]);
+});
+
+test("the card's corner says it is planned or saved today, so no reason repeats it", () => {
+  const now = new Date(2026, 10, 13, 18, 0), plan = { ...makeSave({ place: cafe, now }), id: "p1", status: "planned", planDate: "2026-11-13", source: undefined };
+  const { picks } = decideTonight({ saves: [makeSave({ place: bar, now })], places: [bar, cafe], outings: [plan], context: tonightContext({ now }) });
+  assert.equal(picks.length, 2);
+  for (const pick of picks) assert.deepEqual(pickView(pick).reasons.map((r) => r.text), []);
+});
+
+test("Not tonight takes a plan off: back to Saved if it began there, else gone; Undo brings it back", () => {
+  const now = new Date(2026, 10, 13, 19, 0), save = makeSave({ text: "Sam said so", place: bar, now: new Date(2026, 10, 1) });
+  const fromSave = planFromPick({ id: `save:${save.id}`, kind: "save", save, place: bar }, { outings: [save], now });
+  const fresh = planFromPick({ id: "place:p-cafe", kind: "place", place: cafe }, { outings: [], now }), all = [fromSave, fresh];
+  const off = planOff(all, fromSave, now);
+  assert.equal(off.length, 2);
+  assert.equal(off[0].id, save.id); assert.equal(off[0].status, "saved"); assert.equal(off[0].planDate, ""); assert.deepEqual(off[0].source, save.source);
+  assert.deepEqual(planOff(all, fresh, now), [fromSave]);
+  assert.deepEqual(planOff([{ ...fresh, status: "visited" }], fresh, now).map((o) => o.status), ["visited"], "a visit made of it since is left alone");
+  assert.equal(planBack(fromSave, now).id, save.id);
+  const again = planBack(fresh, now);
+  assert.notEqual(again.id, fresh.id, "a deleted record cannot come back to the account under its id");
+  assert.equal(again.planDate, "2026-11-13"); assert.equal(again.place.id, cafe.id);
+});
+
+test("a pick passed by is known by its place, an event only by itself", () => {
+  assert.deepEqual(passedPick({ id: "save:1", place: bar }), { id: "save:1", place: { id: bar.id, name: bar.name, lat: bar.lat, lng: bar.lng } });
+  assert.deepEqual(passedPick({ id: "event:1", place: bar, event: { id: "1" } }), { id: "event:1", place: null });
+});
+
+test("the one that goes leaves its spot to the next", () => {
+  const list = (ids) => [...ids].map((id) => ({ id })), order = (rows) => rows.map((row) => row.id).join("");
+  assert.equal(order(inPlace(list("cbd"), ["a", "b", "c"])), "dbc");
+  assert.equal(order(inPlace(list("bc"), ["a", "b", "c"])), "bc");
+  assert.equal(order(inPlace(list("xyz"), ["a", "b", "c"])), "xyz");
+  assert.equal(order(inPlace(list("ab"), [])), "ab");
+});
+
+test("the map asks once about yesterday's plan here, and no other", () => {
+  const places = [bar, cafe], placeById = new Map(places.map((p) => [p.id, p]));
+  const plan = (id, place, planDate, status = "planned") => ({ id, place, planDate, status });
+  const outings = [plan("tonight", cafe, "2026-11-14"), plan("old", cafe, "2026-11-10"), plan("away", { ...bar, id: "x", name: "Elsewhere", lat: 10 }, "2026-11-13"), plan("last", bar, "2026-11-13")];
+  const ask = (now, asked) => planToAsk(outings, { now, asked, places, placeById });
+  assert.equal(ask(new Date(2026, 10, 14, 10, 0)).plan.id, "last");
+  assert.equal(ask(new Date(2026, 10, 14, 10, 0)).place.id, bar.id);
+  assert.equal(ask(new Date(2026, 10, 14, 1, 0)), null, "that night is not over");
+  assert.equal(ask(new Date(2026, 10, 14, 10, 0), ["last"]), null);
+  assert.equal(ask(new Date(2026, 10, 16, 10, 0)), null);
+});
+
+test("Not tonight is kept until 5 am, over a reload, and goes with Delete everything", async () => {
+  const kept = new Map();
+  let full = false;
+  globalThis.localStorage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => { if (full) throw new Error("full"); kept.set(key, value); }, removeItem: (key) => kept.delete(key) };
+  try {
+    const { readNight, writeNight, forgetNight } = await import("../src/tonight/night.js");
+    const none = { night: "2026-11-13", refused: [], asked: [] }, some = { ...none, refused: [{ id: "place:p-bar", place: null }] };
+    assert.deepEqual(readNight("2026-11-13"), none);
+    writeNight(some);
+    assert.deepEqual(readNight("2026-11-13"), some);
+    assert.deepEqual(readNight("2026-11-14").refused, []);
+    full = true; writeNight({ ...some, asked: ["x"] });
+    assert.deepEqual(readNight("2026-11-13").asked, ["x"], "storage full: it holds until the app closes");
+    forgetNight();
+    assert.deepEqual(readNight("2026-11-13"), none);
+    kept.set("boredone.tonight.v1", '{"night":"2026-11-13","refused":[null,{"id":4}],"asked":"no"}');
+    assert.deepEqual(readNight("2026-11-13"), none);
+  } finally { delete globalThis.localStorage; }
+});
+
+test("two events at one venue are two plans, and refusing one leaves the other and a plain plan alone", () => {
+  const now = new Date(2026, 10, 13, 18, 0), places = [bar], placeById = new Map([[bar.id, bar]]), known = { places, placeById };
+  const show = (id, title) => ({ id: `event:${id}`, kind: "event", place: bar, event: { id, title, start: "2026-11-13T21:00:00-05:00", venueName: bar.name, lat: bar.lat, lng: bar.lng } });
+  const early = show("e1", "Early show"), late = show("e2", "Late show");
+  const plan = planFromPick(early, { outings: [], now, ...known });
+  assert.equal(planFor(early, [plan], known).id, plan.id);
+  assert.equal(planFor(early, [{ ...plan, notes: "Early show\nwith Sam" }], known).id, plan.id, "a line of your own under it changes nothing");
+  assert.equal(planFor(late, [plan], known), null);
+  assert.equal(planFor({ place: bar }, [plan], known).id, plan.id, "the venue itself has a plan");
+  const second = planFromPick(late, { outings: [plan], now, ...known });
+  assert.notEqual(second.id, plan.id);
+  assert.equal(second.notes, "Late show");
+  // Planned before you knew of the show: not its plan, until you go to it.
+  const plain = { ...plan, id: "plain", notes: "", planDate: "2026-11-20" };
+  assert.equal(planFor(late, [plain], known), null);
+  const taken = planFromPick(late, { outings: [plain], now, ...known });
+  assert.deepEqual([taken.id, taken.planDate, taken.notes], ["plain", "2026-11-13", "Late show"]);
+});
+
+test("a visit since then answers for yesterday's plan", () => {
+  const places = [bar], placeById = new Map([[bar.id, bar]]), now = new Date(2026, 10, 14, 10, 0);
+  const plan = { id: "last", place: bar, planDate: "2026-11-13", status: "planned" }, visit = (visitDate) => ({ id: "v", place: bar, visitDate, status: "visited" });
+  assert.equal(planToAsk([plan, visit("2026-11-13")], { now, places, placeById }), null);
+  assert.equal(planToAsk([plan, visit("2026-10-01")], { now, places, placeById }).plan.id, "last");
+});
+
+test("saving or planning in a city without a written list leaves tonight's pool as it was", () => {
+  const guide = [bar, cafe, { ...bar, id: "p-park", name: "West End Overlook", category: "park", lat: 40.44 }].map((p) => ({ ...p, website: "https://example.com" }));
+  // As useAlbum.js makes them again whenever the journal changes.
+  const made = () => { const stamps = nearbyAlbumPlaces(guide, here, new Set()); return [mergePlaces(stamps, guide), new Set(stamps.map((s) => s.id))]; };
+  assert.notEqual(made()[0], made()[0]);
+  assert.equal(poolKey(...made()), poolKey(...made()));
+  assert.notEqual(poolKey(...made()), poolKey(made()[0].slice(1), null));
 });

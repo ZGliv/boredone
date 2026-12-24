@@ -9,11 +9,11 @@ import CityCoverage from "../city/CityCoverage";
 import WorldMap from "../map/WorldMap";
 import { NextDock } from "../map/Dock";
 import { NO_FILTER, filterPlaces } from "../map/mapFilter.js";
-import { nextWhy, usesMiles } from "../map/homeText.js";
+import { nextWhy, shorten, usesMiles } from "../map/homeText.js";
 import usePileFlow from "../pile/usePileFlow";
 import { distance } from "../recommendations.js";
 import TonightPanel from "../tonight/TonightPanel";
-import { planFor, planFromPick, saveFromPick } from "../tonight/tonightModel";
+import { planBack, planFor, planFromPick, planOff, planToAsk, saveFromPick, sessionDate } from "../tonight/tonightModel";
 import useHere from "../tonight/useHere";
 import useTonight from "../tonight/useTonight";
 import useTonightEvents from "../tonight/useTonightEvents";
@@ -23,7 +23,7 @@ import MapCredit from "../album/MapCredit";
 import { Icon, IconButton } from "../ui";
 import useWide from "../ui/useWide.js";
 import { normalizeName } from "../cityBoard.js";
-import { isVenue } from "../venues.js";
+import { beganAsSave } from "../saves.js";
 import "./MapPage.css";
 
 // What a focused place keeps clear of (px): the controls along the top, and on
@@ -32,7 +32,7 @@ const PAD_TOP = 96, PAD_LEFT = 444;
 
 export default function MapPage() {
   const app = useApp(), wide = useWide();
-  const { page, navigate, toMap, openPlace, openPlaceRecord, choosing, setChoosing, album, places, placeById, states, city, cityId, cities, cityStatus, cityError, retryCity, saves, outings, ready, actions, canEdit, toast } = app;
+  const { page, navigate, toMap, openPlace, openPlaceRecord, choosing, setChoosing, album, places, placeById, states, city, cityId, cities, cityStatus, cityError, retryCity, saves, outings, ranks, ready, actions, canEdit, toast } = app;
   const { searchArea, areaStatus, areaMessage, photoStatus, retryPhotos } = app;
   const { pinned: selected, setPinned: setSelected, peekHeight } = app;
   const [pendingPick, setPendingPick] = useState(null), saving = useRef(false);
@@ -72,9 +72,9 @@ export default function MapPage() {
   const miles = useMemo(() => usesMiles(city, album.index), [city, album.index]);
   const pile = usePileFlow(here);
   const events = useTonightEvents({ center: inCity || center, radiusKm: inCity ? 8 : city.radiusKm || 10, places });
-  // Tonight draws from the city's own list, not from every mapped doorway.
-  const venues = useMemo(() => { const own = stamps.filter(isVenue); return own.length >= 8 ? own : places; }, [stamps, places]);
-  const tonight = useTonight({ cityId, places: venues, placeById, saves, outings, ready, here: inCity, events, center, radiusKm: city.radiusKm || 10 });
+  // Tonight draws from the city's own list first, then from the rest of the map.
+  const listed = useMemo(() => (stamps.length ? new Set(stamps.map((s) => s.id)) : null), [stamps]);
+  const tonight = useTonight({ cityId, places, listed, placeById, saves, outings, ranks, ready, here: inCity, events, center, radiusKm: city.radiusKm || 10 });
   const planOf = (pick) => planFor(pick, outings, { places, placeById });
   // An event often names its venue without saying which place that is.
   const drawnFor = (pick) => {
@@ -84,22 +84,26 @@ export default function MapPage() {
   };
   const tonightOpen = tonightOn && page === "map" && !selected && places.length > 0;
   const openPick = tonightOpen ? tonight.picks.find((p) => p.id === openId) : null;
+  // While it is open its three are the pins, named, and all else is dots.
+  const pickIds = tonightOpen ? tonight.picks.map((p) => drawnFor(p)?.id).filter(Boolean) : null, pickKey = pickIds?.join();
 
   // The list stands out; everything else in the city is a dot until you are close.
-  const front = useMemo(() => (onList ? new Set(stamps.map((s) => s.id)) : null), [onList, stamps]);
-  const shown = useMemo(() => (onList ? places : filterPlaces(places, states, filter)), [onList, places, states, filter]);
+  const front = useMemo(() => (pickIds ? new Set(pickIds) : onList ? new Set(stamps.map((s) => s.id)) : null), [pickKey, onList, stamps]);
+  const shown = useMemo(() => (onList || tonightOpen ? places : filterPlaces(places, states, filter)), [onList, tonightOpen, places, states, filter]);
   // The next ones, best first; "Another" passes over the first for now.
   const [passed, setPassed] = useState([]);
   const next = useMemo(() => nextStamps(stamps, states, { here: inCity, liked: likedSets(outings) }), [stamps, states, inCity, outings]);
   const upNext = next.find((row) => !passed.includes(row.stamp.id)) || next[0];
   const pass = () => setPassed((was) => (was.length + 1 >= next.length ? [] : [...was, upNext.stamp.id]));
+  // Before that, once: did last night's plan happen?
+  const ask = useMemo(() => planToAsk(outings, { now: tonight.now, asked: tonight.asked, places, placeById }), [outings, sessionDate(tonight.now), tonight.asked, places]);
 
   const tonightSpots = tonightOpen ? tonight.picks.map((p) => p.spot).filter(Boolean) : [];
   const footHeight = selected ? peekHeight : dockHeight, padBottom = wide ? 32 : tonightOpen ? panelHeight : footHeight;
   const focus = page === "place" ? (wide && Number.isFinite(openPlaceRecord?.lat) ? { lat: openPlaceRecord.lat, lng: openPlaceRecord.lng, key: `page-${openPlaceRecord.id}` } : null)
     : selected ? { lat: selected.lat, lng: selected.lng, key: `place-${selected.id}@${wide ? 0 : Math.round(footHeight / 40)}` }
-    : openPick?.spot ? { lat: openPick.spot.lat, lng: openPick.spot.lng, key: `${openPick.id}@${Math.round(panelHeight / 40)}` }
-    : tonightOpen && panelHeight && tonightSpots.length ? { points: tonightSpots, key: `tonight-${tonightSpots.map((s) => s.lat).join()}@${Math.round(panelHeight / 40)}` }
+    : openPick?.spot ? { lat: openPick.spot.lat, lng: openPick.spot.lng, back: true, key: `${openPick.id}@${Math.round(panelHeight / 40)}` }
+    : tonightOpen && panelHeight && tonightSpots.length ? { points: tonightSpots, back: true, key: `tonight-${tonightSpots.map((s) => s.lat).join()}@${Math.round(panelHeight / 40)}` }
     : follow && inCity ? { lat: inCity.lat, lng: inCity.lng, key: `here-${follow}` } : null;
 
   // One camera move to you per press of "Find me", then the map is yours.
@@ -144,7 +148,9 @@ export default function MapPage() {
   // With a page open, a pin opens in its place on a wide screen; on a phone the
   // strip of map above it is the way back.
   function pressMap(place) {
-    if (page === "map") pickPlace(place);
+    const pick = place && pickIds ? tonight.picks.find((p) => drawnFor(p)?.id === place.id) : null;
+    if (pick) setOpenId(pick.id);
+    else if (page === "map") pickPlace(place);
     else if (!wide) toMap();
     else if (place) openPlace(place);
   }
@@ -172,6 +178,22 @@ export default function MapPage() {
     finally { saving.current = false; setPendingPick(null); }
   }
 
+  // "Not tonight" takes it off tonight's plan too. Undo puts both back.
+  async function refuse(pick) {
+    if (saving.current) return;
+    const plan = planOf(pick), off = canEdit && plan?.planDate === sessionDate(tonight.now) ? plan : null, { journal } = app;
+    if (off) {
+      saving.current = true; setPendingPick({ id: pick.id, action: "off" });
+      try {
+        await journal.commit(planOff(journal.libraryRef.current.outings, off));
+        if (!beganAsSave(off)) await journal.dropDrafts(off);
+      } catch (error) { journal.setStorageError(error.message); return; }
+      finally { saving.current = false; setPendingPick(null); }
+    }
+    tonight.refuse(pick); setOpenId(null);
+    toast("Not tonight", { action: { label: "Undo", run: async () => { if (!off || await actions.put(planBack(off))) tonight.restore(pick); } } });
+  }
+
   const name = city.name || album.name, cityReady = cityStatus === "ready";
   const areaButton = !onList && city.nearby && viewport && viewport.zoom >= 12 && (areaStatus === "loading" || !(city.areas || []).some((area) => distance(area.center, viewport) < 1));
   const findNote = !asked ? "" : hereStatus === "denied" ? "Location is blocked for this site." : hereStatus === "asking" ? "Finding you" : hereStatus === "error" ? "Couldn't find you. Try again." : here && !inCity ? `You are not in ${name}.` : "";
@@ -179,6 +201,9 @@ export default function MapPage() {
 
   // The card at the foot, when no place is pressed.
   function nextCard() {
+    // One you had been to before has no "I went" on its card: straight to the visit.
+    if (ask) return { place: ask.place, eyebrow: "Yesterday's plan", title: `Did you make it to ${shorten(ask.place.name, 40)}?`, run: () => { tonight.answer(ask.plan.id); if (states.get(ask.place.id) === "done") actions.visit(ask.plan); else pickPlace(ask.place); },
+      onAnother: () => { tonight.answer(ask.plan.id); setPassed((was) => [...was, ask.place.id]); } };
     if (upNext) return { place: upNext.stamp, eyebrow: "Up next", title: upNext.stamp.name, detail: nextWhy(upNext, { stamps, visits: album.visits, miles }), run: () => pickPlace(upNext.stamp), onAnother: next.length > 1 ? pass : null };
     if (stamps.length) return { title: `All ${stamps.length} done`, detail: `You have been everywhere on the ${name} list. Pick another city.`, run: openCities };
     if (album.status === "error" || cityStatus === "error") return { title: "Try again", detail: `The ${name} list didn't load.`, run: album.retry };
@@ -190,7 +215,7 @@ export default function MapPage() {
   return (
     <div className="home" style={{ "--foot": `${padBottom}px` }}>
       <WorldMap places={shown} front={front} states={states} loading={cityStatus === "loading" && !shown.length} cityId={cityId} center={center} zoom={opening?.zoom} here={inCity} onViewport={setViewport} warmTo={warmTo} focus={focus} padTop={PAD_TOP} padBottom={padBottom} padLeft={wide ? PAD_LEFT : 0}
-        selectedId={(page === "place" ? openPlaceRecord?.id : page === "map" ? selected?.id : null) || openPick?.place?.id || null}
+        selectedIds={pickIds || [page === "place" ? openPlaceRecord?.id : page === "map" ? selected?.id : null].filter(Boolean)} alone={!!pickIds}
         onSelect={pressMap} />
 
       <div className="home-top">
@@ -220,7 +245,7 @@ export default function MapPage() {
 
       {page === "map" && (tonightOpen ? (
         <TonightPanel key={cityId} tonight={tonight} openId={openId} setOpenId={setOpenId} onClose={closeTonight} miles={miles}
-          placeOf={drawnFor} planOf={planOf} canEdit={canEdit} states={states} pendingPick={pendingPick} onSave={savePick} onHeight={setPanelHeight}
+          placeOf={drawnFor} planOf={planOf} canEdit={canEdit} states={states} pendingPick={pendingPick} onSave={savePick} onRefuse={refuse} onHeight={setPanelHeight}
           onGo={go} onDone={(plan) => actions.visit(plan)} />
       ) : !selected && <NextDock {...nextCard()} onHeight={setDockHeight} />)}
 

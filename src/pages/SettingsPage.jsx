@@ -7,6 +7,7 @@ import { useApp } from "../app/AppContext";
 import { tally } from "../app/outings";
 import { Button, PageHead } from "../ui";
 import { displayDate as longDate } from "../model";
+import { forgetNight } from "../tonight/night.js";
 import { version } from "../../package.json";
 import "./SettingsPage.css";
 
@@ -52,6 +53,7 @@ export default function SettingsPage() {
         await journal.refreshDrafts();
       }
       forgetAlbums();
+      forgetNight();
       toast("Deleted");
     } catch (e) {
       journal.setStorageError(e.message);

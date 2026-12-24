@@ -23,7 +23,6 @@
 .tn-list > :not(.is-open) .card-line { -webkit-line-clamp: 2; }
 .tn-list .actions { padding: 0 14px 14px; }
 .tn-list .actions > .btn { flex: 1 1 auto; padding-inline: 14px; }
-.tn .note { margin-top: 12px; }
 
 @media (min-width: 900px) {
   .tn { top: 72px; bottom: auto; left: 24px; right: auto; width: var(--panel); max-height: calc(100% - 96px); border: 1px solid var(--edge); border-radius: var(--r-sheet); }

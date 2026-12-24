@@ -23,10 +23,13 @@ setWorkerUrl(workerUrl);
 //   states:     Map id -> "done" | "saved" | "planned"
 //   cityId:     a new id flies the camera to `center`
 //   center:     {lat, lng} to look at in that city; zoom: how close
-//   selectedId: highlighted place id, or null
+//   selectedIds: the places drawn large and named: one, tonight's three or none
+//   alone:      only those are pins, all the others are dots
 //   onSelect:   (place | null) => void; null when the map itself is tapped
 //   here:       {lat, lng} of the person, or null; drawn as a small blue dot
-//   focus:      {lat, lng, key} to bring into view (clear of the pad* px at each edge)
+//   focus:      {lat, lng, key} to bring into view (clear of the pad* px at each edge),
+//               or {points, key} to show all of. With back: true the map glides
+//               back to where it was once focus goes, unless it was moved by hand
 //   warmTo:     [{lat, lng}] cities the camera may fly to next (the city sheet
 //               is open); their widest tiles are fetched ahead, the rest when
 //               the flight starts, so it never crosses an empty map
@@ -54,6 +57,11 @@ const NAME_ZOOM = 15;
 const pinName = ["step", ["zoom"], "", NAME_ZOOM - 1, ["case", ["<", ["get", "rank"], 2], ["get", "name"], ""], NAME_ZOOM, ["get", "name"]];
 const nameText = (size, offset, font = MAP_FONT) => ({ "text-font": font, "text-size": size, "text-anchor": "top", "text-offset": [0, offset], "text-max-width": 9, "text-line-height": 1.1, "text-padding": 3 });
 const namePaint = { "text-color": "#17382b", "text-halo-color": MAP_COLORS.land, "text-halo-width": 1.8 };
+
+// Where a selected place's name may stand, first choice first: below its pin,
+// to the right of it, to the left, above. cut: a side it may not take.
+const NAME_AT = { top: [0, 2.2], left: [2.2, 0], right: [-2.2, 0], bottom: [0, -2.2] };
+const nameSides = (cut) => Object.entries(NAME_AT).filter(([side]) => side !== cut).flat();
 
 // An opacity that drops to 0 for a feature marked as cut off by the screen edge.
 const unlessEdge = (opacity) => ["case", ["boolean", ["feature-state", "edge"], false], 0, opacity];
@@ -92,14 +100,14 @@ function loadAtlas(url) {
 
 const hereData = (here) => ({ type: "FeatureCollection", features: here ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [here.lng, here.lat] } }] : [] });
 
-export default function WorldMap({ places, states, front = null, loading = false, cityId = "", center, zoom = CITY_ZOOM, selectedId = null, onSelect, onViewport, here = null, focus = null, warmTo = null, padTop = 72, padBottom = 0, padLeft = 0, className = "" }) {
+export default function WorldMap({ places, states, front = null, loading = false, cityId = "", center, zoom = CITY_ZOOM, selectedIds = [], alone = false, onSelect, onViewport, here = null, focus = null, warmTo = null, padTop = 72, padBottom = 0, padLeft = 0, className = "" }) {
   const root = useRef(null), map = useRef(null), byId = useRef(new Map()), select = useRef(onSelect);
   const [status, setStatus] = useState("loading"), [attempt, setAttempt] = useState(0);
   const hereRef = useRef(here), viewportRef=useRef(onViewport);
   const remotePhotos=useRef(new Map()), pendingPhotos=useRef(new Map());
   // Set by the map: fetches a place's own photo. And what the pins show now.
-  const wantPhoto = useRef(null), drawnPlaces = useRef(null), picked = useRef(selectedId);
-  picked.current = selectedId;
+  const wantPhoto = useRef(null), drawnPlaces = useRef(null), picked = useRef(selectedIds);
+  picked.current = selectedIds;
   viewportRef.current=onViewport;
   // What the map shows: the current city's places, plus the last city's while
   // the camera is still flying away from it.
@@ -107,6 +115,9 @@ export default function WorldMap({ places, states, front = null, loading = false
   const flight = useRef(null), cameraCity = useRef(cityId), warmed = useRef(new Set());
   const warmQueue = useRef([]), warmWorkers = useRef(0);
   const allShown = useRef(true);
+  // The view to go back to: undefined when there is none to keep, null once
+  // the map has been moved by hand.
+  const before = useRef(undefined);
   // The decoded photo atlas: {url, image, columns, rows}; image is null until ready.
   const atlas = useRef(null);
   hereRef.current = here;
@@ -143,7 +154,7 @@ export default function WorldMap({ places, states, front = null, loading = false
     if (!instance || !wantPhoto.current) return;
     const bounds = instance.getBounds(), pins = !ahead || instance.getZoom() >= REST_ZOOM;
     const own = now.filter((place) => place.mapPhoto?.remoteKey), seen = (place) => (pins || ahead.has(place.id) || marks.get(place.id)) && bounds.contains([place.lng, place.lat]);
-    for (const place of [...own.filter((p) => p.id === picked.current), ...own.filter(seen).slice(0, MOST_PHOTOS)]) wantPhoto.current(place.mapPhoto.remoteKey);
+    for (const place of [...own.filter((p) => picked.current.includes(p.id)), ...own.filter(seen).slice(0, MOST_PHOTOS)]) wantPhoto.current(place.mapPhoto.remoteKey);
   }
 
   // Decode the atlas off the main path; badges stand in until it is ready.
@@ -232,6 +243,10 @@ export default function WorldMap({ places, states, front = null, loading = false
       const center=instance.getCenter(),b=instance.getBounds();
       viewportRef.current?.({lat:center.lat,lng:center.lng,zoom:instance.getZoom(),bounds:{west:b.getWest(),south:b.getSouth(),east:b.getEast(),north:b.getNorth()}});
     };
+    const byHand=()=>{if(before.current)before.current=null;};
+    instance.on("movestart",(event)=>{if(event.originalEvent)byHand();});
+    // A single step of the wheel moves the map without saying it was one.
+    instance.on("wheel",byHand);
     instance.on("moveend",reportViewport);
     instance.on("moveend",()=>askPhotos());
     instance.on("load", () => {
@@ -259,11 +274,15 @@ export default function WorldMap({ places, states, front = null, loading = false
       instance.addSource("here", { type: "geojson", data: hereData(hereRef.current) });
       instance.addLayer({ id: "here-halo", type: "circle", source: "here", paint: { "circle-color": "#2f6fb3", "circle-opacity": 0.18, "circle-radius": 18 } });
       instance.addLayer({ id: "here-dot", type: "circle", source: "here", paint: { "circle-color": "#2f6fb3", "circle-radius": 6, "circle-stroke-color": "#fffefa", "circle-stroke-width": 2.5 } });
-      // The selected place: larger, named at any zoom, always drawn.
-      instance.addLayer({ id: "places-pick", type: "symbol", source: "places", filter: ["==", ["get", "id"], ""], layout: {
-        "icon-image": pinImage(ready, PICKED), "icon-allow-overlap": true, "icon-ignore-placement": true,
-        "text-field": ["get", "name"], ...nameText(13, 2.2, MAP_FONT_BOLD), "text-allow-overlap": true, "text-ignore-placement": true,
+      // The selected ones: larger, named at any zoom, always drawn. The names
+      // lie under the pins and take a side that is clear of them.
+      instance.addLayer({ id: "places-pick-names", type: "symbol", source: "places", filter: ["==", ["get", "id"], ""], layout: {
+        "text-field": ["get", "name"], ...nameText(13, 2.2, MAP_FONT_BOLD), "text-variable-anchor-offset": nameSides(), "text-justify": "auto",
+        "text-padding": 0, "text-allow-overlap": true,
       }, paint: { ...namePaint, "text-halo-width": 2.4 } });
+      instance.addLayer({ id: "places-pick", type: "symbol", source: "places", filter: ["==", ["get", "id"], ""], layout: {
+        "icon-image": pinImage(ready, PICKED), "icon-allow-overlap": true, "icon-padding": -10,
+      } });
       paint();
       instance.fire("boredone:places");
     });
@@ -327,6 +346,7 @@ export default function WorldMap({ places, states, front = null, loading = false
   useEffect(() => {
     const instance = map.current;
     if (!instance || !center) return;
+    before.current = undefined;
     const from = cameraCity.current;
     cameraCity.current = cityId;
     const to = [center.lng, center.lat];
@@ -362,27 +382,42 @@ export default function WorldMap({ places, states, front = null, loading = false
     warm(warmTo.filter(to => distanceKm(here, to) < 1000).flatMap((to) => tilesBetween(here, to, [5, 6])));
   }, [warmTo]);
 
+  const pickedKey = selectedIds.join();
   useEffect(() => {
     const instance = map.current;
     if (!instance) return;
     // The selected place leaves the badge layer so its label is not drawn twice.
     const apply = () => {
       if (!instance.getLayer("places-pick")) return;
-      instance.setFilter("places-pick", ["==", ["get", "id"], selectedId || ""]);
-      for (const [id, filter] of PIN_LAYERS) instance.setFilter(id, selectedId ? ["all", filter, ["!=", ["get", "id"], selectedId]] : filter);
+      const large = ["in", ["get", "id"], ["literal", selectedIds]];
+      for (const id of ["places-pick-names", "places-pick"]) instance.setFilter(id, large);
+      // Of several, the outermost two stand at the edges of the view: their
+      // names go inward, or the edge would cut them.
+      const across = selectedIds.map((id) => byId.current.get(id)).filter(Boolean).sort((a, b) => a.lng - b.lng);
+      const inward = (place, cut) => [["==", ["get", "id"], place.id], ["literal", nameSides(cut)]];
+      instance.setLayoutProperty("places-pick-names", "text-variable-anchor-offset", across.length > 1 ? ["case", ...inward(across[0], "right"), ...inward(across.at(-1), "left"), ["literal", nameSides()]] : nameSides());
+      for (const [id, filter] of PIN_LAYERS) instance.setFilter(id, alone ? ["==", ["get", "id"], ""] : selectedIds.length ? ["all", filter, ["!", large]] : filter);
     };
     if (instance.getLayer("places-pick")) apply(); else instance.once("boredone:places", apply);
     askPhotos();
-  }, [selectedId]);
+  }, [pickedKey, alone]);
 
   useEffect(() => {
     map.current?.getSource("here")?.setData(hereData(here));
   }, [here?.lat, here?.lng]);
   useEffect(() => {
     const instance = map.current;
-    if (!instance || !focus || flight.current) return;
+    if (!instance || flight.current) return;
+    if (focus?.back) { if (before.current === undefined) before.current = { center: instance.getCenter(), zoom: instance.getZoom(), padding: instance.getPadding() }; }
+    else {
+      const was = before.current;
+      before.current = undefined;
+      if (!focus && was) instance.easeTo({ ...was, duration: reducedMotion() ? 0 : 450 });
+    }
+    if (!focus) return;
     const box = instance.getContainer().getBoundingClientRect(), padding = { top: padTop, bottom: padBottom, left: padLeft, right: 0 }, duration = reducedMotion() ? 0 : 450;
-    if (focus.points) { instance.easeTo({ ...viewOf(focus.points, box, padding), padding, duration }); return; }
+    // The names of several hang below them: room for that too.
+    if (focus.points) { padding.bottom += 30; instance.easeTo({ ...viewOf(focus.points, box, padding), padding, duration }); return; }
     const p = instance.project([focus.lng, focus.lat]);
     const bottom = box.height - padBottom - 64;
     if (p.x > padLeft + 24 && p.x < box.width - 60 && p.y > padTop && p.y < bottom) return;

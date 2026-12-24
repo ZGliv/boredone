@@ -13,8 +13,8 @@
 //
 // The loop at 390x844: paste a caption in Saved -> "Is this the place?" ->
 // Yes -> it is saved on the List and on the Map's card -> in Tonight's three ->
-// Go tonight -> I went -> how was it -> Save as #1 -> the card says so -> List
-// and You count up -> reload: all kept.
+// Go tonight -> Not tonight -> Undo -> I went -> how was it -> Save as #1 -> the
+// card says so -> List and You count up -> reload: all kept.
 //
 // Then at both sizes: Back closes the city panel -> three visits typed by the
 // names the list has count on the list, each asked which was liked more -> Back closes the question over an open
@@ -359,7 +359,16 @@ async function steps(browser, [width, height], out, full) {
   await page.locator(".tn-pick", { hasText: "Primanti" }).click();
   await button("Go tonight").click();
   await page.locator(".tn .is-open").getByRole("button", { name: /I went/ }).waitFor();
+  check(/^Directions$/.test(await page.locator(".tn .is-open .btn-main").innerText()), "Directions is not the main button once it is the plan");
   await record("on tonight's plan");
+  // "Not tonight" takes it off, also for a second look; Undo puts it back.
+  await page.locator(".tn .is-open").getByRole("button", { name: "Not tonight" }).click();
+  await page.locator(".tn-pick", { hasText: "Primanti" }).waitFor({ state: "detached" });
+  check(await page.locator(".tn-pick").count() === 3, "nothing took the spot of the one refused");
+  await record("not tonight");
+  await button("Undo").click();
+  await page.locator(".tn-pick", { hasText: /Primanti/ }).filter({ hasText: "On tonight's plan" }).waitFor();
+  await page.locator(".tn-pick", { hasText: "Primanti" }).click();
 
   // 5. I went: how it was, where it ranks, keep it.
   await page.locator(".tn .is-open").getByRole("button", { name: /I went/ }).click();
