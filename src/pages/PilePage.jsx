@@ -12,11 +12,12 @@ import { Button, Icon, PageHead } from "../ui";
 import PileRow from "../pile/PileRow";
 import usePileFlow from "../pile/usePileFlow";
 import useHere from "../tonight/useHere";
-import { groupPile, tonightDate } from "../pile/pile";
+import { groupByCity, groupPile, tonightDate } from "../pile/pile";
+import { townOf, useLooks } from "../place/looks.js";
 import "./PilePage.css";
 
 export default function PilePage() {
-  const { saves, places, placeById, canEdit, ready, city, album, openPlace } = useApp();
+  const { saves, places, placeById, canEdit, ready, city, cities, album, openPlace } = useApp();
   // Only when location was already allowed (on the Map); this page never asks.
   const { here: position } = useHere();
   const sheets = usePileFlow(position);
@@ -30,11 +31,16 @@ export default function PilePage() {
   // The session day: until 5 am a save for "tonight" is still tonight.
   const now = new Date(), today = tonightDate(now);
 
-  const placeOf = (save) => (save.place ? placeForOuting(save, places, placeById) || save.place : null);
+  // One in another city shows as it did there.
+  const lookOf = useLooks(saves), here = (save) => placeForOuting(save, places, placeById);
+  const placeOf = (save) => (save.place ? here(save) || lookOf(save) : null);
   const groups = useMemo(() => groupPile(saves, { today, near: position, placeOf }), [saves, today, position, places]);
+  // By city once they are not all in the open one.
+  const towns = useMemo(() => groupByCity(groups.placed, (save) => (here(save) ? { key: album.id, name: city.name || album.name } : townOf(save, { index: album.index, cities })), album.id), [groups, places, lookOf, album.id, album.index, cities, city.name]);
+  const split = towns.length > 1 || (!!towns[0]?.key && towns[0].key !== album.id);
   const miles = usesMiles(city, album.index);
   const part = (name, list, className) => list.length > 0 && (
-    <section className={className} aria-label={name}>
+    <section key={name} className={className} aria-label={name}>
       <h2 className="group-title">{name}</h2>
       <ul className="rows">
         {list.map((save) => (
@@ -54,7 +60,7 @@ export default function PilePage() {
         ? <div className="empty"><p>Keep the places you want to go. Press Save on any place, or paste a link or a name here.</p>{add}</div>
         : add}
       {part("Soon", groups.soon)}
-      {part(groups.byDistance ? "Nearest first" : "Newest first", groups.placed)}
+      {split ? towns.map((town) => part(town.name, town.saves)) : part(groups.byDistance ? "Nearest first" : "Newest first", groups.placed)}
       {part("No place yet", groups.unplaced)}
       {part("Past", groups.past, "pile-past")}
       {sheets.element}

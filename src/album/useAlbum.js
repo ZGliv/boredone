@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { matchVisits } from "../cityBoard.js";
 import { placeStates } from "../city/cityPlaces.js";
+import { forgetLooks, rememberLooks } from "../place/looks.js";
 import { albumPlaces, albumRowFor, atStamps, mergePlaces, morePlaces, nearbyAlbumPlaces, spareFor, sparePlaces, stampKey, stampVisits, visitedBeyond } from "./album.js";
 import { loadAlbum, loadAlbumIndex, loadMore, mergeSwaps, readSwaps, watchSwaps, writeSwaps } from "./albumData.js";
 
@@ -46,12 +47,15 @@ export default function useAlbum(city, outings) {
   const visits = useMemo(() => stampVisits(stamps, outings), [stamps, outings]);
   const visitedElsewhere = useMemo(() => visitedBeyond(stamps, places, outings), [stamps, places, outings]);
   const status = album ? "ready" : nearby.length ? "nearby" : !index && !failed || (id && !failed) || city.status === "loading" ? "loading" : failed || city.status === "error" ? "error" : "empty";
+  // Your places here keep their photo and line for when another city is open.
+  useEffect(() => { if (city.city && (status === "ready" || status === "nearby")) rememberLooks(outings, city.city, places, placeById); }, [outings, places, status]);
 
   // change: this list's swaps -> its new ones, on whatever another tab left.
   const setSwap = (change) => setSwaps((now) => { const all = { ...now, [id]: change(now[id] || {}) }; writeSwaps(all); return all; });
   return {
     addSwaps: (kept) => setSwaps((now) => { const all = mergeSwaps(now, kept); writeSwaps(all); return all; }),
-    forgetSwaps: () => { setSwaps({}); writeSwaps({}); },
+    // With "Delete everything", as are the looks of your places.
+    forgetSwaps: () => { setSwaps({}); writeSwaps({}); forgetLooks(); },
     id: id || `near:${city.cityId}`, name: row?.[1] || city.city?.name || "", guide: album?.guide || "", source: album?.source || "", center: row ? { lat: row[4], lng: row[5] } : null,
     // The written list did not load; what shows was made from the map instead.
     standIn: status === "nearby" && !!failed,

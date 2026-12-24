@@ -5,10 +5,11 @@ import PlaceThumb from "../place/PlaceThumb";
 import { Button, Row } from "../ui";
 import { clockText, fromLine, kmFrom, saveTitle, savedText, sourceName } from "./pile";
 
-// "Bar in Polish Hill · 1.2 km away", as every row and sheet here says it.
+// "Bar in Polish Hill · 1.2 km away", as every row and sheet here says it. How
+// far another city is says nothing.
 export function placeFacts(place, near, miles) {
   const km = kmFrom(near, place);
-  return [placeLine(place), km === null ? "" : `${awayText(km, miles)} away`].filter(Boolean).join(" · ");
+  return [placeLine(place), km === null || km >= 100 ? "" : `${awayText(km, miles)} away`].filter(Boolean).join(" · ");
 }
 
 // One save in the list. With a place it is the place: its photo or its kind's
