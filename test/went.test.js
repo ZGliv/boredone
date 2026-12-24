@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mergeRanks, numbersAt, openingSpot, overruled, placeAt, rankedVisits, rankRows, spotOf, standings, unplaced } from "../src/album/ranks.js";
+import { mergeRanks, numbersAt, openingSpot, overruled, placeAt, rankedVisits, rankRows, spotOf, standings, unplaced, without } from "../src/album/ranks.js";
 import { mergeSwaps } from "../src/album/albumData.js";
 import { backupPayload, validateBackup } from "../src/model.js";
 import { planDay, visitDay } from "../src/went/days.js";
@@ -121,6 +121,21 @@ test("a visit whose spot was put off keeps its verdict and none of its old numbe
   const a = visit("a", "A", 3), b = visit("b", "B", 3), c = visit("c", "C"), ranks = { food: { 5: ["a", "c"], 3: ["b"], 1: [] } };
   assert.deepEqual(rankedVisits(ranks, [a, b, c], "food").map((r) => [r.outing.id, r.rank]), [["c", 1], ["b", 2], ["a", null]]);
   assert.deepEqual(placeAt(ranks, [a, b, c], a, 1).food, { 5: ["c"], 3: ["a", "b"], 1: [] });
+});
+
+test("skipping a place skips every visit to it, whatever each said, and loses no spot", () => {
+  const a = visit("a", "A"), b = visit("b", "B"), save = { id: "s", status: "saved", place: null };
+  for (const rating of [5, 1]) {
+    const older = visit("c1", "C"), newer = { ...visit("c2", "C", rating), visitDate: "2026-12-09" }, bad = ["d", "e"].map((id) => visit(id, id.toUpperCase(), 1));
+    const outings = [a, b, older, newer, ...bad, save], ranks = { food: { 5: ["a", "b"], 3: [], 1: ["d", "e"] } };
+    assert.deepEqual(unplaced(ranks, outings).map((o) => o.place.name), ["C"]);
+    const among = without(outings, [unplaced(ranks, outings)[0]]);
+    assert.deepEqual(among.map((o) => o.id), ["a", "b", "d", "e", "s"]);
+    assert.deepEqual(unplaced(ranks, among), []);
+  }
+  // The older visit had its spot: placing another among the rest keeps it.
+  const older = visit("c1", "C"), newer = { ...visit("c2", "C", 1), visitDate: "2026-12-09" }, outings = [a, b, older, newer], ranks = { food: { 5: ["a", "c1"], 3: [], 1: [] } };
+  assert.deepEqual(placeAt(ranks, outings, b, 0, without(outings, [newer])).food[5], ["b", "a", "c1"]);
 });
 
 test("a backup carries your order and swaps, behind what is already here", () => {

@@ -23,6 +23,8 @@ export function rankGroup(place) {
 // town. Two towns may each have a Chinatown.
 const nameOf = (o) => o.place.name.trim().toLowerCase(), located = (o) => Number.isFinite(o.place.lat) && Number.isFinite(o.place.lng);
 const alike = (a, b) => a.place.id === b.place.id || (nameOf(a) === nameOf(b) && (!located(a) || !located(b) || distanceM(a.place, b.place) < 40000));
+// What is left once these are skipped: none of the visits to their places.
+export const without = (outings, skipped) => outings.filter((o) => !skipped.some((s) => s.id === o.id || (o.place && alike(s, o))));
 function onePerPlace(rows, taken = []) {
   const seen = [...taken];
   return rows.filter(({ outing }) => { if (seen.some((o) => alike(o, outing))) return false; seen.push(outing); return true; });
@@ -97,8 +99,9 @@ export function verdictAt(rows, at, rating) {
   return tier <= above && tier >= below ? rating : tier > above ? above : below;
 }
 // Only this place gets a spot: the ones still waiting go on waiting.
-export function placeAt(ranks, outings, visit, at) {
-  const group = rankGroup(visit.place), tier = tierOf(visit.rating), rows = rankRows(ranks, outings, visit).map((r, i) => ({ ...r, i })).filter((r) => r.tier === tier);
+//   among: the visits it was compared with, when some were skipped
+export function placeAt(ranks, outings, visit, at, among = outings) {
+  const group = rankGroup(visit.place), tier = tierOf(visit.rating), rows = rankRows(ranks, among, visit).map((r, i) => ({ ...r, i })).filter((r) => r.tier === tier);
   // An earlier visit to the same place follows this one: the newest word counts.
   const others = rankOrder(ranks, outings, group, tier).filter((o) => o.id !== visit.id), again = others.filter((o) => alike(o, visit)).map((o) => o.id);
   const had = ranks?.[group]?.[tier] || [], order = others.map((o) => o.id).filter((id) => had.includes(id) && !again.includes(id));
