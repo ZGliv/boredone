@@ -28,7 +28,7 @@ import "./MapPage.css";
 
 // What a focused place keeps clear of (px): the controls along the top, and on
 // a wide screen the cards at the left.
-const PAD_TOP = 96, PAD_LEFT = 444;
+const PAD_TOP = 96, PAD_LEFT = 444, NONE = [];
 
 export default function MapPage() {
   const app = useApp(), wide = useWide();
@@ -56,6 +56,8 @@ export default function MapPage() {
   const [target, clearTarget] = useHashTarget("map");
   // "#map/<place id>" (from a list, or after a visit) lands on that place.
   useEffect(() => {
+    // "#map/all": everything the city has, to look further out from.
+    if (target === "all") { setSelected(null); setScope("all"); clearTarget(); return; }
     if (!target || !placeById.size) return;
     const place = placeById.get(target);
     // The guide may be here before the list the place is on.
@@ -86,6 +88,9 @@ export default function MapPage() {
   const openPick = tonightOpen ? tonight.picks.find((p) => p.id === openId) : null;
 
   // The list stands out; everything else in the city is a dot until you are close.
+  // Until the list has come, or failed to, there is no saying which those are, so
+  // nothing is drawn and nothing is said about the rest.
+  const settled = album.status !== "loading";
   const front = useMemo(() => (onList ? new Set(stamps.map((s) => s.id)) : null), [onList, stamps]);
   const shown = useMemo(() => (onList ? places : filterPlaces(places, states, filter)), [onList, places, states, filter]);
   // The next ones, best first; "Another" passes over the first for now.
@@ -173,7 +178,7 @@ export default function MapPage() {
   }
 
   const name = city.name || album.name, cityReady = cityStatus === "ready";
-  const areaButton = !onList && city.nearby && viewport && viewport.zoom >= 12 && (areaStatus === "loading" || !(city.areas || []).some((area) => distance(area.center, viewport) < 1));
+  const areaButton = settled && !onList && city.nearby && viewport && viewport.zoom >= 12 && (areaStatus === "loading" || !(city.areas || []).some((area) => distance(area.center, viewport) < 1));
   const findNote = !asked ? "" : hereStatus === "denied" ? "Location is blocked for this site." : hereStatus === "asking" ? "Finding you" : hereStatus === "error" ? "Couldn't find you. Try again." : here && !inCity ? `You are not in ${name}.` : "";
   function openCities() { setChoosing(true); setWarmTo(cities.filter((c) => c.id !== cityId && !c.nearby).map((c) => c.center)); }
 
@@ -189,7 +194,7 @@ export default function MapPage() {
   const total = ready && stamps.length ? `${album.visits.size} of ${stamps.length}` : "", listing = page === "list";
   return (
     <div className="home" style={{ "--foot": `${padBottom}px` }}>
-      <WorldMap places={shown} front={front} states={states} loading={cityStatus === "loading" && !shown.length} cityId={cityId} center={center} zoom={opening?.zoom} here={inCity} onViewport={setViewport} warmTo={warmTo} focus={focus} padTop={PAD_TOP} padBottom={padBottom} padLeft={wide ? PAD_LEFT : 0}
+      <WorldMap places={settled ? shown : NONE} front={front} states={states} loading={!settled || (cityStatus === "loading" && !shown.length)} cityId={cityId} center={center} zoom={opening?.zoom} here={inCity} onViewport={setViewport} warmTo={warmTo} focus={focus} padTop={PAD_TOP} padBottom={padBottom} padLeft={wide ? PAD_LEFT : 0}
         selectedId={(page === "place" ? openPlaceRecord?.id : page === "map" ? selected?.id : null) || openPick?.place?.id || null}
         onSelect={pressMap} />
 
@@ -206,10 +211,10 @@ export default function MapPage() {
       {page === "map" && !(wide && (tonightOpen || selected)) && <div className="home-notes">
         {areaButton && <button type="button" className="home-chip home-area" disabled={areaStatus === "loading" || !cityReady} onClick={() => searchArea({ lat: viewport.lat, lng: viewport.lng })}>{areaStatus === "loading" ? "Downloading" : "Search this area"}</button>}
         {findNote && <p role="status">{findNote}</p>}
-        {!onList && <CityCoverage city={city} status={cityStatus} error={cityError} retry={retryCity} miles={miles} />}
+        {settled && !onList && <CityCoverage city={city} status={cityStatus} error={cityError} retry={retryCity} miles={miles} />}
         {city.nearby && areaMessage && <p role={areaStatus === "error" ? "alert" : "status"}>{areaMessage}</p>}
-        {!onList && city.nearby && photoStatus === "loading" && <p role="status">Finding photos</p>}
-        {!onList && city.nearby && (photoStatus === "unavailable" || photoStatus === "partial") && <p>Some photos didn't load.<button type="button" onClick={retryPhotos}>Try again</button></p>}
+        {settled && !onList && city.nearby && photoStatus === "loading" && <p role="status">Finding photos</p>}
+        {settled && !onList && city.nearby && (photoStatus === "unavailable" || photoStatus === "partial") && <p>Some photos didn't load.<button type="button" onClick={retryPhotos}>Try again</button></p>}
       </div>}
 
       {page === "map" && !tonightOpen && <div className="home-tools">

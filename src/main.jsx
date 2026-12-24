@@ -10,8 +10,7 @@ import JournalRoot from "./JournalRoot";
 import "./styles.css";
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready)
-    .then(registration => registration.active?.postMessage("warm-guide-photos")).catch(() => {});
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
 
 createRoot(document.getElementById("root")).render(<JournalRoot App={App} guestStore={guestStore}/>);
