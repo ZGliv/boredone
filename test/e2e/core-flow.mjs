@@ -23,13 +23,15 @@
 // once are visits from some time ago, two of them to put in order -> You shows
 // one city's ranking alone and sends it as a link, which pasted into Saved opens
 // as that list, over its own city, and is never looked up; cut short, it says
-// so -> a visit begun far down the list ends there again -> a place saved in Pittsburgh is
+// so; with another list to and fro, each opens, one of its places outlasts a
+// reload, and the way back is to the city chosen before them all -> a visit begun far down the list ends there again -> a place saved in Pittsburgh is
 // under that city on Saved and opens it again.
 import { spawn, execSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { pack } from "../../src/friends/link.js";
 
 const PORT = Number(process.env.E2E_PORT) || 4401;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
@@ -306,7 +308,21 @@ async function steps(browser, [width, height], out, full) {
     await page.locator(".page-with", { hasText: "This link is incomplete" }).waitFor();
     await at(new URL(link).hash.slice(0, -9));
     await record("a link cut short");
+    // Another list in the same tab, to and fro: each opens every time.
+    const lisbon = `#with/${await pack({ list: "lisbon", by: "", rows: [{ tier: 5, name: "Nowhere Bar", kind: "bar", lat: 38.7101, lng: -9.1402 }] })}`;
+    for (let i = 0; i < 6; i++) for (const [hash, title] of [[lisbon, "A friend's Lisbon"], [new URL(link).hash, "Zack's Pittsburgh"]]) {
+      await go(hash.slice(1));
+      await page.locator(".page-with .page-title", { hasText: title }).waitFor();
+    }
     await page.goBack();
+    // A place that is only in the link is still there after a reload, and so is the list.
+    await page.locator(".page-with .row-button", { hasText: "Nowhere Bar" }).click();
+    await page.locator(".place h1", { hasText: "Nowhere Bar" }).waitFor();
+    await page.reload();
+    await page.locator(".place h1", { hasText: "Nowhere Bar" }).waitFor();
+    await page.goBack();
+    await page.locator(".page-with .page-title", { hasText: "A friend's Lisbon" }).waitFor();
+    await record("another friend's list");
     await button("Back to Cologne").click();
     await page.locator(".home-city", { hasText: "Cologne" }).waitFor();
     await at("#map");
