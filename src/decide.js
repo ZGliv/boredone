@@ -105,6 +105,12 @@ function atHour(place, minutes){
  return {points:morning?-25:0, shut:false};
 }
 
+// Whether a plan is for this event. A venue can have two in one night, so being
+// at its venue is not enough: a plan made from an event (planFromPick in
+// tonightModel.js) has its title as the note's first line.
+const firstLine=text=>(text||'').trim().split('\n')[0].trim();
+export const isPlanFor=(plan, event, atVenue)=>plan.place?.id===`event-${event.id}`||atVenue&&!!plan.notes&&firstLine(plan.notes)===firstLine(event.title);
+
 // Places passed over: pick ids, or {id, place}, since a save that has become a
 // plan comes back under its place's id, and a guide can hold a venue twice.
 function matcher(rows){
@@ -223,13 +229,13 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
  };
 
  // History per place: latest rated visit decides likes and exclusions.
- const visits=new Map(), planned=new Set(), plannedTonight=new Set();
+ const visits=new Map(), planned=new Set(), plannedTonight=new Set(), plansTonight=[], going=new Set();
  for(const o of outings){
   const id=idOf(o?.place);if(!id)continue;
   // A plan whose day has gone by says nothing about tonight.
   const planDay=o.status==='planned'?dayNumber(o.planDate):null;
   if(o.status==='planned'&&(planDay===null||planDay>=today))planned.add(id);
-  if(planDay===today)plannedTonight.add(id);
+  if(planDay===today){plannedTonight.add(id);plansTonight.push({plan:o, id});}
   if(o.status!=='visited'||!o.visitDate)continue;
   const row=visits.get(id)||{last:'', rated:null, name:o.place.name, category:o.place.category, place:o.place};
   if(o.visitDate>row.last)row.last=o.visitDate;
@@ -365,7 +371,7 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
   if(km!==null){score-=Math.min(km,15)*perKm;reasons.push(kmText(km));}
   else if(location)score-=UNKNOWN_EVENT_KM*perKm;
   if(event.venueName)reasons.push(`At ${event.venueName}`);
-  const settled=plannedTonight.has(`event-${event.id}`)||!!venue&&plannedTonight.has(idOf(venue));if(settled)score+=120;
+  const settled=plansTonight.some(({plan, id})=>isPlanFor(plan, event, !!venue&&id===idOf(venue)));if(settled){score+=120;if(venue)going.add(idOf(venue));}
   candidates.push({key:`event:${event.id}`, raw:event.id, kind:'event', event, place:place||undefined, venue, score, reasons, group:'event', readable:true, settled});
  }
 
@@ -379,6 +385,8 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
  const hungry=!!listed&&located.filter(place=>listed.has(place.id)&&EATS.has(groupOf(place))).length<3;
  const bare=!located.some(place=>place.website&&!listed?.has(place.id)&&EATS.has(groupOf(place)));
  for(const place of placeById.values()){
+  // The event you are going to there says it already.
+  if(going.has(place.id))continue;
   if(savedPlaceIds.has(place.id)||!hasCoords(place)||isSuppressedVenue(place, now)||isBikeShareStation(place))continue;
   const beyond=!!listed&&!listed.has(place.id), shown=!!(place.website||place.mapPhoto||place.photo||place.remotePhoto);
   if(beyond&&!planned.has(place.id)&&(!(shown||place.address||bare&&EATS.has(groupOf(place)))||kindOf(place)==='bicycle_rental'||chain(place)))continue;

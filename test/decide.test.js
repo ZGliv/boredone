@@ -622,6 +622,16 @@ test('"Not tonight" is by place: a save that became a plan, or a twin record, st
   const none = decideTonight({...base, refused: [WARREN, BUTCHER, HARRIS].map(p => ({id: `place:${p.id}`, place: p}))});
   assert.equal(none.pool, 0); assert.equal(none.picks.length, 0);
 });
+test('of two events at one venue only the planned one is settled', () => {
+  const [early, late] = ['Early show', 'Late show'].map((title, i) => ({...event(WARREN, `2026-11-13T2${i}:00:00-05:00`), id: `e${i}`, title}));
+  const shown = (extra, family = 'event') => decideTonight({places: [WARREN], context: ctx(), seed: 1, family, events: [early, late], outings: [{...plan(WARREN), planDate: '2026-11-13', ...extra}]}).picks;
+  const mine = shown({notes: 'Late show'}), of = (id) => mine.find(p => p.event.id === id).score;
+  assert.equal(mine[0].event.id, 'e1');
+  assert.ok(of('e1') - of('e0') > 100);
+  assert.deepEqual(shown({notes: 'Late show'}, 'all').map(p => p.id).sort(), ['event:e0', 'event:e1'], 'and its venue is not a third');
+  const plain = shown({notes: ''}).map(p => p.score);
+  assert.ok(Math.max(...plain) - Math.min(...plain) < 100, 'a plan for the venue alone is for neither');
+});
 test('refusing one leaves the other two standing', () => {
   for (let seed = 0; seed < 10; seed++) for (const now of [FRIDAY, LATE, NOON]) {
     const first = decideTonight({...PGH, context: ctx({now}), seed});

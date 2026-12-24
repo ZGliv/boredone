@@ -201,7 +201,8 @@ export default function MapPage() {
 
   // The card at the foot, when no place is pressed.
   function nextCard() {
-    if (ask) return { place: ask.place, eyebrow: "Yesterday's plan", title: `Did you make it to ${shorten(ask.place.name, 40)}?`, run: () => { tonight.answer(ask.plan.id); pickPlace(ask.place); },
+    // One you had been to before has no "I went" on its card: straight to the visit.
+    if (ask) return { place: ask.place, eyebrow: "Yesterday's plan", title: `Did you make it to ${shorten(ask.place.name, 40)}?`, run: () => { tonight.answer(ask.plan.id); if (states.get(ask.place.id) === "done") actions.visit(ask.plan); else pickPlace(ask.place); },
       onAnother: () => { tonight.answer(ask.plan.id); setPassed((was) => [...was, ask.place.id]); } };
     if (upNext) return { place: upNext.stamp, eyebrow: "Up next", title: upNext.stamp.name, detail: nextWhy(upNext, { stamps, visits: album.visits, miles }), run: () => pickPlace(upNext.stamp), onAnother: next.length > 1 ? pass : null };
     if (stamps.length) return { title: `All ${stamps.length} done`, detail: `You have been everywhere on the ${name} list. Pick another city.`, run: openCities };

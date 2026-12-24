@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { decideTonight } from "../decide.js";
 import { placeForOuting } from "../city/cityPlaces.js";
 import { readNight, writeNight } from "./night.js";
-import { inPlace, outingTypeOptions, passedPick, pickView, sessionDate, tonightContext, tonightSaves } from "./tonightModel.js";
+import { inPlace, outingTypeOptions, passedPick, pickView, poolKey, sessionDate, tonightContext, tonightSaves } from "./tonightModel.js";
 
 // Tonight's Three for the map. The three stay put while you act on them:
 // going, saving or marking one done does not reshuffle the list under your
@@ -45,13 +45,14 @@ export default function useTonight({ cityId, places, listed, placeById, saves, o
   const journal = useRef({});
   journal.current = { saves, outings, ranks, now };
   const hereKey = here ? `${here.lat.toFixed(4)},${here.lng.toFixed(4)}` : "";
+  const pool = useMemo(() => poolKey(places, listed), [places, listed]);
   const refusedKey = night.refused.map((row) => row.id).join();
   const result = useMemo(() => {
     if (!opened || !places.length) return null;
     const { saves: s, outings: o, ranks: order, now: at } = journal.current;
     const local = tonightSaves(s, { places, placeById, center, reach: radiusKm + 15 });
     return decideTonight({ saves: local, places, listed, events, outings: o, ranks: order, refused: night.refused, exclude: seen, seed, family, context: tonightContext({ now: at, location: here || center, companions: company, energy }) });
-  }, [places, listed, events, company, energy, seen, refusedKey, seed, family, hereKey, halfHour, opened, ready, cityId]);
+  }, [pool, events, company, energy, seen, refusedKey, seed, family, hereKey, halfHour, opened, ready, cityId]);
   const placeOf = (place) => placeForOuting({ place }, places, placeById);
   // Until you ask for others, one that goes leaves its spot to the next, and
   // the two beside it stay where they are.
@@ -61,7 +62,7 @@ export default function useTonight({ cityId, places, listed, placeById, saves, o
     const next = last.current.turn === turn ? inPlace(views, last.current.ids) : views;
     last.current = { turn, ids: next.map((pick) => pick.id) };
     return next;
-  }, [result, hereKey]);
+  }, [result, hereKey, places]);
   return {
     picks, now, family, types: outingTypeOptions(result), pool: result?.pool || 0, left: result?.left || 0, explain: result?.explain,
     refresh() { setNow(new Date()); setKept(readNight(sessionDate(new Date()))); setOpened((n) => n + 1); if (result && !picks.length) setSelection({ cityId, family, seen: [] }); },

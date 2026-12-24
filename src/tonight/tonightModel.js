@@ -1,6 +1,7 @@
 // What the map's Tonight panel needs from the engines, as plain functions.
 // Pure: no React, no storage, no clock unless one is passed in.
 import { sameVenue } from "../cityBoard.js";
+import { isPlanFor } from "../decide.js";
 import { placeForOuting } from "../city/cityPlaces.js";
 import { placeLine } from "../city/placeText.js";
 import { distance } from "../recommendations.js";
@@ -139,10 +140,11 @@ export function pickView(pick, { location = null, placeOf = null } = {}) {
   return { id: pick.id, kind: pick.kind, title, line, km, reasons, place, event, save, spot, beyond: !!pick.beyond };
 }
 
-// The plan already standing for this pick's venue, if any. A plan saved
-// from an older guide keeps that guide's place id, so plans are matched to
-// the pick's place the way the map's states are (placeForOuting: same id,
-// else sameVenue). `places`/`placeById` are the city's places.
+// The plan already standing for this pick, if any: at its venue, and for an
+// event only the one made from it (isPlanFor). A plan saved from an older guide
+// keeps that guide's place id, so plans are matched to the pick's place the way
+// the map's states are (placeForOuting: same id, else sameVenue).
+// `places`/`placeById` are the city's places.
 export function planFor(pick, outings, { places = [], placeById = new Map() } = {}) {
   const plans = outings.filter((o) => o?.status === "planned");
   if (pick.save) {
@@ -150,13 +152,9 @@ export function planFor(pick, outings, { places = [], placeById = new Map() } = 
     if (own) return own;
   }
   const place = pick.place || pick.save?.place || null;
-  if (place?.id) {
-    return plans.find((o) => o.place?.id === place.id)
-      || plans.find((o) => o.place && placeForOuting(o, places, placeById)?.id === place.id)
-      || null;
-  }
-  if (pick.event) return plans.find((o) => o.place?.id === `event-${pick.event.id}`) || null;
-  return null;
+  const at = (o) => !!place?.id && (o.place?.id === place.id || (!!o.place && placeForOuting(o, places, placeById)?.id === place.id));
+  if (pick.event) return plans.find((o) => isPlanFor(o, pick.event, at(o))) || null;
+  return plans.find((o) => place?.id && o.place?.id === place.id) || plans.find(at) || null;
 }
 
 // The day a pick is for: a save dated later this week is for that day, not
@@ -167,11 +165,11 @@ export function pickDay(pick, now = new Date()) {
 }
 
 // "Go": the outing to write so the pick sits in the plan for its day
-// (pickDay). A plan already standing for the venue is re-dated, never
-// duplicated; a save turns into its plan (keeping its source); a place or
-// event becomes a new plan. Tonight's picks are a snapshot, so a save is
-// re-read from `outings`: null when it is gone, already done, or has no place
-// to go to yet.
+// (pickDay). A plan already standing for it is re-dated, never duplicated, and
+// one for an event's venue that says nothing yet becomes the event's; a save
+// turns into its plan (keeping its source); a place or event becomes a new
+// plan. Tonight's picks are a snapshot, so a save is re-read from `outings`:
+// null when it is gone, already done, or has no place to go to yet.
 export function planFromPick(pick, { outings = [], now = new Date(), places = [], placeById = new Map() } = {}) {
   const stamp = now.toISOString();
   const live = pick.save ? outings.find((o) => o?.id === pick.save.id)
@@ -182,7 +180,8 @@ export function planFromPick(pick, { outings = [], now = new Date(), places = []
   if (standing) return standing.planDate === day ? standing : validateOuting({ ...standing, planDate: day, updatedAt: stamp });
   if (live) return live.place ? saveToPlan(live, day, now) : null;
   if (pick.event) {
-    const e = pick.event;
+    const e = pick.event, plain = pick.place && planFor({ place: pick.place }, outings.filter((o) => !o.notes), { places, placeById });
+    if (plain) return validateOuting({ ...plain, planDate: day, notes: e.title.slice(0, 6000), updatedAt: stamp });
     const located = Number.isFinite(e.lat) && Number.isFinite(e.lng);
     const place = pick.place || { id: `event-${e.id}`, name: (e.venueName || e.title).slice(0, 180), ...(located ? { lat: e.lat, lng: e.lng } : {}), address: "", category: "", website: e.url || "" };
     return validateOuting({ ...makeOuting(place), planDate: day, notes: e.title.slice(0, 6000), createdAt: stamp, updatedAt: stamp });
@@ -200,6 +199,10 @@ export function saveForPlace(place, saves, places, placeById) {
 // A pick you passed by, as decide.js looks for it again: by its place too, for
 // a save comes back as a plan. An event is only ever itself.
 export const passedPick = ({ id, place, event }) => ({ id, place: event || !place ? null : { id: place.id, name: place.name, lat: place.lat, lng: place.lng } });
+
+// Which places there are to pick from. A list made from the map comes as new
+// objects with every save (useAlbum.js), though it is the same list.
+export const poolKey = (places, listed) => [places.length, ...places.map((p) => p.id), "/", ...(listed || [])].join();
 
 // The picks in the order they stood in (ids), new ones in the gaps.
 export function inPlace(picks, ids) {
@@ -226,7 +229,8 @@ export function planToAsk(outings, { now = new Date(), asked = [], places = [], 
   for (const plan of outings) {
     if (plan.status !== "planned" || plan.planDate !== yesterday || asked.includes(plan.id)) continue;
     const place = placeForOuting(plan, places, placeById);
-    if (place) return { plan, place };
+    // A visit since then has answered it.
+    if (place && !outings.some((o) => o.status === "visited" && o.visitDate >= yesterday && placeForOuting(o, places, placeById)?.id === place.id)) return { plan, place };
   }
   return null;
 }

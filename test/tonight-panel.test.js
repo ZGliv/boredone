@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inPlace, passedPick, planBack, planOff, planToAsk, saveFromPick, outingTypeOptions, eventsQuery, isoWithOffset, linkEvents, pickDay, pickView, planFor, planFromPick, saveForPlace, sessionDate, tonightContext, tonightEnd, tonightSaves } from "../src/tonight/tonightModel.js";
+import { inPlace, passedPick, planBack, planOff, planToAsk, saveFromPick, outingTypeOptions, eventsQuery, isoWithOffset, linkEvents, pickDay, pickView, planFor, planFromPick, poolKey, saveForPlace, sessionDate, tonightContext, tonightEnd, tonightSaves } from "../src/tonight/tonightModel.js";
+import { mergePlaces, nearbyAlbumPlaces } from "../src/album/album.js";
 import { decideTonight } from "../src/decide.js";
 import { makeSave } from "../src/saves.js";
 
@@ -275,4 +276,39 @@ test("Not tonight is kept until 5 am, over a reload, and goes with Delete everyt
     kept.set("boredone.tonight.v1", '{"night":"2026-11-13","refused":[null,{"id":4}],"asked":"no"}');
     assert.deepEqual(readNight("2026-11-13"), none);
   } finally { delete globalThis.localStorage; }
+});
+
+test("two events at one venue are two plans, and refusing one leaves the other and a plain plan alone", () => {
+  const now = new Date(2026, 10, 13, 18, 0), places = [bar], placeById = new Map([[bar.id, bar]]), known = { places, placeById };
+  const show = (id, title) => ({ id: `event:${id}`, kind: "event", place: bar, event: { id, title, start: "2026-11-13T21:00:00-05:00", venueName: bar.name, lat: bar.lat, lng: bar.lng } });
+  const early = show("e1", "Early show"), late = show("e2", "Late show");
+  const plan = planFromPick(early, { outings: [], now, ...known });
+  assert.equal(planFor(early, [plan], known).id, plan.id);
+  assert.equal(planFor(early, [{ ...plan, notes: "Early show\nwith Sam" }], known).id, plan.id, "a line of your own under it changes nothing");
+  assert.equal(planFor(late, [plan], known), null);
+  assert.equal(planFor({ place: bar }, [plan], known).id, plan.id, "the venue itself has a plan");
+  const second = planFromPick(late, { outings: [plan], now, ...known });
+  assert.notEqual(second.id, plan.id);
+  assert.equal(second.notes, "Late show");
+  // Planned before you knew of the show: not its plan, until you go to it.
+  const plain = { ...plan, id: "plain", notes: "", planDate: "2026-11-20" };
+  assert.equal(planFor(late, [plain], known), null);
+  const taken = planFromPick(late, { outings: [plain], now, ...known });
+  assert.deepEqual([taken.id, taken.planDate, taken.notes], ["plain", "2026-11-13", "Late show"]);
+});
+
+test("a visit since then answers for yesterday's plan", () => {
+  const places = [bar], placeById = new Map([[bar.id, bar]]), now = new Date(2026, 10, 14, 10, 0);
+  const plan = { id: "last", place: bar, planDate: "2026-11-13", status: "planned" }, visit = (visitDate) => ({ id: "v", place: bar, visitDate, status: "visited" });
+  assert.equal(planToAsk([plan, visit("2026-11-13")], { now, places, placeById }), null);
+  assert.equal(planToAsk([plan, visit("2026-10-01")], { now, places, placeById }).plan.id, "last");
+});
+
+test("saving or planning in a city without a written list leaves tonight's pool as it was", () => {
+  const guide = [bar, cafe, { ...bar, id: "p-park", name: "West End Overlook", category: "park", lat: 40.44 }].map((p) => ({ ...p, website: "https://example.com" }));
+  // As useAlbum.js makes them again whenever the journal changes.
+  const made = () => { const stamps = nearbyAlbumPlaces(guide, here, new Set()); return [mergePlaces(stamps, guide), new Set(stamps.map((s) => s.id))]; };
+  assert.notEqual(made()[0], made()[0]);
+  assert.equal(poolKey(...made()), poolKey(...made()));
+  assert.notEqual(poolKey(...made()), poolKey(made()[0].slice(1), null));
 });

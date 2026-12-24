@@ -47,6 +47,9 @@ export default function TonightPanel({ tonight, openId, setOpenId, placeOf, plan
 
   useEffect(() => { root.current.querySelector(".is-open")?.scrollIntoView({ block: "nearest" }); }, [openId]);
 
+  // Going or saving takes away the button that was pressed: on to the next one.
+  useEffect(() => { if (!pendingPick && openId && document.activeElement === document.body) root.current.querySelector(".is-open .actions .btn")?.focus({ preventScroll: true }); }, [pendingPick]);
+
   function down(event) {
     // A card down the side of a wide screen has nowhere to swipe to.
     if (matchMedia("(min-width: 900px)").matches || event.button > 0 || event.target.closest("button")) return;
