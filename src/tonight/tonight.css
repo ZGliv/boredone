@@ -1,6 +1,6 @@
 /* Tonight: a sheet at the foot of the map, low enough that the picks still show
    over it; on a wide screen the card at its left, like every page. */
-.tn { position: absolute; z-index: 7; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; max-height: min(64dvh, 100% - 190px); border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--sheet); box-shadow: var(--shadow-sheet); outline: none; overflow: hidden; animation: panel-in var(--t-med) var(--ease); transition: transform var(--t-med) var(--ease); }
+.tn { position: absolute; z-index: 7; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; max-height: min(64dvh, 100% - 190px); border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--sheet); box-shadow: var(--shadow-sheet); outline: none; overflow: hidden; transition: transform var(--t-med) var(--ease); }
 .tn-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 24px var(--gutter) 4px; touch-action: none; user-select: none; }
 .tn-head h2 { font-size: 27px; }
 .tn-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--gutter) calc(var(--safe-bottom) + 20px); }

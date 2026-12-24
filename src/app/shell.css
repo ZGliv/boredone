@@ -14,14 +14,17 @@
 .shell-alert span { flex: 1; }
 .shell-alert button { min-height: 40px; padding: 0 4px; border: 0; background: none; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 
-.panel { position: fixed; z-index: 12; top: calc(var(--top) + 60px); bottom: 0; left: var(--safe-left); right: var(--safe-right); display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--sheet); box-shadow: var(--shadow-sheet); outline: none; overflow: hidden; animation: panel-in var(--t-med) var(--ease); transition: transform var(--t-med) var(--ease); }
+.panel { position: fixed; z-index: 12; top: calc(var(--top) + 60px); bottom: 0; left: var(--safe-left); right: var(--safe-right); display: flex; flex-direction: column; border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--sheet); box-shadow: var(--shadow-sheet); outline: none; overflow: hidden; transition: transform var(--t-med) var(--ease); }
 .panel.is-modal { z-index: 40; }
-.panel-scrim { position: fixed; z-index: 39; inset: 0; background: var(--scrim); animation: fade-in var(--t-med) var(--ease); }
+.panel-scrim { position: fixed; z-index: 39; inset: 0; background: var(--scrim); }
 .panel-grab { position: absolute; z-index: 3; top: 0; left: 0; right: 0; height: 24px; touch-action: none; }
+/* Where the whole head takes the swipe, it only shows. */
+.panel-grab.is-mark { pointer-events: none; }
 .panel-grab::after { content: ""; position: absolute; top: 9px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--edge); }
 .panel-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 130px 0 16px; padding: 0 var(--gutter) calc(var(--safe-bottom) + 32px); }
-.panel-foot { flex: none; padding: 12px var(--gutter) calc(var(--safe-bottom) + 12px); border-top: 1px solid var(--line); background: var(--sheet); }
-@keyframes panel-in { from { transform: translateY(32px); opacity: 0; } }
+.panel-foot, .panel-foot-was { flex: none; padding: 12px var(--gutter) calc(var(--safe-bottom) + 12px); border-top: 1px solid var(--line); background: var(--sheet); }
+/* On its way out: a picture of itself (ui/slide.js), so nothing on it starts over. */
+.is-leaving, .is-leaving * { animation: none !important; transition: none !important; }
 
 /* The top of a page stays while the rest scrolls under it. */
 .page-head { position: sticky; z-index: 2; top: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; margin: 0 calc(var(--gutter) * -1); padding: 24px var(--gutter) 12px; background: var(--sheet); }

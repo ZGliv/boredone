@@ -17,6 +17,7 @@ import SortRanking from "../rank/SortRanking";
 import JournalPage from "../pages/JournalPage";
 import SettingsPage from "../pages/SettingsPage";
 import { Button, ConfirmProvider, Icon, ToastProvider, useConfirm, useToast } from "../ui";
+import { start } from "../ui/slide.js";
 import { leaveSteps } from "../ui/useBackStep.js";
 import useWide from "../ui/useWide.js";
 import { AppContext } from "./AppContext";
@@ -160,7 +161,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   // something on it (a sheet, a visit, what opened a place) has taken it.
   const first = useRef(true);
   useEffect(() => {
-    if (first.current) { first.current = false; return; }
+    if (first.current) { first.current = false; start(); return; }
     const timer = setTimeout(() => { if (document.activeElement === document.body) [...document.querySelectorAll(".stage, .panel:not([inert])")].at(-1)?.focus({ preventScroll: true }); });
     return () => clearTimeout(timer);
   }, [page]);
@@ -188,7 +189,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
           </div>
         )}
         <main className="stage" tabIndex={-1} aria-label="Map"><Boundary><MapPage /></Boundary></main>
-        {Page && <Panel key={under.current} keep={`${under.current}:${city.cityId}`} className={`page-${under.current}`} label={name} inert={overlaid ? "" : undefined} onClose={() => navigate("map")}><Boundary><Page /></Boundary></Panel>}
+        {Page && <Panel page={under.current} keep={`${under.current}:${city.cityId}`} className={`page-${under.current}`} label={name} inert={overlaid ? "" : undefined} onClose={() => navigate("map")}><Boundary><Page /></Boundary></Panel>}
         {(overlaid || standing) && <Boundary key={overlaid ? placeId : standing.id}><PlacePage place={standing} back={overlaid && Page ? name : ""} peek={peek} wanted={placeId} loading={!ready || album.status === "loading" || city.status === "loading" || !album.settled}
           onBack={overlaid ? closePlace : () => setPinned(null)} onClose={() => { setPinned(null); if (overlaid) { if (Page) navigate("map"); else closePlace(); } }}
           onExpand={() => openPlace(standing)} onPeekHeight={setPeekHeight} onPlace={overlaid ? openPlace : setPinned} /></Boundary>}
