@@ -50,3 +50,15 @@ test("no place has lost its id", { skip: !known() && "this copy of the code has 
   const lost = before.flatMap((album) => { const now = albums.get(album.id), ids = new Set(now ? keys([...now.places, ...now.spares]) : []); return keys([...album.places, ...album.spares]).filter((key) => !ids.has(key)).map((key) => `${album.id} ${key}`); });
   assert.deepEqual(lost, []);
 });
+
+test("the lists made from Wikidata are long enough, mixed and pictured", () => {
+  const towns = JSON.parse(readFileSync(new URL("../scripts/albums/sights.json", import.meta.url))), wrong = [];
+  for (const { id } of towns) {
+    const { source, places } = albums.get(id) || { places: [] }, kinds = Map.groupBy(places, (p) => (p.k === "landmark" ? p.i : p.k));
+    if (source !== "wikidata" || places.length < 8 || places.length > 20) wrong.push(`${id} has ${places.length}`);
+    for (const [kind, some] of kinds) if (some.length > 6) wrong.push(`${id} has ${some.length} of ${kind}`);
+    for (const p of places) if (!p.p?.[0]) wrong.push(`${id} ${p.n} has no photo`);
+    if (places.some((p, i) => i && p.s > places[i - 1].s)) wrong.push(`${id} is out of order`);
+  }
+  assert.deepEqual(wrong, []);
+});
