@@ -96,7 +96,7 @@ function List({ list, from }) {
       {ready && file.status !== "loading" && <div className="with-end">
         {mine ? <Button className="wide" onClick={() => setSending(true)}>Send yours back</Button>
           : album.id === key && album.stamps.length > 0 && <Button kind="plain" className="wide" disabled={!canEdit} onClick={() => actions.tickOff()}>Tick off where you have been</Button>}
-        {from && (from.chosen || done.length > 0) && <Button kind="text" onClick={() => { setCityId(from.id); navigate("map"); }}>Back to {from.name}</Button>}
+        {from && (from.chosen || done.length > 0) && <Button kind="text" onClick={() => { setCityId(from.city); navigate("map"); }}>Back to {from.city.name}</Button>}
         {!done.length && <HomeScreen />}
       </div>}
       <MapCredit className="note" />

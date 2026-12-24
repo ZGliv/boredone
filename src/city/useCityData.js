@@ -118,6 +118,7 @@ export default function useCityData(waiting = false) {
     if(!packById(id))setWorldCities(previous=>[choice,...previous.filter(city=>city.id!==id)].slice(0,12));
     setAttempt(0);try{localStorage.setItem(KEY,id);if(!packById(id)){const {name,detail,center,radiusKm}=choice;localStorage.setItem(CHOICE,JSON.stringify({id,name,detail,center,radiusKm,nearby:true}));}}catch{}
     setCityIdState(id);
+    return id;
   }
   async function searchArea(center) {
     const current=dataRef.current,id=idRef.current;
