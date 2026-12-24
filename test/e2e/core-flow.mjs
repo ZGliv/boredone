@@ -22,7 +22,9 @@
 // ranking -> Cologne is found and opens -> three of its places ticked off at
 // once are visits from some time ago, two of them to put in order -> a visit
 // begun far down the list ends there again -> a place saved in Pittsburgh is
-// under that city on Saved and opens it again.
+// under that city on Saved and opens it again. A part of town's heading leads to
+// the map with that part on it, and all but the last place in it ticked off, the
+// next visit there says it is done, and the list then folds it away.
 import { spawn, execSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -288,6 +290,55 @@ async function steps(browser, [width, height], out, full) {
     await dock("Fort Pitt Block House");
     await page.locator(".home-city", { hasText: "Pittsburgh" }).waitFor();
     await record("back on the Pittsburgh map");
+
+    // One part of town: from its heading to the map, and back to them all.
+    await go("list");
+    const heading = page.locator(".page-list .group-title button").first(), part = (await heading.locator("span").innerText()).trim();
+    const size = Number(/(\d+)$/.exec((await heading.locator("small").innerText()).trim())[1]);
+    await heading.click();
+    await page.locator(".home-part", { hasText: part }).waitFor();
+    await at("#map");
+    await record("one part of town on the map");
+    await page.locator(".home-part").press("Enter");
+    await layer(".home-part", false);
+    check(await page.evaluate(() => document.activeElement.matches(".home-city")), "the chip took the focus with it");
+
+    // Finish it: all but one ticked off, then the last by a visit.
+    await go("list");
+    await button("Tick off others you have been to").click();
+    const rows = page.locator(".been section", { has: page.locator("h2", { hasText: part }) }).first().locator(".been-row");
+    let left = "";
+    for (let i = 0; i < size; i++) {
+      if (await rows.nth(i).isDisabled()) continue;
+      if (!left) { left = (await rows.nth(i).locator(".row-title").innerText()).trim(); continue; }
+      await rows.nth(i).click();
+    }
+    check(left, `nothing left in ${part}`);
+    await page.locator(".been .panel-foot button").click();
+    await button("Skip").click();
+    await layer(".been", false);
+    await card(left).first().click();
+    await page.locator(".place .btn-main").click();
+    await button("Just save it").click();
+    await layer(".went", false);
+    await page.locator(".toast", { hasText: `That is all ${size} in` }).waitFor();
+    await at("#list");
+    check(await card(left).first().isVisible(), "the part folded while it was being read");
+    await record("a part of town finished");
+    const order = (from) => page.locator(`${from} h2`).evaluateAll((all) => all.map((h) => (h.querySelector("span") || h.firstChild).textContent).join(" | "));
+    const inList = await order(".page-list section");
+    await button("Tick off others you have been to").click();
+    await layer(".been", true);
+    check((await order(".been section")) === inList, `ticking off goes ${await order(".been section")}, the list ${inList}`);
+    await page.locator(".been").getByRole("button", { name: "Close", exact: true }).click();
+    await layer(".been", false);
+    await go("map"); await go("list");
+    const fold = page.locator(".page-list .group-title button[aria-expanded]", { hasText: part });
+    await fold.filter({ hasText: `All ${size}` }).waitFor();
+    check(!(await card(left).count()), "the finished part is not folded");
+    await fold.click();
+    await card(left).first().waitFor();
+    await record("the finished part opened");
 
     out.push(`page errors: ${errors.length ? errors.join(" | ") : "none"}`, "");
     check(!errors.length, `page errors: ${errors.join(" | ")}`);

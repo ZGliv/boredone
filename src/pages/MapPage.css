@@ -6,8 +6,8 @@
 .home-chip:disabled { color: var(--muted); cursor: default; }
 .home-chip[aria-pressed="true"] { border-color: var(--green); background: var(--green); color: var(--on-green); }
 .home-city { justify-self: start; max-width: 100%; }
-.home-city > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-city small { flex: none; color: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.home-city > span, .home-part > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-chip small { flex: none; color: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .home-switch { display: flex; padding: 3px; border: 1px solid var(--edge); border-radius: var(--r-control); background: var(--sheet); box-shadow: var(--shadow); color: var(--green); }
 .home-switch button { display: grid; place-items: center; width: 40px; height: 36px; border: 0; border-radius: 9px; background: none; cursor: pointer; }
 .home-switch button[aria-pressed="true"] { background: var(--green); color: var(--on-green); }
@@ -15,6 +15,9 @@
 /* What the map has to say about its places, under the controls. */
 .home-notes { position: absolute; z-index: 4; top: 62px; left: 10px; right: 10px; display: grid; justify-items: start; gap: 8px; pointer-events: none; }
 .home-notes > * { pointer-events: auto; }
+.home-part { max-width: 100%; }
+/* What is said over a place standing low goes under it. */
+body:has(.panel.is-peek):has(.home-part) .toast-slot { top: calc(var(--safe-top) + var(--header) + 116px); }
 .home-notes p { max-width: 400px; padding: 9px 13px; border-radius: var(--r-control); background: var(--sheet); box-shadow: var(--shadow); font-size: 13px; line-height: 1.4; }
 .home-notes p button { min-height: 28px; margin-left: 8px; padding: 0; border: 0; background: none; color: var(--green); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 

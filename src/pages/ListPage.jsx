@@ -2,9 +2,10 @@
 // beside it everything else the city has. The same page in every city.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../app/AppContext";
+import { targetHash } from "../app/routes";
 import useHashTarget from "../app/useHashTarget";
 import { distanceM } from "../cityBoard.js";
-import { districts } from "../album/districts.js";
+import { finishedParts, inOrder } from "../album/districts.js";
 import { SETS } from "../album/kinds.js";
 import { standings } from "../album/ranks.js";
 import MapCredit from "../album/MapCredit";
@@ -20,13 +21,13 @@ import "./ListPage.css";
 const LICENCE = <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>;
 
 export default function ListPage() {
-  const { album, states, outings, ranks, ready, canEdit, city, cityError, setChoosing, openPlace, actions, justTicked } = useApp();
+  const { album, states, outings, ranks, ready, canEdit, city, cityError, setChoosing, navigate, openPlace, actions, justTicked } = useApp();
   const { stamps: places, visits } = album, top = useRef(null);
   const [view, setView] = useState("list"), [show, setShow] = useState("all"), [kind, setKind] = useState(""), [asking, setAsking] = useState(false);
   // Only when location was already allowed on the map; the list never asks.
   const { here } = useHere(), [from, setFrom] = useState(null);
   const [target, clearTarget] = useHashTarget("list");
-  useEffect(() => { setView("list"); setShow("all"); setKind(""); setAsking(false); setFrom(null); }, [album.id]);
+  useEffect(() => { setView("list"); setShow("all"); setKind(""); setAsking(false); setFrom(null); setUnfolded([]); }, [album.id]);
   // "#list/<place id>" opens that place's page.
   useEffect(() => {
     if (!target || !places.length) return;
@@ -42,7 +43,11 @@ export default function ListPage() {
   // The part you are in comes first. Set once, before you start reading, so
   // the lines never move under your finger as you walk.
   useEffect(() => { if (here && middle && !from && (top.current?.closest(".panel-scroll")?.scrollTop || 0) < 40 && distanceM(here, middle) < 40000) setFrom(here); }, [here, middle, from]);
-  const parts = useMemo(() => (places.length ? districts(places, from || middle) : []), [places, from, middle]);
+  // The parts finished by the time the list opened stand folded after the others;
+  // one you finish while it is open stays where you are reading.
+  const folded = useMemo(() => (ready ? finishedParts(album.parts) : new Set()), [album.id, album.status, ready, places.length > 0]);
+  const [unfolded, setUnfolded] = useState([]);
+  const parts = useMemo(() => (places.length ? inOrder(album.parts, from || middle, folded) : []), [album.parts, from, middle, folded]);
   const spotOf = useMemo(() => {
     const { spot } = standings(ranks, outings), byId = new Map(outings.map((o) => [o.id, o]));
     return (place) => spot(byId.get(visits.get(place.id)?.outingId));
@@ -54,8 +59,7 @@ export default function ListPage() {
   // One kind at a time, with how many of what shows now it would leave.
   const counted = places.filter(inTab), shown = counted.filter((place) => !kind || place.set === kind);
   const kinds = [{ value: "", label: "Anything", count: counted.length }, ...SETS.filter((set) => places.some((p) => p.set === set.id)).map((set) => ({ value: set.id, label: set.name, count: counted.filter((p) => p.set === set.id).length }))];
-  // In each part, the ones there is a photo of first.
-  const showing = new Set(shown), parted = parts.map((part) => ({ ...part, shown: part.places.filter((p) => showing.has(p)).sort((a, b) => !a.mapPhoto - !b.mapPhoto) })).filter((part) => part.shown.length);
+  const showing = new Set(shown), parted = parts.map((part) => ({ ...part, shown: part.places.filter((p) => showing.has(p)) })).filter((part) => part.shown.length);
   const filter = kinds.length > 2 && <Button kind="text" className="list-filter" aria-expanded={asking} onClick={() => setAsking(!asking)}><Icon name="filter" size={18} />{kind ? kinds.find((k) => k.value === kind)?.label : "Filter"}</Button>;
   // Been to, but not on the list.
   const others = album.visitedElsewhere;
@@ -63,8 +67,18 @@ export default function ListPage() {
   const see = (next) => { setView(next); top.current?.closest(".panel-scroll")?.scrollTo({ top: 0 }); };
   // The button goes with the list it stands under: on from the page's name.
   const seeAll = () => { see("all"); requestAnimationFrame(() => top.current?.querySelector(".page-title")?.focus({ preventScroll: true })); };
-  // Many places at once: offered first thing while there is none, then at the foot.
-  const tickOff = () => actions.tickOff(from || middle);
+  // Many places at once: offered first thing while there is none, then at the
+  // foot; in the order the parts stand in here.
+  const tickOff = () => actions.tickOff({ ...(from || middle), folded });
+  // A part's heading goes to the map, with that part on it; a folded one opens.
+  const heading = (part) => {
+    const whole = part.done === part.places.length, tally = ready && <small className={whole ? "is-all" : ""}>{whole ? `All ${part.done}` : `${part.done} of ${part.places.length}`}</small>;
+    if (!part.area) return <>{part.name}{tally}</>;
+    if (folds(part)) return <button type="button" aria-expanded={isOpen(part)} onClick={() => setUnfolded((was) => (isOpen(part) ? was.filter((name) => name !== part.name) : [...was, part.name]))}><span>{part.name}</span>{tally}<Icon name={isOpen(part) ? "up" : "down"} size={18} /></button>;
+    return <button type="button" title="Show on map" onClick={() => showOnMap(part)}><span>{part.name}</span>{tally}<Icon name="map" size={18} /></button>;
+  };
+  const folds = (part) => tab !== "been" && folded.has(part.name) && part.done === part.places.length, isOpen = (part) => !folds(part) || unfolded.includes(part.name);
+  const showOnMap = (part) => navigate(targetHash("map", `part:${part.name}`));
   const miles = usesMiles(city, album.index), away = (place) => { const m = here && middle && distanceM(here, middle) < 40000 ? distanceM(here, place) : null; return m == null ? "" : awayText(m / 1000, miles); };
 
   return (
@@ -89,10 +103,11 @@ export default function ListPage() {
         {justTicked && <SortRow />}
         {parted.map((part, i) => (
           <section key={part.name || i} aria-label={part.name || undefined}>
-            {part.name && <h2 className="group-title">{part.name}{ready && <small>{part.places.filter(isDone).length} of {part.places.length}</small>}</h2>}
-            <ul className="spots">
+            {part.name && <h2 className="group-title">{heading(part)}</h2>}
+            {folds(part) && isOpen(part) && <Button kind="text" onClick={() => showOnMap(part)}><Icon name="map" size={18} />Show on map</Button>}
+            {isOpen(part) && <ul className="spots">
               {part.shown.map((place) => <li key={place.id}><PlaceCard place={place} state={states.get(place.id)} spot={spotOf(place)} away={away(place)} onOpen={openPlace} /></li>)}
-            </ul>
+            </ul>}
           </section>
         ))}
         {done > 0 && done < places.length && <Button kind="text" className="list-tick" disabled={!canEdit} onClick={tickOff}>Tick off others you have been to</Button>}

@@ -2,7 +2,7 @@
 // is the next one. Pure.
 import { distance } from "../recommendations.js";
 import { albumRowFor } from "../album/album.js";
-import { kindLabel } from "../city/placeText.js";
+import { placeLine } from "../city/placeText.js";
 
 // Distances read the way the road signs there do: miles in these countries.
 const MILES = new Set(["US", "GB", "LR", "MM"]);
@@ -30,19 +30,18 @@ export function shorten(text, max = 64) {
 }
 
 // Why this one is next. row: one of nextStamps(). That you planned it comes
-// before anything, then a place you know nearby, then how far you are, then its
-// own reason, then what it is.
+// before anything, then the part of town it would take you further in, then a
+// place you know nearby, then how far you are, then its own reason, then what
+// it is. said: the reasons just given for others, none of them given again.
 const NEARBY_KM = 1.61;
-export function nextWhy({ stamp, why, km, planned }, { stamps, visits, miles }) {
-  if (planned) return "You planned this one";
+export function nextWhy({ stamp, why, km, planned, part }, { stamps, visits, miles, said = [] }) {
   let near = null;
   for (const other of stamps) {
     if (other.id === stamp.id || !visits.has(other.id)) continue;
     const away = distance(other, stamp);
     if (away <= NEARBY_KM && (!near || away < near.away)) near = { other, away };
   }
-  const text = near ? `${awayText(near.away, miles)} from ${near.other.name}`
-    : km != null ? `${awayText(km, miles)} from you`
-    : why || shorten(stamp.line || "") || kindLabel(stamp.category);
-  return text && text[0].toUpperCase() + text.slice(1);
+  const reasons = [planned && "You planned this one", part, near && `${awayText(near.away, miles)} from ${near.other.name}`, km != null && `${awayText(km, miles)} from you`,
+    why, shorten(stamp.line || ""), placeLine(stamp)].filter(Boolean).map((text) => text[0].toUpperCase() + text.slice(1));
+  return reasons.find((text) => !said.includes(text)) || reasons.at(-1) || "";
 }

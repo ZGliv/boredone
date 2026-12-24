@@ -18,6 +18,7 @@ import useHere from "../tonight/useHere";
 import useTonight from "../tonight/useTonight";
 import useTonightEvents from "../tonight/useTonightEvents";
 import { albumView, nextStamps } from "../album/album.js";
+import { inOrder } from "../album/districts.js";
 import { likedSets } from "../album/ranks.js";
 import MapCredit from "../album/MapCredit";
 import { Icon, IconButton } from "../ui";
@@ -46,6 +47,11 @@ export default function MapPage() {
   const [further, setFurther] = useState("");
   const [scope, setScope] = useState("list"), stamps = album.stamps, onList = scope === "list" && stamps.length > 0;
   const [filter, setFilter] = useState(NO_FILTER);
+  // One part of town on its own (its name), from its heading on the list; other
+  // pages show the whole list beside them. frame: places to bring into view once.
+  const [partName, setPartName] = useState(""), [frame, setFrame] = useState(null), base = useRef(page);
+  if (page !== "place") base.current = page;
+  const part = (onList && base.current === "map" && album.parts.find((p) => p.area && p.name === partName)) || null;
   const { here, status: hereStatus, locate } = useHere();
   const closeTonight = () => { setTonightOn(false); setOpenId(null); };
   // Another city starts afresh; a wider ring of the same one keeps what you chose.
@@ -54,7 +60,7 @@ export default function MapPage() {
     const was = last.current;
     last.current = { cityId, list: album.id };
     if (was.cityId === cityId) return;
-    setSelected(null); closeTonight(); setAsked(false); setPassed([]);
+    setSelected(null); closeTonight(); setAsked(false); passOver([]); setPartName("");
     if (was.list !== album.id || album.id.startsWith("near:")) { setFilter(NO_FILTER); setScope("list"); }
   }, [cityId, album.id]);
   const [target, clearTarget] = useHashTarget("map");
@@ -63,10 +69,17 @@ export default function MapPage() {
     // "#map/all": everything the city has, to look further out from.
     if (target === "all") { setSelected(null); setScope("all"); setFurther(cityId); clearTarget(); return; }
     if (!target || !placeById.size) return;
+    // "#map/part:<name>": that part of town, once the list is there.
+    if (target.startsWith("part:")) {
+      if (album.status === "loading") return;
+      const named = album.parts.find((p) => p.area && p.name === target.slice(5));
+      if (named) showPart(named);
+      clearTarget(); return;
+    }
     const place = placeById.get(target);
     // The guide may be here before the list the place is on, or the sights beyond it.
     if (!place && (album.status === "loading" || cityStatus === "loading" || !album.settled)) return;
-    if (place) pickPlace(place);
+    if (place) goTo(place);
     clearTarget();
   }, [target, placeById, album.status, album.settled, cityStatus]);
   // Open on the middle of the list, close enough to tell its pins apart. Set
@@ -97,13 +110,18 @@ export default function MapPage() {
   // Until the list has come, or failed to, there is no saying which those are, so
   // nothing is drawn and nothing is said about the rest.
   const settled = album.status !== "loading";
-  const front = useMemo(() => (pickIds ? new Set(pickIds) : onList ? new Set(stamps.map((s) => s.id)) : null), [pickKey, onList, stamps]);
+  const front = useMemo(() => (pickIds ? new Set(pickIds) : onList ? new Set((part?.places || stamps).map((s) => s.id)) : null), [pickKey, onList, part, stamps]);
+  // With one part on, what you have been to elsewhere is a dot like the rest.
+  const marks = useMemo(() => (part && !pickIds ? new Map([...states].filter(([id]) => front.has(id) || id === selected?.id)) : states), [part, states, front, selected?.id]);
   const shown = useMemo(() => (onList || tonightOpen ? places : filterPlaces(places, states, filter)), [onList, tonightOpen, places, states, filter]);
-  // The next ones, best first; "Another" passes over the first for now.
-  const [passed, setPassed] = useState([]);
-  const next = useMemo(() => nextStamps(stamps, states, { here: inCity, liked: likedSets(outings) }), [stamps, states, inCity, outings]);
-  const upNext = next.find((row) => !passed.includes(row.stamp.id)) || next[0];
-  const pass = () => setPassed((was) => (was.length + 1 >= next.length ? [] : [...was, upNext.stamp.id]));
+  // The next ones, best first; "Another" passes over the first for now, and
+  // over the reason it was given. With one part on, the ones in it.
+  const [passed, passOver] = useState([]);
+  const all = useMemo(() => nextStamps(stamps, states, { here: inCity, liked: likedSets(outings), parts: album.parts }), [stamps, states, inCity, outings, album.parts]);
+  const next = part ? all.filter((row) => part.places.some((p) => p.id === row.stamp.id)).map((row) => ({ ...row, part: "" })) : all;
+  const upNext = next.find((row) => !passed.some((was) => was.id === row.stamp.id)) || next[0];
+  const why = upNext ? nextWhy(upNext, { stamps, visits: album.visits, miles, said: passed.map((was) => was.why) }) : "";
+  const pass = () => passOver((was) => (next.every((row) => row === upNext || was.some((w) => w.id === row.stamp.id)) ? [] : [...was, { id: upNext.stamp.id, why }]));
   // Before that, once: did last night's plan happen?
   const ask = useMemo(() => planToAsk(outings, { now: tonight.now, asked: tonight.asked, places, placeById }), [outings, sessionDate(tonight.now), tonight.asked, places]);
 
@@ -113,7 +131,8 @@ export default function MapPage() {
     : selected ? { lat: selected.lat, lng: selected.lng, key: `place-${selected.id}@${wide ? 0 : Math.round(footHeight / 40)}` }
     : openPick?.spot ? { lat: openPick.spot.lat, lng: openPick.spot.lng, back: true, key: `${openPick.id}@${Math.round(panelHeight / 40)}` }
     : tonightOpen && panelHeight && tonightSpots.length ? { points: tonightSpots, back: true, key: `tonight-${tonightSpots.map((s) => s.lat).join()}@${Math.round(panelHeight / 40)}` }
-    : follow && inCity ? { lat: inCity.lat, lng: inCity.lng, key: `here-${follow}` } : null;
+    : follow && inCity ? { lat: inCity.lat, lng: inCity.lng, key: `here-${follow}` }
+    : frame && page === "map" ? { points: frame, key: `frame-${frame[0].id}-${frame.length}@${Math.round(padBottom / 40)}` } : null;
 
   // One camera move to you per press of "Find me", then the map is yours.
   useEffect(() => {
@@ -121,6 +140,13 @@ export default function MapPage() {
     const timer = setTimeout(() => setFollow(0), 100);
     return () => clearTimeout(timer);
   }, [follow, inCity]);
+
+  // As with a part of town, once the card under it has its height.
+  useEffect(() => {
+    if (!frame || page !== "map") return;
+    const timer = setTimeout(() => setFrame(null), 300);
+    return () => clearTimeout(timer);
+  }, [frame, page]);
 
   // What "Find me" had to say goes after a while, or with the page.
   useEffect(() => {
@@ -143,12 +169,19 @@ export default function MapPage() {
     return () => document.removeEventListener("keydown", key);
   }, [tonightOpen, page]);
 
+  function showPart({ name, places }) { setSelected(null); closeTonight(); setScope("list"); setPartName(name); passOver([]); setFrame(places); }
+  // Back to the whole list, and to where it is thickest, as the map opened. The
+  // chip goes with it: whoever was on it is left on the city's name.
+  function showAll() { if (document.activeElement?.matches(".home-part")) document.querySelector(".home-city")?.focus({ preventScroll: true }); setPartName(""); passOver([]); if (opening) setFrame(stamps.filter((s) => distance(opening.center, s) <= opening.reach)); }
+
   function pickPlace(place) {
     setSelected(place);
     if (!place) return;
     closeTonight();
     showOnMap(place);
   }
+  // One you came to by name may be in another part of town than the one that is on.
+  function goTo(place) { if (!album.parts.find((p) => p.name === partName)?.places.some((p) => p.id === place.id)) setPartName(""); pickPlace(place); }
   // One the filter hides needs the map to show it, also when you came to it
   // from another place's page.
   function showOnMap(place) { if (!filterPlaces([place], states, filter).length) setFilter(NO_FILTER); }
@@ -214,8 +247,12 @@ export default function MapPage() {
   function nextCard() {
     // One you had been to before has no "I went" on its card: straight to the visit.
     if (ask) return { place: ask.place, eyebrow: "Yesterday's plan", title: `Did you make it to ${shorten(ask.place.name, 40)}?`, run: () => { tonight.answer(ask.plan.id); if (states.get(ask.place.id) === "done") actions.visit(ask.plan); else pickPlace(ask.place); },
-      onAnother: () => { tonight.answer(ask.plan.id); setPassed((was) => [...was, ask.place.id]); } };
-    if (upNext) return { place: upNext.stamp, eyebrow: "Up next", title: upNext.stamp.name, detail: nextWhy(upNext, { stamps, visits: album.visits, miles }), run: () => pickPlace(upNext.stamp), onAnother: next.length > 1 ? pass : null };
+      onAnother: () => { tonight.answer(ask.plan.id); passOver((was) => [...was, { id: ask.place.id }]); } };
+    if (upNext) return { place: upNext.stamp, eyebrow: "Up next", title: upNext.stamp.name, detail: why, run: () => pickPlace(upNext.stamp), onAnother: next.length > 1 ? pass : null };
+    if (part && all.length) {
+      const [on] = inOrder(album.parts.filter((p) => p.area && p.done < p.places.length), part.at);
+      return { title: `All ${part.done} done in ${part.short}`, detail: on ? `Next: ${on.short}, ${on.places.length - on.done} left` : `See the rest of the ${name} list`, run: () => (on ? showPart(on) : showAll()) };
+    }
     if (stamps.length) return { title: `All ${stamps.length} done`, detail: `You have been everywhere on the ${name} list. Pick another city.`, run: openCities };
     if (album.status === "error" || cityStatus === "error") return { title: "Try again", detail: `The ${name} list didn't load.`, run: album.retry };
     if (album.status === "loading" || !cityReady) return { title: name, detail: "Loading the list" };
@@ -225,7 +262,7 @@ export default function MapPage() {
   const total = ready && stamps.length ? `${album.visits.size} of ${stamps.length}` : "", listing = page === "list";
   return (
     <div className="home" style={{ "--foot": `${padBottom}px` }}>
-      <WorldMap places={settled ? shown : NONE} front={front} states={states} loading={!settled || (cityStatus === "loading" && !shown.length)} cityId={cityId} center={center} zoom={further === cityId ? Math.max(opening?.zoom || 0, AREA_ZOOM + 0.5) : opening?.zoom} here={inCity} onViewport={setViewport} warmTo={warmTo} focus={focus} padTop={PAD_TOP} padBottom={padBottom} padLeft={wide ? PAD_LEFT : 0}
+      <WorldMap places={settled ? shown : NONE} front={front} states={marks} loading={!settled || (cityStatus === "loading" && !shown.length)} cityId={cityId} center={center} zoom={further === cityId ? Math.max(opening?.zoom || 0, AREA_ZOOM + 0.5) : opening?.zoom} here={inCity} onViewport={setViewport} warmTo={warmTo} focus={focus} padTop={PAD_TOP} padBottom={padBottom} padLeft={wide ? PAD_LEFT : 0}
         selectedIds={pickIds || [page === "place" ? openPlaceRecord?.id : page === "map" ? selected?.id : null].filter(Boolean)} alone={!!pickIds}
         onSelect={pressMap} />
 
@@ -240,6 +277,7 @@ export default function MapPage() {
         </div>
       </div>
       {page === "map" && !(wide && (tonightOpen || selected)) && <div className="home-notes">
+        {part && !tonightOpen && <button type="button" className="home-chip home-part" aria-label={`${part.name}, ${part.done} of ${part.places.length}. Show all of ${name}`} title={`Show all of ${name}`} onClick={showAll}><span>{part.name}</span><small>{part.done} of {part.places.length}</small><Icon name="close" size={16} /></button>}
         {areaButton && <button type="button" className="home-chip home-area" disabled={areaStatus === "loading" || !cityReady} onClick={() => searchArea({ lat: viewport.lat, lng: viewport.lng })}>{areaStatus === "loading" ? "Downloading" : "Search this area"}</button>}
         {areaNote && <p role="status">{areaNote}</p>}
         {findNote && <p role="status">{findNote}</p>}
@@ -261,7 +299,7 @@ export default function MapPage() {
           onGo={go} onDone={(plan) => actions.visit(plan)} />
       ) : !selected && <NextDock {...nextCard()} onHeight={setDockHeight} />)}
 
-      {choosing && <CityPanel onClose={() => setChoosing(false)} {...(page === "map" && { scope, setScope: (value) => { setScope(value); setSelected(null); }, filter, setFilter, onPlace: pickPlace })} />}
+      {choosing && <CityPanel onClose={() => setChoosing(false)} {...(page === "map" && { scope, setScope: (value) => { setScope(value); setSelected(null); }, filter, setFilter, onPlace: goTo })} />}
       {pile.element}
     </div>
   );
