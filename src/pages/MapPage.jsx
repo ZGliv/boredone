@@ -41,7 +41,7 @@ export default function MapPage() {
   const [pendingPick, setPendingPick] = useState(null), saving = useRef(false);
   const [viewport, setViewport] = useState(null);
   const [follow, setFollow] = useState(0), [asked, setAsked] = useState(false), [warmTo, setWarmTo] = useState(null);
-  const [tonightOn, setTonightOn] = useState(false), [openId, setOpenId] = useState(null), [panelHeight, setPanelHeight] = useState(0), [dockHeight, setDockHeight] = useState(90);
+  const [tonightOn, setTonightOn] = useState(""), [openId, setOpenId] = useState(null), [panelHeight, setPanelHeight] = useState(0), [dockHeight, setDockHeight] = useState(90);
   // "list": this city's list, with the rest as dots. "all": every place alike.
   // further: the city you came to search further out in, from its list.
   const [further, setFurther] = useState("");
@@ -53,7 +53,7 @@ export default function MapPage() {
   if (page !== "place") base.current = page;
   const part = (onList && base.current === "map" && album.parts.find((p) => p.area && p.name === partName)) || null;
   const { here, status: hereStatus, locate } = useHere();
-  const closeTonight = () => { setTonightOn(false); setOpenId(null); };
+  const closeTonight = () => { setTonightOn(""); setOpenId(null); };
   // Another city starts afresh; a wider ring of the same one keeps what you chose.
   const last = useRef({ cityId, list: album.id });
   useEffect(() => {
@@ -101,7 +101,9 @@ export default function MapPage() {
     const venue = normalizeName(pick.event?.venueName || ""), named = venue ? places.filter((p) => normalizeName(p.name) === venue) : [];
     return named.length === 1 ? named[0] : null;
   };
-  const tonightOpen = tonightOn && page === "map" && !selected && places.length > 0;
+  // Open in the city it was opened in: in the next one the map would take the
+  // old city for the view to glide back to.
+  const tonightOpen = tonightOn === cityId && page === "map" && !selected && places.length > 0;
   const openPick = tonightOpen ? tonight.picks.find((p) => p.id === openId) : null;
   // While it is open its three are the pins, named, and all else is dots.
   const pickIds = tonightOpen ? tonight.picks.map((p) => drawnFor(p)?.id).filter(Boolean) : null, pickKey = pickIds?.join();
@@ -274,7 +276,7 @@ export default function MapPage() {
         <button type="button" className="home-chip home-city" aria-haspopup="dialog" aria-label={`${name}${total && `, ${total}`}. Change city or what the map shows`} onClick={openCities}>
           <span>{name}</span>{total && <small>{total}</small>}<Icon name="down" size={16} />
         </button>
-        <button type="button" className="home-chip home-tonight" aria-pressed={tonightOpen} disabled={!places.length} onClick={() => { if (tonightOpen) { closeTonight(); return; } setSelected(null); tonight.refresh(); setTonightOn(true); if (page !== "map") navigate("map"); }}>Tonight</button>
+        <button type="button" className="home-chip home-tonight" aria-pressed={tonightOpen} disabled={!places.length} onClick={() => { if (tonightOpen) { closeTonight(); return; } setSelected(null); tonight.refresh(); setTonightOn(cityId); if (page !== "map") navigate("map"); }}>Tonight</button>
         <div className="home-switch" role="group" aria-label="View">
           <button type="button" aria-label="Map" title="Map" aria-pressed={page === "map"} onClick={toMap}><Icon name="map" size={20} /></button>
           <button type="button" className="home-list" aria-label="List" title="List" aria-pressed={listing} onClick={() => navigate("list")}><Icon name="list" size={20} /></button>
