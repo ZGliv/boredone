@@ -1,7 +1,8 @@
 // "Where have you been?": the open city's list to tick off in one pass, then,
 // for the ones just ticked, how they were. Nothing is written until the end,
 // and then all at once. App renders it over everything.
-//   from: {lat, lng} the parts of town start at, as on the list
+//   from: {lat, lng, folded} where the parts of town start, and the names of the
+//   finished ones that stand after the others, as on the list; none from elsewhere
 //   onSave(rows): [{place, rating}]; throws when they could not be kept
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../app/AppContext";
@@ -21,7 +22,7 @@ export default function BeenPass({ from, onClose, onSave }) {
   const { album } = useApp(), confirm = useConfirm(), { stamps, visits } = album;
   const [ticks, setTicks] = useState({}), [rating, setRating] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
   // The list's own order. The one it opened with holds, so no row moves under your finger.
-  const [start] = useState(() => from || middle(stamps)), [finished] = useState(() => finishedParts(album.parts));
+  const [start] = useState(() => from || middle(stamps)), [finished] = useState(() => from?.folded || finishedParts(album.parts));
   const parts = useMemo(() => inOrder(album.parts, start, finished), [album.parts, start, finished]);
   const ticked = parts.flatMap((part) => part.places).filter((p) => p.id in ticks && !visits.has(p.id));
   const total = visits.size + ticked.length, many = `${ticked.length} ${ticked.length === 1 ? "place" : "places"}`;

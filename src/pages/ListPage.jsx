@@ -67,8 +67,9 @@ export default function ListPage() {
   const see = (next) => { setView(next); top.current?.closest(".panel-scroll")?.scrollTo({ top: 0 }); };
   // The button goes with the list it stands under: on from the page's name.
   const seeAll = () => { see("all"); requestAnimationFrame(() => top.current?.querySelector(".page-title")?.focus({ preventScroll: true })); };
-  // Many places at once: offered first thing while there is none, then at the foot.
-  const tickOff = () => actions.tickOff(from || middle);
+  // Many places at once: offered first thing while there is none, then at the
+  // foot; in the order the parts stand in here.
+  const tickOff = () => actions.tickOff({ ...(from || middle), folded });
   // A part's heading goes to the map, with that part on it; a folded one opens.
   const heading = (part) => {
     const whole = part.done === part.places.length, tally = ready && <small className={whole ? "is-all" : ""}>{whole ? `All ${part.done}` : `${part.done} of ${part.places.length}`}</small>;

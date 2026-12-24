@@ -299,8 +299,9 @@ async function steps(browser, [width, height], out, full) {
     await page.locator(".home-part", { hasText: part }).waitFor();
     await at("#map");
     await record("one part of town on the map");
-    await page.locator(".home-part").click();
+    await page.locator(".home-part").press("Enter");
     await layer(".home-part", false);
+    check(await page.evaluate(() => document.activeElement.matches(".home-city")), "the chip took the focus with it");
 
     // Finish it: all but one ticked off, then the last by a visit.
     await go("list");
@@ -324,6 +325,13 @@ async function steps(browser, [width, height], out, full) {
     await at("#list");
     check(await card(left).first().isVisible(), "the part folded while it was being read");
     await record("a part of town finished");
+    const order = (from) => page.locator(`${from} h2`).evaluateAll((all) => all.map((h) => (h.querySelector("span") || h.firstChild).textContent).join(" | "));
+    const inList = await order(".page-list section");
+    await button("Tick off others you have been to").click();
+    await layer(".been", true);
+    check((await order(".been section")) === inList, `ticking off goes ${await order(".been section")}, the list ${inList}`);
+    await page.locator(".been").getByRole("button", { name: "Close", exact: true }).click();
+    await layer(".been", false);
     await go("map"); await go("list");
     const fold = page.locator(".page-list .group-title button[aria-expanded]", { hasText: part });
     await fold.filter({ hasText: `All ${size}` }).waitFor();

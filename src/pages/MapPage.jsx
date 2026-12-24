@@ -170,8 +170,9 @@ export default function MapPage() {
   }, [tonightOpen, page]);
 
   function showPart({ name, places }) { setSelected(null); closeTonight(); setScope("list"); setPartName(name); passOver([]); setFrame(places); }
-  // Back to the whole list, and to where it is thickest, as the map opened.
-  function showAll() { setPartName(""); passOver([]); if (opening) setFrame(stamps.filter((s) => distance(opening.center, s) <= opening.reach)); }
+  // Back to the whole list, and to where it is thickest, as the map opened. The
+  // chip goes with it: whoever was on it is left on the city's name.
+  function showAll() { if (document.activeElement?.matches(".home-part")) document.querySelector(".home-city")?.focus({ preventScroll: true }); setPartName(""); passOver([]); if (opening) setFrame(stamps.filter((s) => distance(opening.center, s) <= opening.reach)); }
 
   function pickPlace(place) {
     setSelected(place);
