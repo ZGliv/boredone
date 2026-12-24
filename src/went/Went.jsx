@@ -37,7 +37,7 @@ function Visit({ people = [], ranks, onRanks, preserveDate = false, ...props }) 
   const { place, rating } = draft, typed = place.source === "You", editing = outings.some((o) => o.id === outing.id && o.status === "visited");
   // The city's copy of a place knows its photo; a visit's own may not.
   const listed = (o) => placeForOuting(o, places, placeById) || o.place;
-  const groupName = RANK_GROUPS.find((g) => g.id === rankGroup(place)).name, rows = useMemo(() => rankRows(ranks, outings, draft), [ranks, outings, place]);
+  const groupName = RANK_GROUPS.find((g) => g.id === rankGroup(place)).name, rows = useMemo(() => rankRows(ranks, outings, draft), [ranks, outings, place, rating]);
 
   // Where a verdict puts it until you say (spot null): back where the place was,
   // or first of its verdict; else nowhere yet, and the others there are rivals.
@@ -89,9 +89,12 @@ function Visit({ people = [], ranks, onRanks, preserveDate = false, ...props }) 
   function move(next, follow) {
     if (next < 0 || next > rows.length) return;
     remember(follow);
-    setSpot(next);
     const verdict = verdictAt(rows, next, rating);
-    if (verdict !== rating) update({ rating: verdict });
+    if (verdict === rating) { setSpot(next); return; }
+    // One that was only there to compare with goes with the verdict.
+    const kept = new Set(rankRows(ranks, outings, { ...draft, rating: verdict }).map((r) => r.outing.id));
+    setSpot(rows.slice(0, next).filter((r) => kept.has(r.outing.id)).length);
+    update({ rating: verdict });
   }
 
   const save = busy ? "Saving" : at >= 0 ? `Save as ${rank}` : unsettled ? "Save, rank later" : "Just save it";

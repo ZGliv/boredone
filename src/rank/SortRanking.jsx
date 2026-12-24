@@ -3,7 +3,7 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../app/AppContext";
 import Panel from "../app/Panel";
-import { openingSpot, placeAt, RANK_GROUPS, rankGroup, rankRows, tierOf, unplaced } from "../album/ranks.js";
+import { openingSpot, placeAt, RANK_GROUPS, rankGroup, rankRows, standings, tierOf, unplaced } from "../album/ranks.js";
 import { placeForOuting } from "../city/cityPlaces";
 import { verdictLabel } from "../done/boardView";
 import useScreen from "../place/useScreen";
@@ -17,14 +17,15 @@ export default function SortRanking({ onRanks, onClose }) {
   const screen = useScreen(onClose);
   useBackStep(onClose);
   const [later, setLater] = useState([]), [last, setLast] = useState("");
-  const left = useMemo(() => unplaced(ranks, outings).filter((o) => !later.includes(o.id)), [ranks, outings, later]);
-  const visit = left[0], rows = useMemo(() => (visit ? rankRows(ranks, outings, visit) : []), [ranks, outings, visit]);
+  // One you skipped is out of it until next time, also as the one to compare with.
+  const among = useMemo(() => outings.filter((o) => !later.includes(o.id)), [outings, later]), left = useMemo(() => unplaced(ranks, among), [ranks, among]);
+  const visit = left[0], rows = useMemo(() => (visit ? rankRows(ranks, among, visit) : []), [ranks, among, visit]);
   const tier = visit && tierOf(visit.rating), rivals = rows.filter((r) => r.tier === tier).map((r) => r.outing);
   const group = visit && RANK_GROUPS.find((g) => g.id === rankGroup(visit.place)).name;
   const look = (o) => placeForOuting(o, places, placeById) || o.place;
-  const put = (at) => onRanks((now) => placeAt(now, outings, visit, at));
-  // The first with its verdict has nothing to be held against. After the last
-  // one there is nothing left to ask.
+  const put = (at) => onRanks((now) => placeAt(now, among, visit, at));
+  // One typed without a town can be the same as two that differ, which leaves
+  // nothing to hold it against. After the last one there is nothing left to ask.
   const asked = useRef(false);
   useLayoutEffect(() => {
     if (visit && !rivals.length) put(openingSpot(rows, visit.rating));
@@ -35,7 +36,8 @@ export default function SortRanking({ onRanks, onClose }) {
   useLayoutEffect(() => { if (asked.current && document.activeElement === document.body) screen.current?.focus({ preventScroll: true }); }, [visit?.id]);
   function placed(i) {
     const at = rows.findIndex((r) => r.tier === tier) + i;
-    setLast(`${visit.place.name} is #${at + 1} in ${group.toLowerCase()}`);
+    // The number it has on You, where one skipped here has none.
+    setLast(`${visit.place.name} is #${standings(placeAt(ranks, among, visit, at), outings).spot(visit).rank} in ${group.toLowerCase()}`);
     put(at);
   }
   return (

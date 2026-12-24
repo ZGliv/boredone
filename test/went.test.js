@@ -80,6 +80,29 @@ test("the only place with its verdict has its spot, and keeps it once compared",
   assert.deepEqual(unplaced(placeAt({}, [a, b], a, 0), [a, b]), []);
 });
 
+test("where all with a verdict are waiting, the newest is compared with, and only the answer gives the two a spot", () => {
+  const outings = ["a", "b", "c"].map((id, i) => ({ ...visit(id, id.toUpperCase()), visitDate: `2026-12-0${3 - i}` })), fine = visit("f", "F", 3), mine = visit("m", "M");
+  const all = [...outings, fine], ids = (v, from = all) => rankRows({}, from, v).map((r) => r.outing.id);
+  assert.deepEqual(ids(mine), ["a", "f"]);
+  assert.equal(spotOf({}, all, mine), null);
+  assert.deepEqual(ids(outings[0]), ["b", "f"]);
+  // Another verdict is told nothing about them: they have no number to be below.
+  assert.deepEqual(ids({ ...mine, rating: 3 }), ["f"]);
+  const next = placeAt({}, all, mine, 1);
+  assert.deepEqual(next.food[5], ["a", "m"]);
+  assert.deepEqual(unplaced(next, [...all, mine]).map((o) => o.id), ["b", "c"]);
+  assert.deepEqual(rankedVisits(next, [...all, mine], "food").map((r) => r.rank), [1, 2, null, null, 3]);
+});
+
+test("changing a visit that has its spot gives none to one that waits", () => {
+  const a = visit("a", "A"), b = visit("b", "B"), c = visit("c", "C"), ranks = { food: { 5: ["a"], 3: [], 1: [] } };
+  for (const outings of [[a, b], [a, b, c]]) {
+    assert.deepEqual(rankRows(ranks, outings, a), []);
+    assert.equal(spotOf(ranks, outings, a), 0);
+    assert.deepEqual(placeAt(ranks, outings, a, 0).food[5], ["a"]);
+  }
+});
+
 test("a visit whose spot was put off keeps its verdict and none of its old number", () => {
   const a = visit("a", "A", 3), b = visit("b", "B", 3), c = visit("c", "C"), ranks = { food: { 5: ["a", "c"], 3: ["b"], 1: [] } };
   assert.deepEqual(rankedVisits(ranks, [a, b, c], "food").map((r) => [r.outing.id, r.rank]), [["c", 1], ["b", 2], ["a", null]]);

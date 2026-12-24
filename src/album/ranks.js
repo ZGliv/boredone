@@ -57,17 +57,30 @@ export function rankOrder(ranks, outings, group, tier) {
   return [...placed, ...waiting];
 }
 
+// The placed visits with a visit's verdict, and which of them is its own: itself,
+// else an earlier visit there. -1 when there is neither.
+function standing(ranks, outings, visit) {
+  const tier = tierOf(visit.rating), order = tier ? sorted(ranks, outings, rankGroup(visit.place), tier).placed : [];
+  const own = order.findIndex((o) => o.id === visit.id);
+  return { order, mine: own < 0 ? order.findIndex((o) => alike(o, visit)) : own };
+}
 // Choosing a spot: the other places in a visit's group that have one, best
 // first, one row per place, and the order after putting the visit before row `at`.
+// Where every other place with its verdict is still waiting, the newest of them
+// is a row too: it is the one to compare with, and gets its spot by the answer.
 export function rankRows(ranks, outings, visit) {
   const group = rankGroup(visit.place), others = stillMeant(outings).filter((o) => o.id !== visit.id && !alike(o, visit));
-  return onePerPlace([5, 3, 1].flatMap((tier) => sorted(ranks, others, group, tier).placed.map((outing) => ({ outing, tier }))));
+  const { order, mine } = standing(ranks, outings, visit);
+  return onePerPlace([5, 3, 1].flatMap((tier) => {
+    const { placed, waiting } = sorted(ranks, others, group, tier), own = tier === tierOf(visit.rating);
+    // With a spot of its own already, there is nothing to ask the others for.
+    const rows = own && mine >= 0 ? order.filter((o) => others.includes(o)) : own && !placed.length ? waiting.slice(0, 1) : placed;
+    return rows.map((outing) => ({ outing, tier }));
+  }));
 }
-// Where a visit stands among those rows: its own spot, else the one an earlier
-// visit there got for the same verdict. Null when there is neither.
+// Where a visit stands among those rows, or null when it has no spot.
 export function spotOf(ranks, outings, visit) {
-  const tier = tierOf(visit.rating), order = tier ? sorted(ranks, outings, rankGroup(visit.place), tier).placed : [];
-  const own = order.findIndex((o) => o.id === visit.id), mine = own < 0 ? order.findIndex((o) => alike(o, visit)) : own;
+  const tier = tierOf(visit.rating), { order, mine } = standing(ranks, outings, visit);
   if (mine < 0) return null;
   const before = new Set(order.slice(0, mine).map((o) => o.id));
   return rankRows(ranks, outings, visit).filter((r) => r.tier > tier || before.has(r.outing.id)).length;
@@ -89,7 +102,7 @@ export function placeAt(ranks, outings, visit, at) {
   // An earlier visit to the same place follows this one: the newest word counts.
   const others = rankOrder(ranks, outings, group, tier).filter((o) => o.id !== visit.id), again = others.filter((o) => alike(o, visit)).map((o) => o.id);
   const had = ranks?.[group]?.[tier] || [], order = others.map((o) => o.id).filter((id) => had.includes(id) && !again.includes(id));
-  // The one it was compared with may have had its spot by being alone.
+  // The one it was compared with may have had its spot by being alone, or none.
   for (const { outing } of rows) if (!order.includes(outing.id)) order.push(outing.id);
   const next = rows.find((r) => r.i >= at), spot = next ? order.indexOf(next.outing.id) : order.length;
   order.splice(spot, 0, visit.id, ...again);
