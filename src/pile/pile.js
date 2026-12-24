@@ -2,6 +2,7 @@
 // pasted share, and turning resolver answers into "Is this the place?" picks.
 // No React, no storage, no network.
 import { localDate, nightDate } from "../model.js";
+import { normalizeName } from "../cityBoard.js";
 import { expiringSoon, isExpired, lastDay } from "../saves.js";
 import { matchCandidates, distanceKm, nameTokens } from "../saveMatch.js";
 import { parseSaveUrl, splitShare, TRACKING } from "../saveSource.js";
@@ -184,10 +185,12 @@ export function candidateQueue(candidates = [], places = [], near = null) {
 }
 
 // A few typed words are most likely a name the city already has, so those need
-// no resolver. A link or a longer caption does.
+// no resolver. A link or a longer caption does. The very name typed comes first.
 export function namedQueue({ url = "", text = "" }, places = [], near = null) {
   const words = text.trim().split(/\s+/);
-  return url || !words[0] || words.length > 6 ? [] : candidateQueue([{ name: text.trim() }], places, near);
+  if (url || !words[0] || words.length > 6) return [];
+  const typed = normalizeName(text), exact = ({ place }) => normalizeName(place.name) === typed;
+  return candidateQueue([{ name: text.trim() }], places, near).sort((a, b) => exact(b) - exact(a));
 }
 
 // Dates the caption gave, for a save that has none of its own yet.

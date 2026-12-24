@@ -143,6 +143,10 @@ test('a typed name is matched without the resolver; a link, a caption or an unkn
   assert.deepEqual(namedQueue({text: 'you have to see Randyland before it closes'}, places), []);
   assert.deepEqual(namedQueue({text: 'Nowhere Diner'}, places), []);
   assert.deepEqual(namedQueue({}, places), []);
+  // The very name typed comes before a nearer branch spelled another way.
+  const branches = [place('near', 'Primanti Bros.', 40.441, -79.996, 'restaurant'), place('far', 'Primanti Brothers', 40.46, -79.97, 'restaurant')], near = {lat: 40.4406, lng: -79.9959};
+  assert.deepEqual(namedQueue({text: 'primanti brothers'}, branches, near).map((row) => row.place.id), ['far', 'near']);
+  assert.deepEqual(namedQueue({text: 'primanti bros'}, branches, near).map((row) => row.place.id), ['near', 'far']);
 });
 
 test('saves go by city: the open one first and in its order, then the newest, the unknown last', () => {

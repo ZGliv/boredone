@@ -23,7 +23,7 @@ export default function useOutingForm({ outing, onClose, onSave, onSaved = () =>
     [dirty, setDirty] = useState(false);
   const draftId = useRef(recovery?.id || crypto.randomUUID());
   const lastDraftStamp = useRef(recovery?.savedAt);
-  const timer = useRef(), writes = useRef(Promise.resolve()), ended = useRef(false), disposed = useRef(false);
+  const timer = useRef(), writes = useRef(Promise.resolve()), ended = useRef(false), disposed = useRef(false), photoField = useRef(null);
   useEffect(() => { disposed.current = false; return () => { disposed.current = true; ended.current = true; clearTimeout(timer.current); }; }, []);
 
   function record(value) {
@@ -48,6 +48,8 @@ export default function useOutingForm({ outing, onClose, onSave, onSaved = () =>
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty, photoBusy]);
+  // Off while photos were prepared, their field lost the focus.
+  useEffect(() => { if (!photoBusy && photoField.current && document.activeElement === document.body) photoField.current.focus({ preventScroll: true }); }, [photoBusy]);
 
   function update(fields) {
     // It may have put right what was wrong. A changed original stays changed.
@@ -73,6 +75,7 @@ export default function useOutingForm({ outing, onClose, onSave, onSaved = () =>
   }
   async function addPhotos(event) {
     const files = [...event.target.files];
+    photoField.current = event.target;
     event.target.value = "";
     if (files.length + draft.photos.length > MAX_PHOTOS) { setError(`${MAX_PHOTOS} photos max`); return; }
     setPhotoBusy(true);

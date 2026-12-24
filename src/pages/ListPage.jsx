@@ -22,7 +22,7 @@ import "./ListPage.css";
 const LICENCE = <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>;
 
 export default function ListPage() {
-  const { album, states, outings, ranks, ready, canEdit, city, cityError, setChoosing, navigate, openPlace, actions, justTicked } = useApp();
+  const { album, states, outings, ranks, ready, canEdit, city, setChoosing, navigate, openPlace, actions, justTicked } = useApp();
   const { stamps: places, visits } = album, top = useRef(null);
   const [view, setView] = useState("list"), [show, setShow] = useState("all"), [kind, setKind] = useState(""), [asking, setAsking] = useState(false);
   // Only when location was already allowed on the map; the list never asks.
@@ -88,7 +88,7 @@ export default function ListPage() {
     <div ref={top}>
       <PageHead title={`Around ${city.name || album.name}`} />
       {album.status === "loading" && <p className="empty-line" role="status">Getting the list for {album.name}.</p>}
-      {album.status === "error" && <div className="empty" role="alert"><p>{cityError || "This list didn't load."}</p><Button kind="plain" onClick={album.retry}>Try again</Button></div>}
+      {album.status === "error" && <div className="empty" role="alert"><p>The {album.name} list didn't load.</p><Button kind="plain" onClick={album.retry}>Try again</Button></div>}
       {album.status === "empty" && <div className="empty"><p>The map has no places to go in {album.name} yet. Pick a bigger town nearby.</p><Button kind="plain" onClick={() => setChoosing(true)}>Change city</Button></div>}
       {album.standIn && <div className="empty" role="alert"><p>The full list for {album.name} didn't load. This is a shorter one from the map.</p><Button kind="plain" onClick={album.retry}>Try again</Button></div>}
       {more && places.length > 0 && <SegmentedControl className="list-view" label="Which places" value={all ? "all" : "list"} onChange={see} options={[{ value: "list", label: `The ${places.length}` }, { value: "all", label: <>Everything <small>{count(album.places.length)}</small></> }]} />}

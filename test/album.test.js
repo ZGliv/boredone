@@ -5,7 +5,7 @@ import { albumPlaces, albumRowFor, albumRowNear, albumView, mergePlaces, morePla
 import { likedSets, openingSpot, placeAt, rankOrder, rankRows, verdictAt } from "../src/album/ranks.js";
 import { countParts, districts, finishedParts, inOrder } from "../src/album/districts.js";
 import { ALBUM_KINDS, SETS, setOf } from "../src/album/kinds.js";
-import { placeStates } from "../src/city/cityPlaces.js";
+import { placeForOuting, placeStates } from "../src/city/cityPlaces.js";
 import { validateOuting } from "../src/model.js";
 import { VENUE_KINDS } from "../src/venues.js";
 import { ICONS, kindIcon } from "../src/ui/icons.js";
@@ -52,6 +52,10 @@ test("a place listed under one name counts for every entry it stands for", () =>
   assert.deepEqual(mergePlaces(stamps, more).map((p) => p.name), ["Place 1", "Place 2", "Elsewhere"]);
   for (const id of ["wd:Q1", "wd:Q7", "wd:Q9"]) assert.deepEqual([...stampVisits(stamps, [visit("v1", { id, name: "Museum of Art", lat: 40.6, lng: -80 })]).keys()], ["al:town:Q1"], id);
   assert.equal(stampVisits(stamps, [visit("v1", { id: "wd:Q3", name: "Elsewhere", lat: 40.7, lng: -80 })]).size, 0);
+  // Such a visit opens the entry's page, with its photo.
+  const places = mergePlaces(stamps, more), byId = new Map(places.map((p) => [p.id, p]));
+  assert.equal(placeForOuting({ place: { id: "wd:Q7", name: "Museum of Art", lat: 40.6, lng: -80 } }, places, byId).id, "al:town:Q1");
+  assert.equal(placeForOuting({ place: { id: "wd:Q8", name: "Museum of Art", lat: 40.6, lng: -80 } }, places, byId), null);
   // Two museums in one entry are two visits, and one place ticked off.
   assert.equal(stampVisits(stamps, [visit("v1", { id: "wd:Q7", name: "Museum of Art", lat: 40.6, lng: -80 }), visit("v2", { id: "wd:Q9", name: "Museum of Bones", lat: 40.6, lng: -80 })]).size, 1);
 });

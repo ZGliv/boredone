@@ -128,6 +128,18 @@ test('explicit device erase atomically removes outings, drafts and originals but
   assert.deepEqual(f.state.get('unrelated'), { keep: true });
 });
 
+test('a visit left after one change, as written now or by an older version, can be erased too', async () => {
+  const current = { version: 1, revision: 9, outings: [outing()] }, savedAt = '2026-12-01T10:00:00.000Z';
+  const draft = { version: 1, id: 'one', isNew: true, originalStamp: savedAt, savedAt, previousSavedAt: undefined, outing: outing() };
+  const f = await storageFixture({ current, 'draft:old': { ...draft, id: 'old' } });
+  await f.storage.writeDraft(draft);
+  assert.ok(!('previousSavedAt' in f.state.get('draft:one')));
+  await f.storage.writeDraft({ ...draft, savedAt: '2026-12-01T10:00:01.000Z', previousSavedAt: savedAt });
+  await assert.rejects(() => f.storage.writeDraft({ ...draft, previousSavedAt: savedAt }), /another tab/);
+  await f.storage.eraseDeviceJournal(await f.storage.prepareDeviceErase());
+  assert.deepEqual([...f.state.keys()], ['current']);
+});
+
 test('device erase refuses concurrent new originals or draft edits and abort leaves every record intact', async () => {
   const current = { version: 1, revision: 9, outings: [outing()] };
   for (const changed of ['new-original', 'draft-edit', 'abort']) {
