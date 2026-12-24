@@ -9,7 +9,8 @@ import { manualOuting } from "./outings";
 //                      A plan that began as a save goes back to being one.
 //   addPlan(place)     open the editor on a new (or the existing) plan
 //   saveVisit(place)   open the editor on a new visit dated today
-//   visit(outing)      open the editor turning a plan or save into a visit
+//   visit(outing)      open the editor turning a plan or save into a visit, dated
+//                      today or the plan's own day once that has passed
 //   edit(outing)       open the editor on an existing plan or visit
 //   manual(memory)     open the editor on a blank plan or visit
 //   saveOuting(...)    the editor's own save; not for screens
@@ -63,7 +64,8 @@ export default function useOutingActions({ journal, account, setEditor, toast, c
     setEditor({ isNew: true, outing: { ...makeOuting(place), status: "visited", visitDate: localDate() } });
   }
   function visit(outing) {
-    setEditor({ isNew: false, outing: { ...outing, status: "visited", visitDate: localDate() } });
+    const today = localDate(), day = outing.status === "planned" && outing.planDate;
+    setEditor({ isNew: false, outing: { ...outing, status: "visited", visitDate: day && day < today ? day : today } });
   }
   function edit(outing) {
     setEditor({ isNew: false, outing });

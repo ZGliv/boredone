@@ -127,6 +127,19 @@ test('a new visit takes the place of the save or past plan for it, and leaves a 
   assert.equal(ref.current.outings[0].source.text, 'from Sam');
 });
 
+test('I went on a plan whose day has passed starts from that day, else from today', async () => {
+  const {default: useOutingActions} = await loadModule('src/app/useOutingActions.js');
+  const {localDate} = await import('../src/model.js');
+  let editor;
+  const journal = {library: {outings: []}, libraryRef: {current: {outings: []}}};
+  const actions = useOutingActions({journal, account: null, setEditor: v => { editor = v; }, toast() {}, confirm: async () => true, visited() {}});
+  const dated = planDate => { actions.visit({...library[0], status: 'planned', planDate}); return editor.outing.visitDate; };
+  const today = localDate();
+  assert.deepEqual(['2020-01-02', today, '2999-01-01', ''].map(dated), ['2020-01-02', today, today, today]);
+  actions.visit(makeSave({text: 'from Sam', place: place('p9', 'Lark'), now}));
+  assert.deepEqual([editor.outing.status, editor.outing.visitDate], ['visited', today]);
+});
+
 test('draft recovery labels an unresolved save draft without crashing', async () => {
   const {default: DraftRecovery} = await loadModule('src/app/DraftRecovery.jsx');
   const drafts = [{id: 'd1', outing: noteSave, isNew: false, savedAt: stamp}, {id: 'd2', outing: library[2], isNew: false, savedAt: stamp}];
