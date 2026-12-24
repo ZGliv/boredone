@@ -3,7 +3,7 @@ import { IconButton } from "../ui";
 
 // The way back and the X, over the photo when there is one; they stay as the
 // page scrolls. Before any words get to them they stand on a solid bar, and
-// once the name has gone under it, the bar says it.
+// from where it would cut into the name, the bar says it instead (place.css).
 const BAR = 56;
 export default function PlaceBar({ back, onBack, onClose }) {
   const bar = useRef(null), [name, setName] = useState(""), [solid, setSolid] = useState(false);
@@ -15,8 +15,9 @@ export default function PlaceBar({ back, onBack, onClose }) {
       const top = scroller.getBoundingClientRect().top, first = words.getBoundingClientRect().top - top, down = scroller.scrollTop;
       // Without a photo the words start higher than the bar is deep: there it
       // waits until they reach the handle.
-      setSolid(down > 0 && first < Math.min(BAR, first + down - 12));
-      setName(down > 0 && title.getBoundingClientRect().bottom - top < BAR ? title.textContent : "");
+      const covers = down > 0 && first < Math.min(BAR, first + down - 12);
+      setSolid(covers);
+      setName(covers && title.getBoundingClientRect().top - top < BAR - 4 ? title.textContent : "");
     };
     look();
     scroller.addEventListener("scroll", look, { passive: true });

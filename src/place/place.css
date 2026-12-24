@@ -42,6 +42,10 @@
 .place-bar.is-solid .icon-btn:not(:active, :hover) { background: none; }
 .place-bar.is-solid .icon-btn { box-shadow: none; }
 .place-bar-name { position: relative; flex: 1; min-width: 0; height: 44px; margin-top: 12px; padding: 0 8px; overflow: hidden; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; line-height: 44px; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+/* The name is in one place or the other, never cut in two by the bar. */
+.place-bar-name:not(:empty) { animation: fade-in var(--t-fast) var(--ease); }
+.place-text h1 { transition: opacity var(--t-fast) var(--ease); }
+.panel-scroll:has(> .place-bar > .place-bar-name:not(:empty)) .place-text h1 { opacity: 0; }
 .place-bar .icon-btn { position: relative; width: 44px; height: 44px; margin-top: 12px; border-color: transparent; border-radius: 50%; box-shadow: 0 1px 6px rgb(16 39 29 / 0.22); }
 .place-photo { margin: 0 calc(var(--gutter) * -1); }
 .place-photo .photo-frame { height: clamp(130px, 25dvh, 230px); border-radius: 0; }
