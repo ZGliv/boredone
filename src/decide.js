@@ -1,8 +1,9 @@
 import {distance, editorialFreshness} from './recommendations.js';
 import {normalizeKind, venueGroup, isBikeShareStation, VENUE_GROUPS} from './venues.js';
-import {placeKind} from './exploration.js';
 import {isSuppressedVenue} from './venueCorrections.js';
-import {sameVenue} from './cityBoard.js';
+import {normalizeName, sameVenue} from './cityBoard.js';
+import {setOf} from './album/kinds.js';
+import {RANK_GROUPS, rankedVisits} from './album/ranks.js';
 
 // Tonight's Three. Pure: the caller supplies "now" and a seed, so the same
 // inputs always give the same picks. Nothing here reads the clock, storage or
@@ -15,10 +16,29 @@ const RECENT_DAYS = 14;
 // "Tonight" runs until 5 am, the same reset the Tonight list uses, so the
 // session day is the local date five hours ago.
 const RESET_HOURS = 5;
-// Mostly shut or dark in the evening: suggested then only when little else is.
-const DAYTIME = new Set(['park','viewpoint','beach','zoo','museum','gallery','art_gallery','historic_house','worship','books']);
-// Something longer than this (an exhibition, a festival) is never "on now".
-const LONG_EVENT_MS = 18 * HOUR;
+// The night by kind of place, in minutes of the day; it runs on to RESET_HOURS.
+// From EVENING whatever is mostly shut or dark is suggested only when little
+// else is. From LATE nearly everything is, but for bars, music and a kitchen
+// that may still be on.
+const EVENING = 17 * 60, LATE = 21 * 60 + 30;
+const DAYTIME = new Set(['museum','gallery','art_gallery','arts_centre','library','books','market','activity','amusement_park','factory_tour','horseback_riding','bicycle_rental','cat_lounge','art_studio']);
+const MORNING = new Set(['cafe','coffee_shop','bakery']);
+const OPEN_LATE = new Set(['bar','pub','biergarten','brewery','nightclub','music_venue','comedy_club']);
+const UP_LATE = new Set(['restaurant','bowling_alley','amusement_arcade']);
+// What a place's own words give away: a pancake house, a concert hall (shut
+// once the concert is over, unlike a club), a night market.
+const FOR_MORNING = /\b(breakfasts?|brunch|pancakes?|lunch)\b/i, FOR_DINNER = /\b(dinners?|supper)\b/i;
+const CONCERT_HALL = /\b(symphony|philharmon\w*|orchestra|opera|ballet|concert hall|auditorium|arena|conservatory)\b/i, NIGHT_MARKET = /\bnight markets?\b/i;
+// Something longer than this (an exhibition, a festival) is never "on now",
+// and from RUNS_SHUT it is over for the day.
+const LONG_EVENT_MS = 18 * HOUR, RUNS_SHUT = 21 * 60;
+// Narrow enough that two of a kind really are alike; two restaurants are not.
+const ALIKE = new Set(['brewery','winery','biergarten','nightclub','bakery','ice_cream','books','comedy_club',...VENUE_GROUPS.play.filter(kind=>kind!=='bicycle_rental')]);
+const EATS = new Set(['food','drinks','coffee']);
+// How far behind the list a place that is not on it starts.
+const OFF_LIST = 40;
+// Known by name where the city has only one or two of them.
+const CHAINS = /^(mcdonalds|burger king|kfc|subway|starbucks|dunkin|dominos|pizza hut|papa johns|little caesars|taco bell|wendys|chipotle|arbys|popeyes|chick fil a|five guys|dairy queen|sonic|jimmy johns|panera|tim hortons|applebees|olive garden|red lobster|ihop|dennys|bob evans|cracker barrel|chilis|outback|texas roadhouse|tgi friday|buffalo wild wings|costa coffee|caffe nero|greggs|pret a manger|nandos|seven eleven|7 eleven|familymart|lawson|yoshinoya|sukiya|matsuya|saizeriya|mos burger|doutor|jollibee|vapiano)\b/;
 // An event with no map location is ranked as if this far away, and the
 // result says its distance is unknown.
 const UNKNOWN_EVENT_KM = 5;
@@ -27,7 +47,7 @@ const APPS = {instagram:'Instagram', tiktok:'TikTok', youtube:'YouTube', 'google
 // Energy dial: low keeps it close and easy (food, coffee, drinks); high
 // tolerates distance and leans to shows, activities and events.
 const ENERGY = {
- low: {perKm:4, groups:{food:6, coffee:6, drinks:6, culture:-4, play:-4, event:-4}, note:'Low energy: favouring nearby food, coffee and drinks.'},
+ low: {perKm:4, groups:{food:6, coffee:6, drinks:6, culture:-8, play:-8, event:-4}, note:'Low energy: favouring nearby food, coffee and drinks.'},
  high: {perKm:1, groups:{culture:6, play:6, event:6}, note:'Up for anything: farther places, shows and activities get a lift.'},
 };
 // Companions dial: small nudges only, never exclusions. Family steers away
@@ -61,8 +81,41 @@ function ageText(days){
  const years=Math.floor(days/365);return years===1?'Saved a year ago':`Saved ${years} years ago`;
 }
 const hasCoords=x=>x&&typeof x.lat==='number'&&typeof x.lng==='number'&&Number.isFinite(x.lat)&&Number.isFinite(x.lng);
-const groupOf=place=>venueGroup(place.category)||placeKind(place.category||'');
 const kindOf=place=>normalizeKind(place?.category);
+// The kinds only a list has (a cathedral, a beach, a market) go by their set.
+const SET_GROUPS={culture:'culture',outdoors:'outdoors',do:'play',eat:'food',drink:'drinks'};
+const groupOf=place=>venueGroup(place.category)||(kindOf(place)?SET_GROUPS[setOf(kindOf(place))]:'')||'sights';
+// A name with some Latin letters in it, or none of any other kind ("1936").
+const readable=name=>/\p{Script=Latin}{2}/u.test(name||'')||!/\p{L}/u.test((name||'').replace(/\p{Script=Latin}/gu,''));
+
+// What the hour does to a place: points, and whether its kind is plainly shut.
+function atHour(place, minutes){
+ const kind=kindOf(place), night=minutes<RESET_HOURS*60;
+ // A stadium is only open for a match, and nothing here knows of one.
+ if(minutes<EVENING&&!night)return {points:kind==='sports_venue'?-30:0, shut:false};
+ const line=place.line||'', words=`${place.name} ${line}`, bar=OPEN_LATE.has(kind)&&!(kind==='music_venue'&&CONCERT_HALL.test(words));
+ if(kind==='market'&&NIGHT_MARKET.test(words))return {points:0, shut:false};
+ const morning=!bar&&(MORNING.has(kind)||(FOR_MORNING.test(line)&&!FOR_DINNER.test(line)));
+ if(night||minutes>=LATE){
+  if(bar)return {points:10, shut:false};
+  if(UP_LATE.has(kind)&&!morning)return {points:kind==='restaurant'?-12:0, shut:false};
+  return {points:-60, shut:true};
+ }
+ if(kind==='sports_venue'||DAYTIME.has(kind)||['sights','outdoors'].includes(setOf(kind)))return {points:-30, shut:false};
+ return {points:morning?-25:0, shut:false};
+}
+
+// Places passed over: pick ids, or {id, place}, since a save that has become a
+// plan comes back under its place's id, and a guide can hold a venue twice.
+function matcher(rows){
+ const ids=new Set(), spots=[];
+ for(const row of rows||[]){
+  if(!row||typeof row!=='object'){ids.add(String(row));continue;}
+  ids.add(String(row.id));
+  if(row.place?.id){ids.add(`place:${row.place.id}`);if(hasCoords(row.place))spots.push(row.place);}
+ }
+ return c=>ids.has(c.key)||ids.has(String(c.raw))||!!c.venue&&(ids.has(`place:${c.venue.id}`)||(spots.length>0&&!!sameVenue(c.venue, spots)));
+}
 // An event's own offset is the venue's wall clock (and survives a DST change
 // overnight); a UTC or offset-less time falls back to the caller's zone.
 function offsetOf(value, fallback){
@@ -121,8 +174,8 @@ function saveClock(source, today, wk, late){
  const event=dayNumber(source?.eventDate), expires=dayNumber(source?.expiresAt);
  if((event!==null&&event<today)||(expires!==null&&expires<today))return {passed:true};
  // Between midnight and 5 am "today" is already the next date, so say tonight.
- if(event===today)return {boost:50, reason:late?'Happening tonight':'Happening today'};
- if(expires===today)return {boost:50, reason:late?'Final night tonight':'Last day today'};
+ if(event===today)return {boost:50, today:true, reason:late?'Happening tonight':'Happening today'};
+ if(expires===today)return {boost:50, today:true, reason:late?'Final night tonight':'Last day today'};
  // Closes after this weekend starts but before the next one: last chance.
  if(expires!==null&&expires>=wk.start&&expires<wk.start+7)return {boost:35, reason:'Last weekend before it closes'};
  if(event!==null&&event>=wk.start&&event<=wk.end)return {boost:30, reason:`On ${weekdayText(event, today)}`};
@@ -131,7 +184,12 @@ function saveClock(source, today, wk, late){
  return {boost:0};
 }
 
-export function decideTonight({saves=[], places=[], events=[], outings=[], context={}, exclude=[], seed=0, family='all'}={}){
+// listed: Set of the ids on the city's list; without it every place counts as
+//   on it. Others are offered behind it, and only when they are worth a look.
+// ranks: your own order (album/ranks.js), for who "Like X" names.
+// refused: said no to; never offered. exclude: only seen; not offered again
+//   until the caller lets go of them (left says how many unseen remain).
+export function decideTonight({saves=[], places=[], events=[], outings=[], context={}, listed=null, ranks=null, refused=[], exclude=[], seed=0, family='all'}={}){
  const {ms:now, offset}=parseNow(context.now);
  // Two clocks: the calendar date (for "saved yesterday", "you went today")
  // and the session day, which runs until 5 am (for what counts as tonight).
@@ -141,6 +199,8 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
  const tonightEnd=(today+1)*DAY+RESET_HOURS*HOUR-offset*60000;
  const location=hasCoords(context.location)?context.location:null;
  const maxKm=location&&Number.isFinite(context.maxKm)&&context.maxKm>0?context.maxKm:null;
+ const minutes=nowLocal.hour*60+nowLocal.minute;
+ const selectedFamily = Object.hasOwn(VENUE_GROUPS, family) || family === 'event' ? family : 'all';
  const energy=ENERGY[context.energy]||null, company=COMPANIONS[context.companions]||null;
  const perKm=energy?.perKm??2;
  const notes=['Opening hours are not checked; confirm before you go.'];
@@ -150,12 +210,12 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
  if(company)notes.push(company.note);
 
  const placeById=new Map(places.filter(p=>p&&p.id).map(p=>[p.id,p]));
- const listed=[...placeById.values()].filter(hasCoords);
+ const located=[...placeById.values()].filter(hasCoords);
  // Journal records keep the id of the guide they were saved from; a city pack
  // lists the same venue under its own id. Same rule as the city board
  // (cityBoard.sameVenue): an id in the list wins, else the same venue name
  // within 120 m, else a near-identical name within 60 m.
- const idCache=new Map(), listedNear=latBands(listed);
+ const idCache=new Map(), listedNear=latBands(located);
  const idOf=place=>{
   if(!place?.id||placeById.has(place.id)||!hasCoords(place))return place?.id||'';
   if(!idCache.has(place.id))idCache.set(place.id, sameVenue(place, listedNear(place))?.place.id||place.id);
@@ -163,10 +223,13 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
  };
 
  // History per place: latest rated visit decides likes and exclusions.
- const visits=new Map(), planned=new Set();
+ const visits=new Map(), planned=new Set(), plannedTonight=new Set();
  for(const o of outings){
   const id=idOf(o?.place);if(!id)continue;
-  if(o.status==='planned')planned.add(id);
+  // A plan whose day has gone by says nothing about tonight.
+  const planDay=o.status==='planned'?dayNumber(o.planDate):null;
+  if(o.status==='planned'&&(planDay===null||planDay>=today))planned.add(id);
+  if(planDay===today)plannedTonight.add(id);
   if(o.status!=='visited'||!o.visitDate)continue;
   const row=visits.get(id)||{last:'', rated:null, name:o.place.name, category:o.place.category, place:o.place};
   if(o.visitDate>row.last)row.last=o.visitDate;
@@ -188,12 +251,11 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
  };
  const ratingOf=row=>row?.rated?.rating||0;
  const lowRated=row=>{const r=ratingOf(row);return r>0&&r<=2;};
- // Best loved place per kind, used only to explain "like X, which you rated 5".
- const loved=new Map();
- for(const [id,row] of visits){
-  const r=ratingOf(row);if(r<4)continue;
-  const k=kindOf(row);if(!k)continue;const prior=loved.get(k);
-  if(!prior||r>prior.rating||(r===prior.rating&&(row.last>prior.last||(row.last===prior.last&&id<prior.id))))loved.set(k,{id,name:row.name,rating:r,last:row.last});
+ // Your best place of each kind, by your own ranking: the X of "Like X".
+ const loved=new Map(), named=outings.filter(o=>typeof o?.place?.name==='string'&&o.visitDate);
+ for(const {id} of RANK_GROUPS)for(const {outing} of rankedVisits(ranks, named, id)){
+  const k=kindOf(outing.place);
+  if(k&&outing.rating>=4&&!loved.has(k))loved.set(k,{id:idOf(outing.place), name:outing.place.name, rating:outing.rating});
  }
 
  const candidates=[];let passed=0, tooFar=0, unlocated=0, unlocatedOut=0;
@@ -211,16 +273,21 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
   if(row){
    const ago=calendarToday-dayNumber(row.last);
    // A visit dated after "now" (clock or zone skew) is not described as past.
-   if(ago>=0&&ago<=RECENT_DAYS){score-=40;reasons.push(ago===0?'You went today':ago===1?'You went yesterday':`You went ${ago} days ago`);}
-   if(r>=4){score+=12;reasons.push(`You ${felt(r)} it last time`);}
+   if(ago>=0&&ago<=RECENT_DAYS){score-=70;reasons.push(ago===0?'You went today':ago===1?'You went yesterday':`You went ${ago} days ago`);}
+   if(r>=4){score+=3;reasons.push(`You ${felt(r)} it last time`);}
   }else{
    const like=loved.get(kindOf(place));
-   if(like&&like.id!==id){score+=own?6:15;reasons.push(`Like ${like.name}, which you ${felt(like.rating)}`);}
+   if(like&&like.id!==id){
+    if(ALIKE.has(kindOf(place))){score+=own?6:15;reasons.push(`Like ${like.name}, which you ${felt(like.rating)}`);}
+    else score+=5;
+   }
   }
   if(planned.has(id)&&!own){score+=40;reasons.unshift('Already in your plans');}
+  // Tonight's own plan leads, whatever the hour says of its kind.
+  const settled=plannedTonight.has(id);if(settled)score+=120;
   if(place.recommendation?.text){const f=editorialFreshness(place.recommendation, now);if(f==='dated'){score+=8;reasons.push(`Guide entry updated ${place.recommendation.listingUpdated}`);}}
   score+=energy?.groups[group]||0;score+=company?.groups[group]||0;
-  return {score, reasons, group};
+  return {score, reasons, group, settled};
  }
 
  // 1. The user's own saves come first. One save per place (newest wins).
@@ -235,6 +302,9 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
   if(place)savedPlaceIds.add(idOf(place));
   const facts=placeFacts(place, true);if(!facts)continue;
   const reasons=[];let score=100+timing.boost+facts.score;
+  // Yours come first, but not a museum at 11 pm: that waits with its kind.
+  const shut=!!place&&selectedFamily==='all'&&!timing.today&&!facts.settled&&atHour(placeById.get(idOf(place))||place, minutes).shut;
+  if(shut)score-=160;
   if(timing.reason)reasons.push(timing.reason);
   const savedMs=Date.parse(save.source?.savedAt);
   // Calendar days in the caller's zone: a save from last night is "yesterday".
@@ -242,7 +312,7 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
   if(!place){score-=5;const app=APPS[save.source?.app];reasons.push(`${app?`Saved from ${app}`:'Saved'} · place still needs confirming`);}
   reasons.push(...facts.reasons);
   if(place&&!facts.reasons.length&&reasons.length<3){const k=kindText(place);if(k)reasons.push(k);}
-  candidates.push({key:`save:${save.id}`, raw:save.id, kind:'save', save, place:place||undefined, score, reasons, group:facts.group});
+  candidates.push({key:`save:${save.id}`, raw:save.id, kind:'save', save, place:place||undefined, venue:place, score, reasons, group:facts.group, readable:true, shut, settled:facts.settled||!!timing.today});
  }
 
  // 2. Events happening tonight (starting later tonight, or under way now).
@@ -255,6 +325,7 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
   const at=local(start, startOffset);
   // Date-only listings (a market "on Saturday") have no clock time to quote.
   const allDay=event.allDay===true||(at.hour===0&&at.minute===0&&Number.isFinite(end)&&end>start&&local(end, endOffset).hour===0&&local(end, endOffset).minute===0);
+  if((allDay||end-start>LONG_EVENT_MS)&&(minutes>=RUNS_SHUT||minutes<RESET_HOURS*60))continue;
   let timeReason;
   if(allDay){
    const first=dayNumber(at.date), last=Number.isFinite(end)&&end>start?dayNumber(local(end-1, endOffset).date):first;
@@ -294,57 +365,81 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
   if(km!==null){score-=Math.min(km,15)*perKm;reasons.push(kmText(km));}
   else if(location)score-=UNKNOWN_EVENT_KM*perKm;
   if(event.venueName)reasons.push(`At ${event.venueName}`);
-  candidates.push({key:`event:${event.id}`, raw:event.id, kind:'event', event, place:place||undefined, score, reasons, group:'event'});
+  const settled=plannedTonight.has(`event-${event.id}`)||!!venue&&plannedTonight.has(idOf(venue));if(settled)score+=120;
+  candidates.push({key:`event:${event.id}`, raw:event.id, kind:'event', event, place:place||undefined, venue, score, reasons, group:'event', readable:true, settled});
  }
 
- // 3. Places: open discovery, never the closed or the ones you disliked.
+ // 3. Places: open discovery, never the closed or the ones you disliked. The
+ // list comes first; the rest of the map only where something says it is worth
+ // the trip, and level with it where the list has next to nowhere to eat. A
+ // guide made from the map alone knows restaurants only by name: that will do.
+ const names=new Map();
+ for(const place of located){const name=normalizeName(place.name);names.set(name,(names.get(name)||0)+1);}
+ const chain=place=>{const name=normalizeName(place.name);return names.get(name)>2||CHAINS.test(name);};
+ const hungry=!!listed&&located.filter(place=>listed.has(place.id)&&EATS.has(groupOf(place))).length<3;
+ const bare=!located.some(place=>place.website&&!listed?.has(place.id)&&EATS.has(groupOf(place)));
  for(const place of placeById.values()){
   if(savedPlaceIds.has(place.id)||!hasCoords(place)||isSuppressedVenue(place, now)||isBikeShareStation(place))continue;
+  const beyond=!!listed&&!listed.has(place.id), shown=!!(place.website||place.mapPhoto||place.photo||place.remotePhoto);
+  if(beyond&&!planned.has(place.id)&&(!(shown||place.address||bare&&EATS.has(groupOf(place)))||kindOf(place)==='bicycle_rental'||chain(place)))continue;
   const facts=placeFacts(place, false);if(!facts)continue;
-  let score=facts.score;
-  if(!historyOf(place)&&visits.size)score+=5;
-  if((nowLocal.hour>=17||nowLocal.hour<RESET_HOURS)&&DAYTIME.has(kindOf(place)))score-=30;
+  let score=facts.score;const {points, shut}=atHour(place, minutes), legible=readable(place.name);
+  // Somewhere new before somewhere again, however much you liked it.
+  if(!historyOf(place)&&visits.size)score+=10;
+  if(!facts.settled){
+   score+=points;
+   if(beyond)score-=(hungry&&(shown||bare)&&EATS.has(facts.group)?0:OFF_LIST)+(shown?0:10);
+   if(!legible)score-=200;
+  }
   const reasons=facts.reasons.length?facts.reasons:[kindText(place)].filter(Boolean);
-  candidates.push({key:`place:${place.id}`, raw:place.id, kind:'place', place, score, reasons, group:facts.group});
+  candidates.push({key:`place:${place.id}`, raw:place.id, kind:'place', place, venue:place, beyond, score, reasons, group:facts.group, readable:legible, shut, settled:facts.settled});
  }
 
- // Count eligible options before skip/wrap. Events keep their own family;
- // a venue attached to an event does not turn it into a new place suggestion.
+ // Count eligible options before what was only seen is set aside. Events keep
+ // their own family; a venue attached to one does not make it a new place.
+ const isRefused = matcher(refused), open = candidates.filter(c => !isRefused(c));
  const familyCounts = {};
- for (const c of candidates) familyCounts[c.group] = (familyCounts[c.group] || 0) + 1;
- const selectedFamily = Object.hasOwn(VENUE_GROUPS, family) || family === 'event' ? family : 'all';
- const eligible = selectedFamily === 'all' ? candidates : candidates.filter(c => c.group === selectedFamily);
- // Seeded jitter (0-4 points) breaks near-ties so "Three more" feels fresh,
+ for (const c of open) familyCounts[c.group] = (familyCounts[c.group] || 0) + 1;
+ let eligible = selectedFamily === 'all' ? open : open.filter(c => c.group === selectedFamily);
+ // A name you cannot read is offered only when there is little else.
+ const legible = eligible.filter(c => c.readable);
+ if (legible.length >= 3) eligible = legible;
+ // Seeded jitter (0-4 points) breaks near-ties so "Three others" feels fresh,
  // but never lifts a place above a save (saves start 100 points ahead).
  for(const c of eligible)c.score=Math.round((c.score+unit(seed,c.key)*4)*100)/100;
  const rank=(a,b)=>b.score-a.score||a.key.localeCompare(b.key);
  eligible.sort(rank);
 
- const excluded=new Set((exclude||[]).map(String));
- const isExcluded=c=>excluded.has(c.key)||excluded.has(String(c.raw));
- const fresh=eligible.filter(c=>!isExcluded(c));
- const want=Math.min(3,eligible.length);
- const chosen=choose(fresh, want);
- const wrapped=chosen.length<want;
- if(wrapped)chosen.push(...choose(eligible.filter(c=>isExcluded(c)), want-chosen.length, chosen));
- const picks=chosen.map(({key,kind,save,place,event,score,reasons})=>({id:key, kind, ...(save?{save}:{}), ...(place?{place}:{}), ...(event?{event}:{}), score, reasons:reasons.slice(0,3)}));
+ const isSeen=matcher(exclude), fresh=eligible.filter(c=>!isSeen(c));
+ const chosen=choose(fresh, 3);
+ // One of the three is somewhere to eat or drink whenever there is one, in
+ // place of the last that is not already settled for today.
+ if(selectedFamily==='all'&&!chosen.some(c=>EATS.has(c.group))){
+  const meal=fresh.find(c=>EATS.has(c.group)&&!c.shut), at=chosen.findLastIndex(c=>!c.settled);
+  if(meal&&at>=0){chosen.splice(at,1);chosen.push(meal);}
+ }
+ // The same favourite explains one of the three, not all of them.
+ const told=new Set();
+ const picks=chosen.map(({key,kind,save,place,event,beyond,score,reasons})=>{
+  const own=reasons.filter(reason=>{if(!/^Like .+, which you (loved|liked)$/.test(reason))return true;if(told.has(reason))return false;told.add(reason);return true;});
+  if(!own.length&&place&&kindText(place))own.push(kindText(place));
+  return {id:key, kind, ...(save?{save}:{}), ...(place?{place}:{}), ...(event?{event}:{}), ...(beyond?{beyond}:{}), score, reasons:own.slice(0,3)};
+ });
 
  if(passed)notes.push(`${passed} save${passed===1?' has':'s have'} passed ${passed===1?'its':'their'} date and ${passed===1?'was':'were'} left out (still in your saves).`);
  if(tooFar)notes.push(`${tooFar} option${tooFar===1?' is':'s are'} beyond your distance limit.`);
  if(unlocatedOut)notes.push(`${unlocatedOut} event${unlocatedOut===1?' has':'s have'} no map location, so ${unlocatedOut===1?'it was':'they were'} left out under your distance limit.`);
  if(unlocated&&picks.some(p=>p.kind==='event'&&!p.reasons.some(r=>/ away$/.test(r))))notes.push('Some events have no map location, so their distance is unknown.');
  const summary=!eligible.length?'Nothing fits tonight yet. Save a few things or widen the distance.':
-  wrapped?`You've seen all ${eligible.length} option${eligible.length === 1 ? '' : 's'}, so these start over from the top.`:
   `${picks.length} of ${eligible.length} option${eligible.length===1?'':'s'} for tonight.`;
- return {picks, pool:eligible.length, family:selectedFamily, familyCounts, totalPool:candidates.length, explain:{summary, wrapped, notes}};
+ return {picks, pool:eligible.length, left:fresh.length-chosen.length, family:selectedFamily, familyCounts, totalPool:open.length, explain:{summary, notes}};
 }
 
 // Greedy variety: each repeat of a group costs 12 points and each repeat of a
 // kind 6, so three bars only happen when nothing else comes close.
-function choose(list, count, already=[]){
+function choose(list, count){
  const pool=[...list], out=[];
  const groups=new Map(), kinds=new Map();
- for(const c of already){groups.set(c.group,(groups.get(c.group)||0)+1);kinds.set(c.kind,(kinds.get(c.kind)||0)+1);}
  while(out.length<count&&pool.length){
   let best=0, bestScore=-Infinity;
   for(let i=0;i<pool.length;i++){

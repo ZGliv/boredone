@@ -5,6 +5,7 @@ import {decideTonight} from '../src/decide.js';
 import {distance} from '../src/recommendations.js';
 import {venueGroup} from '../src/venues.js';
 import {placeKind} from '../src/exploration.js';
+import {albumPlaces, mergePlaces} from '../src/album/album.js';
 
 const PLACES = JSON.parse(fs.readFileSync(new URL('../src/data/pittsburgh.json', import.meta.url))).places;
 const CORRECTIONS = JSON.parse(fs.readFileSync(new URL('../src/data/venue-corrections.json', import.meta.url)));
@@ -29,6 +30,8 @@ const visit = (place, visitDate, rating) => ({id: `visit-${++n}`, status: 'visit
 const plan = place => ({id: `plan-${++n}`, status: 'planned', place, visitDate: '', planDate: '', rating: 0, notes: '', with: '', photos: [], createdAt: '2026-11-01T12:00:00.000Z', updatedAt: '2026-11-01T12:00:00.000Z'});
 const event = (place, start, extra = {}) => ({id: `ev-${++n}`, title: 'Evening show', venueName: place.name, lat: place.lat, lng: place.lng, start, end: '', url: '', source: 'ical', sourceName: 'Venue calendar', placeId: place.id, fetchedAt: '2026-11-13T12:00:00-05:00', ...extra});
 const groupOf = place => venueGroup(place.category) || placeKind(place.category);
+const rows = result => result.picks.map(p => ({id: p.id, place: p.place || null}));
+const NOON = '2026-11-14T12:00:00-05:00', LATE = '2026-11-13T23:30:00-05:00';
 const ids = result => result.picks.map(p => p.id);
 
 test('returns up to three picks with a stable shape and a pool count', () => {
@@ -186,12 +189,11 @@ test('places visited in the last 14 days are deprioritised', () => {
 });
 
 test('unvisited places like ones the user rated highly get a lift and an honest reason', () => {
-  const outings = [visit(WARREN, '2026-09-01', 5)];
-  const r = decideTonight({places: PLACES, outings, context: ctx({location: null}), seed: 1});
-  const bar = r.picks.find(p => groupOf(p.place) === 'drinks');
-  assert.ok(bar, 'a bar is picked');
-  assert.notEqual(bar.place.id, WARREN.id);
-  assert.ok(bar.reasons.includes('Like The Warren, which you loved'));
+  const lanes = {id: 'lanes', name: 'Fixture Lanes', category: 'bowling_alley', lat: 40.44, lng: -79.99}, others = {...lanes, id: 'others', name: 'Other Lanes', lat: 40.46};
+  const r = decideTonight({places: [WARREN, HARRIS, lanes, others, APOLLO], outings: [visit(lanes, '2026-09-01', 5)], context: ctx({location: null}), seed: 1});
+  const pick = r.picks.find(p => p.place.id === others.id);
+  assert.ok(pick, 'another bowling alley is picked');
+  assert.ok(pick.reasons.includes('Like Fixture Lanes, which you loved'));
 });
 
 test('a planned outing is surfaced as already in your plans', () => {
@@ -267,7 +269,7 @@ test('high energy lifts shows and events', () => {
 
 test('family nudges bars down when alternatives exist, and says so', () => {
   const places = [WARREN, BUTCHER, BIERGARTEN, CREATIVE, APOLLO, HARRIS];
-  const r = decideTonight({places, context: ctx({location: null, companions: 'family'}), seed: 1});
+  const r = decideTonight({places, context: ctx({now: NOON, location: null, companions: 'family'}), seed: 1});
   assert.ok(r.picks.every(p => groupOf(p.place) !== 'drinks'));
   assert.ok(r.explain.notes.some(x => x.startsWith('Family')));
 });
@@ -283,24 +285,23 @@ test('reshuffle returns three different picks each time until the pool runs out'
   let exclude = [];
   for (let round = 0; round < 4; round++) {
     const r = decideTonight({...base, exclude});
-    assert.equal(r.explain.wrapped, false);
+    assert.equal(r.picks.length, 3);
     for (const id of ids(r)) { assert.ok(!seen.has(id)); seen.add(id); }
     exclude = [...seen];
   }
   assert.equal(seen.size, 12);
 });
 
-test('reshuffle wraps when the pool is exhausted and says so', () => {
+test('what was seen does not come back by itself: fewer are shown, and left says how many remain', () => {
   const base = {places: [HEINZ, WARREN, CREATIVE, APOLLO], context: ctx(), seed: 1};
   const first = decideTonight(base);
-  const second = decideTonight({...base, exclude: ids(first)});
-  assert.equal(second.picks.length, 3);
-  assert.equal(second.explain.wrapped, true);
-  assert.match(second.explain.summary, /seen all 4 options/);
-  assert.ok(!ids(first).includes(ids(second)[0]), 'the unseen option leads');
-  const third = decideTonight({...base, exclude: [...ids(first), ...ids(second)]});
-  assert.equal(third.explain.wrapped, true);
-  assert.equal(third.picks.length, 3);
+  assert.equal(first.left, 1);
+  const second = decideTonight({...base, exclude: rows(first)});
+  assert.equal(second.picks.length, 1);
+  assert.equal(second.left, 0);
+  assert.equal(second.pool, 4);
+  assert.ok(!ids(first).includes(ids(second)[0]));
+  assert.equal(decideTonight({...base, exclude: [...rows(first), ...rows(second)]}).picks.length, 0);
 });
 
 test('exclude also accepts raw record ids', () => {
@@ -461,12 +462,15 @@ test('all-day events never get a clock time and only show on their own day', () 
   assert.equal(decideTonight({events: [fair], context: ctx(), seed: 1}).picks[0].reasons[0], 'Runs until Nov 15');
 });
 
-test('a multi-month exhibition is never "on now", even at 2:30 am', () => {
+test('a multi-month exhibition is never "on now", and from 9 pm it is left out', () => {
   const show = event(HEINZ, '2026-05-02T08:00:00-04:00', {end: '2027-01-03T17:00:00-05:00'});
-  for (const now of ['2026-11-13T18:10:00-05:00', '2026-11-14T02:30:00-05:00']) {
-    const reasons = decideTonight({events: [show], context: ctx({now}), seed: 1}).picks[0].reasons;
-    assert.equal(reasons[0], 'Runs until Jan 3, 2027', now);
-  }
+  const festival = event(BENEDUM, '2026-11-13T00:00:00-05:00', {end: '2026-11-16T00:00:00-05:00', allDay: true});
+  const at = now => decideTonight({events: [show, festival], context: ctx({now}), seed: 1});
+  assert.ok(at('2026-11-13T20:59:00-05:00').picks.some(p => p.reasons[0] === 'Runs until Jan 3, 2027'));
+  assert.equal(at('2026-11-13T20:59:00-05:00').pool, 2);
+  for (const now of ['2026-11-13T21:00:00-05:00', '2026-11-14T02:30:00-05:00']) assert.equal(at(now).pool, 0, now);
+  const gig = event(HEINZ, '2026-11-13T22:00:00-05:00');
+  assert.equal(decideTonight({events: [gig], context: ctx({now: '2026-11-13T21:00:00-05:00'}), seed: 1}).pool, 1, 'a concert still to come stays');
 });
 
 test('events without coordinates are not exempt from distance', () => {
@@ -496,16 +500,17 @@ test('with no location and no history every pick still has a factual reason', ()
   }
 });
 
-test('"Like X" only compares a place with the same kind of place', () => {
-  const outings = [visit(WARREN, '2026-09-01', 5)];
-  const r = decideTonight({places: PLACES, outings, context: ctx({location: null}), seed: 1});
-  for (const pick of r.picks) {
-    if (pick.reasons.includes('Like The Warren, which you loved')) assert.equal(pick.place.category, WARREN.category);
-  }
-  const pub = decideTonight({places: [COURTHOUSE], outings, context: ctx({location: null}), seed: 1});
-  assert.ok(!pub.picks[0].reasons.some(x => /^Like /.test(x)), 'a pub is not "like" a bar just because both are drinks');
-  const bar = decideTonight({places: [BIERGARTEN], outings, context: ctx({location: null}), seed: 1});
-  assert.ok(bar.picks[0].reasons.includes('Like The Warren, which you loved'), 'a bar is like a bar');
+test('"Like X" is kept for a narrow kind, names your best of it, and is said once', () => {
+  const brewery = (id, lat) => ({id, name: `Brewery ${id}`, category: 'brewery', lat, lng: -79.99}), all = ['a', 'b', 'c', 'd'].map((id, i) => brewery(id, 40.4 + i / 100));
+  const outings = [visit(all[0], '2026-09-01', 5), visit(all[1], '2026-09-01', 5), visit(WARREN, '2026-09-01', 5)];
+  const ranks = {food: {5: [outings[1].id, outings[0].id], 3: [], 1: []}};
+  const r = decideTonight({places: all, outings, ranks, exclude: [all[0].id, all[1].id], context: ctx({location: null}), seed: 1});
+  assert.equal(r.picks.length, 2);
+  assert.deepEqual(r.picks.map(p => p.reasons.filter(x => /^Like/.test(x))), [['Like Brewery b, which you loved'], []]);
+  assert.ok(r.picks[1].reasons.length, 'the other still says what it is');
+  const bars = decideTonight({places: [BIERGARTEN, COURTHOUSE], outings, context: ctx({location: null}), seed: 1});
+  assert.equal(BIERGARTEN.category, WARREN.category);
+  assert.ok(bars.picks.every(p => !p.reasons.some(x => /^Like /.test(x))), 'one bar is not like another');
 });
 
 test('a low rating keeps out a duplicate record of the same venue', () => {
@@ -526,13 +531,108 @@ test('outing family filters eligible candidates without changing All ranking or 
   assert.equal(events.pool, 1); assert.equal(events.picks[0].kind, 'event');
 });
 
-test('small outing-type pools count eligible options and explain repeats without including disliked or dock records', () => {
+test('small outing-type pools count eligible options without including disliked or dock records', () => {
   const cafe = { id: 'one-coffee', name: 'Fixture Coffee', category: 'cafe', lat: 40, lng: -80 };
   const bad = { ...cafe, id: 'disliked-coffee', name: 'Disliked Coffee', lat: 40.01 };
   const dock = { ...cafe, id: 'dock', name: 'Bike Station 12', category: 'bicycle_rental' };
   const input = { places: [cafe, bad, dock], outings: [visit(bad, '2026-11-01', 1)], context: ctx(), family: 'coffee', seed: 1 };
   const first = decideTonight(input); assert.equal(first.pool, 1); assert.equal(first.familyCounts.coffee, 1); assert.equal(first.familyCounts.play, undefined);
   const next = decideTonight({ ...input, exclude: first.picks.map(p => p.id) });
-  assert.equal(next.explain.wrapped, true); assert.match(next.explain.summary, /seen all 1 option,/); assert.equal(next.picks[0].place.id, cafe.id);
+  assert.equal(next.picks.length, 0); assert.equal(next.pool, 1); assert.equal(next.left, 0);
   assert.equal(decideTonight({ ...input, family: 'outdoors' }).pool, 0);
+});
+
+// The real lists, with the places the app has for them, at a fixed clock.
+const albumOf = id => JSON.parse(fs.readFileSync(new URL(`../public/albums/${id}.json`, import.meta.url)));
+const PACK = JSON.parse(fs.readFileSync(new URL('../data/city-packs/pittsburgh.json', import.meta.url))).places;
+function cityOf(id, guide = []) {
+  const stamps = albumPlaces(albumOf(id));
+  return {places: mergePlaces(stamps, guide), listed: new Set(stamps.map(s => s.id))};
+}
+const EATS = ['food', 'drinks', 'coffee'], eats = p => p.kind !== 'event' && EATS.includes(venueGroup(p.place.category));
+const PGH = cityOf('pittsburgh', PACK);
+test('the hour decides the kind: Pittsburgh at 6 pm, at 11:30 pm and on Saturday noon', () => {
+  for (let seed = 0; seed < 12; seed++) {
+    const at = now => decideTonight({...PGH, context: ctx({now}), seed}).picks;
+    const evening = at(FRIDAY), late = at(LATE), small = at('2026-11-14T01:00:00-05:00'), noon = at(NOON);
+    for (const picks of [evening, late, small, noon]) {
+      assert.equal(picks.length, 3);
+      assert.ok(picks.some(eats), 'somewhere to eat or drink');
+      assert.ok(picks.every(p => PGH.listed.has(p.place.id) && !p.beyond), 'from the list');
+    }
+    for (const p of evening) assert.ok(!['park', 'museum', 'viewpoint', 'zoo', 'landmark', 'worship', 'cafe', 'bakery', 'sports_venue'].includes(p.place.category), p.place.name);
+    for (const p of [...late, ...small]) assert.ok(['bar', 'pub', 'brewery', 'music_venue', 'restaurant'].includes(p.place.category) && !/Heinz Hall|Pamela/.test(p.place.name), p.place.name);
+  }
+});
+test('a breakfast place waits for the morning unless it also does dinner', () => {
+  const diner = {...APOLLO, id: 'diner', category: 'restaurant', line: 'Famous pancakes at a longtime breakfast favorite.'}, both = {...diner, id: 'both', line: 'Breakfast, lunch and dinner by the river.'};
+  const score = (place, now) => decideTonight({places: [place], context: ctx({now, location: null}), seed: 1}).picks[0].score;
+  assert.ok(score(diner, FRIDAY) < -20); assert.ok(score(both, FRIDAY) >= 0); assert.ok(score(diner, NOON) >= 0);
+});
+test('late, a saved cafe falls behind what is open, unless it is for today or cafes are what you asked for', () => {
+  const places = [WARREN, COURTHOUSE, HARRIS, CREATIVE], saved = save(CREATIVE), dated = save(CREATIVE, {eventDate: '2026-11-13'});
+  const at = (now, s, more) => decideTonight({places, saves: [s], context: ctx({now, location: null}), seed: 1, ...more}).picks;
+  assert.equal(at(FRIDAY, saved)[0].place.id, CREATIVE.id, 'yours first at 6:30 pm');
+  assert.deepEqual(new Set(at(LATE, saved).slice(0, 2).map(p => p.place.id)), new Set([WARREN.id, COURTHOUSE.id]));
+  assert.equal(at(LATE, dated)[0].place.id, CREATIVE.id);
+  assert.equal(at(LATE, saved, {family: 'coffee'})[0].place.id, CREATIVE.id);
+});
+const near = (n, extra) => ({id: `g${n}`, name: `Guide Place ${n}`, category: 'restaurant', lat: 42.125 + n / 1000, lng: -80.086, ...extra});
+test('a list with nowhere to eat takes food from the map: Erie', () => {
+  const guide = [near(1, {website: 'https://a.example'}), near(2, {category: 'bar', website: 'https://b.example'}), near(3), near(4, {name: "McDonald's", website: 'https://c.example'}),
+    ...[5, 6, 7].map(n => near(n, {name: 'Same Subs', website: 'https://d.example'})), near(8, {category: 'bicycle_rental', website: 'https://e.example'})];
+  const erie = cityOf('erie', guide), context = ctx({location: {lat: 42.1249, lng: -80.086}});
+  const {picks} = decideTonight({...erie, context, seed: 1});
+  const food = picks.find(eats);
+  assert.ok(food && food.beyond, 'one is somewhere to eat, and says it is not on the list');
+  const all = decideTonight({...erie, context, seed: 1, exclude: []}), offered = new Set();
+  let exclude = [];
+  for (let r = all; r.picks.length; r = decideTonight({...erie, context, seed: 1, exclude})) { for (const p of r.picks) offered.add(p.place.id); exclude = [...exclude, ...rows(r)]; }
+  assert.ok(offered.has('g1') && offered.has('g2'));
+  for (const id of ['g3', 'g4', 'g5', 'g6', 'g7', 'g8']) assert.ok(!offered.has(id), `${id} has nothing to go by, or is a chain or a dock`);
+});
+test('a guide that knows only names still has somewhere to eat, after the list', () => {
+  const guide = [1, 2, 3, 4].map(n => near(n)).concat(near(5, {name: 'Subway'}), near(6, {category: 'worship', website: 'https://f.example'}));
+  const context = ctx({location: null}), {picks} = decideTonight({...cityOf('erie', guide), context, seed: 1});
+  assert.equal(picks.filter(eats).length, 1);
+  assert.ok(picks.every(p => eats(p) === !!p.beyond));
+  const full = decideTonight({...PGH, places: [...cityOf('pittsburgh').places, ...guide], context, seed: 1});
+  assert.ok(full.picks.every(p => !p.beyond), 'a list with food of its own goes first');
+});
+test('the list comes before the map, and names nobody here can read come last: Onomichi', () => {
+  const guide = ['グリル展望', '和み処真', '奥山', 'Coyote'].map((name, i) => ({id: `jp${i}`, name, category: 'restaurant', lat: 34.4085 + i / 5000, lng: 133.2, website: 'https://x.example'}));
+  const town = cityOf('onomichi', guide), context = {now: '2026-11-13T18:30:00+09:00', location: {lat: 34.4099, lng: 133.1987}};
+  const first = decideTonight({...town, context, seed: 1});
+  assert.ok(first.picks.every(p => town.listed.has(p.place.id)));
+  let exclude = [], offered = [];
+  for (let r = first; r.picks.length; r = decideTonight({...town, context, seed: 1, exclude})) { offered.push(...r.picks.map(p => p.place.name)); exclude = [...exclude, ...rows(r)]; }
+  assert.ok(offered.includes('Coyote'));
+  assert.ok(!offered.some(name => /^[^A-Za-z]+$/.test(name)), offered.join());
+  const mine = decideTonight({...town, saves: [save(guide[0])], context, seed: 1});
+  assert.equal(mine.picks[0].place.id, 'jp0', 'your own save stays first whatever its script');
+  const only = decideTonight({places: guide.slice(0, 3), context, seed: 1});
+  assert.equal(only.picks.length, 3, 'where there is nothing else they are offered');
+});
+test('"Not tonight" is by place: a save that became a plan, or a twin record, stays out, and nothing refused is reused', () => {
+  const saved = save(WARREN), refused = [{id: `save:${saved.id}`, place: WARREN}], twin = {...WARREN, id: 'twin', lat: WARREN.lat + 0.0002};
+  const base = {places: [WARREN, twin, BUTCHER, HARRIS], context: ctx(), seed: 1};
+  const r = decideTonight({...base, outings: [{...plan(WARREN), planDate: '2026-11-13'}], events: [event(WARREN, '2026-11-13T21:00:00-05:00')], refused});
+  assert.deepEqual(new Set(r.picks.map(p => p.place.id)), new Set([BUTCHER.id, HARRIS.id]));
+  assert.equal(r.pool, 2);
+  const none = decideTonight({...base, refused: [WARREN, BUTCHER, HARRIS].map(p => ({id: `place:${p.id}`, place: p}))});
+  assert.equal(none.pool, 0); assert.equal(none.picks.length, 0);
+});
+test('refusing one leaves the other two standing', () => {
+  for (let seed = 0; seed < 10; seed++) for (const now of [FRIDAY, LATE, NOON]) {
+    const first = decideTonight({...PGH, context: ctx({now}), seed});
+    for (const gone of rows(first)) {
+      const kept = ids(first).filter(id => id !== gone.id).sort(), after = ids(decideTonight({...PGH, context: ctx({now}), seed, refused: [gone]}));
+      assert.deepEqual(after.filter(id => kept.includes(id)).sort(), kept, `${now} ${seed}`);
+    }
+  }
+});
+test("tonight's plan leads; one from a day gone by says nothing", () => {
+  const planned = planDate => decideTonight({places: [HEINZ, WARREN, BUTCHER, COURTHOUSE], outings: [{...plan(HEINZ), planDate}], saves: [save(BUTCHER)], context: ctx({now: LATE}), seed: 1}).picks;
+  assert.equal(planned('2026-11-13')[0].place.id, HEINZ.id);
+  assert.ok(!planned('2026-11-12').some(p => p.reasons.includes('Already in your plans')));
 });
