@@ -5,7 +5,8 @@ const canPaste = () => typeof navigator !== "undefined" && !!navigator.clipboard
 const Reading = () => <span className="pile-reading">Reading</span>;
 
 // One field: a link, words, or both. onSubmit(value) resolves when the save
-// is stored and looked up; the sheet shows "Reading" meanwhile.
+// is stored and looked up; the sheet shows "Reading" meanwhile. Room for the
+// longest link to a friend's list (src/friends/link.js) and the words with it.
 export function AddSheet({ onSubmit, onClose }) {
   const [text, setText] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const field = useRef(null);
@@ -28,7 +29,7 @@ export function AddSheet({ onSubmit, onClose }) {
       <form onSubmit={submit}>
         <label className="field">
           <span>A link, a caption or a name</span>
-          <textarea id="pile-add-input" className="input" ref={field} data-autofocus rows={3} maxLength={4000} value={text} disabled={busy}
+          <textarea id="pile-add-input" className="input" ref={field} data-autofocus rows={3} maxLength={9000} value={text} disabled={busy}
             onChange={(event) => { setText(event.target.value); setError(""); }}
             onKeyDown={(event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) submit(event); }} />
         </label>
