@@ -34,6 +34,9 @@ export default function YouPage() {
   const groups = useMemo(() => (chosen ? Object.fromEntries(RANK_GROUPS.map(({ id }) => [id, renumber(all[id], ({ outing }) => keyOf.get(outing.id) === chosen)])) : all), [all, keyOf, chosen]), ranked = RANK_GROUPS.filter(({ id }) => groups[id].length);
   const [whole, setWhole] = useState({});
   const lookOf = useLooks(done);
+  // Only opening its city finds some places their photo; the look kept from then
+  // has it, the list's file does not.
+  const seen = (outing) => { const look = lookOf(outing); return look?.mapPhoto ? look : null; };
   const here = (outing) => placeForOuting(outing, places, placeById);
   // Two visits to one place count once, also when one was typed by its name.
   const placesBeen = useMemo(() => new Set(done.map((o) => here(o)?.id || `${o.place.name.trim().toLowerCase()}|${townOf.get(o.id)}`)).size, [done, places, placeById, townOf]);
@@ -52,7 +55,7 @@ export default function YouPage() {
         <ul className="rows">
           {been.map((town) => {
             const last = done.find((o) => town.visitIds.includes(o.id)), [, had, all] = town.count.match(/^(\d+) of (\d+)$/) || [];
-            const place = town.places.find((p) => p.id === last?.place.id || p.name === last?.place.name) || (last && (here(last) || lookOf(last))) || town.places[0];
+            const place = (last && (here(last) || seen(last))) || town.places.find((p) => p.id === last?.place.id || p.name === last?.place.name) || (last && lookOf(last)) || town.places[0];
             return (
               <li key={town.id}>
                 <Row lead={<PlaceThumb place={place} own={last?.photos[0]} />} title={town.name} detail={town.count} trail={<Icon name="forward" size={18} />} onClick={() => openTown(town)}>
@@ -81,7 +84,7 @@ export default function YouPage() {
                   <ol className="rows">
                     {said.map(({ outing, rank }) => {
                       const place = here(outing);
-                      return <li key={outing.id}><PlaceLine number={rank || " "} own={outing.photos[0]} place={{ ...(place || drawn.get(outing.place.id) || lookOf(outing)), name: outing.place.name }}
+                      return <li key={outing.id}><PlaceLine number={rank || " "} own={outing.photos[0]} place={{ ...(place || seen(outing) || drawn.get(outing.place.id) || lookOf(outing)), name: outing.place.name }}
                         fact={[kindLabel(outing.place.category), townOf.get(outing.id)].filter(Boolean).join(" · ")}
                         onClick={() => (place ? openPlace(place) : navigate(targetHash("journal", outing.id)))} /></li>;
                     })}
