@@ -1,4 +1,5 @@
-/* I went: the visit, and the order it stands in, in a Panel over everything. */
+/* I went: the visit, and the order it stands in, in a Panel over everything. The
+   question itself is in rank/rank.css. */
 /* A field reached by keyboard stops below the name. */
 .went .panel-scroll { scroll-padding: 110px 0 16px; }
 .went-name { display: flex; align-items: center; gap: 14px; min-width: 0; }
@@ -16,7 +17,14 @@
 .went-add:focus-within { outline: 3px solid var(--green); outline-offset: 2px; }
 @media (hover: hover) { .went-add:hover { background: var(--soft); } }
 
-.went .went-order { margin-top: 10px; }
+.went .went-order { margin-top: 4px; outline: none; }
+.went-later .btn { min-height: 44px; padding-block: 0; font-size: inherit; }
+/* The rest of the visit, folded behind one row. */
+.went-more { border-block: 1px solid var(--line); }
+.went-more .row-title { font-size: 15px; }
+.went-more .row-trail { display: flex; align-items: center; gap: 8px; }
+.went-more .icon { color: var(--green); }
+.long-ago { justify-self: start; min-height: 44px; margin-bottom: -8px; }
 .went-order b { flex: none; min-width: 20px; font-size: 16px; font-variant-numeric: tabular-nums; }
 /* The visit itself, its number in line with the others. */
 .went-order .is-slot { position: relative; z-index: 1; margin: 0 -10px; padding: 0 10px; border: 0; border-radius: 14px; background: var(--soft); }

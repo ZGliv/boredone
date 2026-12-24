@@ -10,7 +10,9 @@ import MapCredit from "../album/MapCredit";
 import PlaceLine from "../album/PlaceLine";
 import { RANK_GROUPS, standings } from "../album/ranks.js";
 import { useOpenTown, useTowns } from "../album/useTowns.js";
+import { VERDICTS } from "../done/boardView";
 import PlaceThumb from "../place/PlaceThumb";
+import { SortRow } from "../rank/SortRanking";
 import { Button, Icon, PageHead, Row } from "../ui";
 import "./YouPage.css";
 
@@ -18,7 +20,7 @@ const TOP = 10;
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export default function YouPage() {
-  const { account, outings, done, saves, plans, ranks, places, placeById, ready, navigate, openPlace } = useApp();
+  const { account, album, actions, canEdit, outings, done, saves, plans, ranks, places, placeById, ready, navigate, openPlace } = useApp();
   const { towns, settled } = useTowns(), openTown = useOpenTown(), been = towns.filter((t) => t.places.length);
   const drawn = useMemo(() => new Map(towns.flatMap((t) => t.places.map((p) => [p.id, p]))), [towns]);
   const townOf = useMemo(() => new Map(towns.flatMap((t) => t.visitIds.map((id) => [id, t.name]))), [towns]);
@@ -33,7 +35,9 @@ export default function YouPage() {
       <PageHead title="You" />
       {settled && (done.length > 0
         ? <p className="you-sum">{[been.length > 0 && count(been.length, "city", "cities"), `${count(placesBeen, "place", "places")} been`, saves.length > 0 && `${saves.length} saved`].filter(Boolean).join(" · ")}</p>
-        : <div className="empty"><p>You have not been anywhere yet. Open a place and press “I went”, and it shows up here.</p><Button onClick={() => navigate("list")}>Pick a place</Button></div>)}
+        : <div className="empty"><p>You have not been anywhere yet. Open a place and press “I went”, and it shows up here.</p>
+          {album.stamps.length > 0 && <Button disabled={!canEdit} onClick={() => actions.tickOff()}>Tick off where you have been</Button>}
+          <Button kind={album.stamps.length ? "text" : "main"} onClick={() => navigate("list")}>Pick a place</Button></div>)}
 
       {been.length > 0 && <section aria-label="Your cities">
         <h2 className="group-title">Your cities</h2>
@@ -54,20 +58,27 @@ export default function YouPage() {
 
       {done.length > 0 && <section aria-label="Your ranking">
         <h2 className="group-title">Your ranking</h2>
+        <SortRow />
         {!ranked.length && <p className="empty-line">Say how a place was when you add a visit, and your ranking starts here.</p>}
         {ranked.map(({ id, name }) => {
           const list = groups[id], more = list.length > TOP && !whole[id];
           return (
             <div key={id} className="you-group">
               <h3 className="eyebrow">{name}</h3>
-              <ol className="rows">
-                {(more ? list.slice(0, TOP) : list).map((outing, i) => {
-                  const place = here(outing);
-                  return <li key={outing.id}><PlaceLine number={i + 1} own={outing.photos[0]} place={{ ...(place || drawn.get(outing.place.id) || outing.place), name: outing.place.name }}
-                    fact={[kindLabel(outing.place.category), townOf.get(outing.id)].filter(Boolean).join(" · ")}
-                    onClick={() => (place ? openPlace(place) : navigate(targetHash("journal", outing.id)))} /></li>;
-                })}
-              </ol>
+              {VERDICTS.map(({ value, label }) => {
+                const said = (more ? list.slice(0, TOP) : list).filter((row) => row.tier === value);
+                return said.length > 0 && <React.Fragment key={value}>
+                  <h4 className="you-said">{label}</h4>
+                  <ol className="rows">
+                    {said.map(({ outing, rank }) => {
+                      const place = here(outing);
+                      return <li key={outing.id}><PlaceLine number={rank || " "} own={outing.photos[0]} place={{ ...(place || drawn.get(outing.place.id) || outing.place), name: outing.place.name }}
+                        fact={[kindLabel(outing.place.category), townOf.get(outing.id)].filter(Boolean).join(" · ")}
+                        onClick={() => (place ? openPlace(place) : navigate(targetHash("journal", outing.id)))} /></li>;
+                    })}
+                  </ol>
+                </React.Fragment>;
+              })}
               {more && <Button kind="plain" className="wide" onClick={() => setWhole((was) => ({ ...was, [id]: true }))}>Show all {list.length}</Button>}
             </div>
           );

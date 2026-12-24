@@ -35,6 +35,6 @@ function visitsTo(place, stamps, outings, ranks) {
   const ids = new Set(atStamps(stamps, outings).filter((o) => o.status === "visited" && matchVisits([place], [o]).size).map((o) => o.id));
   const mine = outings.filter((o) => ids.has(o.id)).sort((a, b) => b.visitDate.localeCompare(a.visitDate) || b.updatedAt.localeCompare(a.updatedAt));
   if (!mine.length) return { visit: null, been: "", photo: "" };
-  const group = rankGroup(mine[0].place), rows = rankedVisits(ranks, outings, group), at = rows.findIndex((row) => ids.has(row.outing.id));
-  return { visit: at < 0 ? mine[0] : rows[at].outing, been: at < 0 ? "Been" : `Been · #${at + 1} in ${RANK_GROUPS.find((g) => g.id === group).name.toLowerCase()}`, photo: mine.find((o) => o.photos.length)?.photos[0] || "" };
+  const group = rankGroup(mine[0].place), row = rankedVisits(ranks, outings, group).find((r) => ids.has(r.outing.id));
+  return { visit: row?.outing || mine[0], been: !row?.rank ? "Been" : `Been · #${row.rank} in ${RANK_GROUPS.find((g) => g.id === group).name.toLowerCase()}`, photo: mine.find((o) => o.photos.length)?.photos[0] || "" };
 }

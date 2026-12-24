@@ -4,7 +4,12 @@
 .page-you .row-trail .icon { color: var(--green); }
 .page-you .note { margin-top: 24px; }
 .you-group + .you-group { margin-top: 24px; }
+.sort-row + .you-group { margin-top: 20px; }
 .you-group .btn { margin-top: 8px; }
+.page-you .empty .btn-text { margin: -6px 0 -14px; }
+/* What you said of the ones under it, quiet between the rows. */
+.you-said { margin-top: 12px; color: var(--muted); font-size: 14px; font-weight: 600; letter-spacing: 0; }
+.rows + .you-said { margin-top: 0; padding-top: 14px; border-top: 1px solid var(--line); }
 .row-number { flex: none; min-width: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .you-more { margin-top: 28px; border-block: 1px solid var(--line); }
 .you-more .row-trail { max-width: 70%; }
