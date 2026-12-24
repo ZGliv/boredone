@@ -127,6 +127,7 @@ test("a town's list is short rather than padded: few bookshops, no bike rentals,
   assert.equal(bare.length, 8, "nothing to go by past the first eight");
   assert.equal(kindsOf(bare).filter((k) => k === "books").length, 1);
   assert.ok(!kindsOf(bare).includes("bicycle_rental"));
+  assert.equal(nearbyAlbumPlaces([...make([["books", 3], ["park", 3]], { website: "https://x.example/" }), ...make([["museum", 2]])], center)[0].category, "museum", "a bookshop waits for the museums");
   const cared = nearbyAlbumPlaces(make([["restaurant", 20], ["cafe", 20], ["bar", 20], ["park", 9]], { website: "https://x.example/" }), center);
   assert.equal(cared.length, 20);
   assert.ok(eats(cared) <= 12, `${eats(cared)} of 20 are food and drink`);

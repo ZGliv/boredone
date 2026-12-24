@@ -134,7 +134,9 @@ export function nearbyAlbumPlaces(places, center, doneIds = new Set(), size = 20
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group).push(place);
   }
-  for (const list of groups.values()) list.sort((a, b) => cared(a) - cared(b) || km(center, a) - km(center, b) || a.id.localeCompare(b.id));
+  // Cinemas, then bookshops, once the museums, galleries and theaters have had their turn.
+  const late = (p) => ["cinema", "books"].indexOf(normalizeKind(p.category));
+  for (const list of groups.values()) list.sort((a, b) => late(a) - late(b) || cared(a) - cared(b) || km(center, a) - km(center, b) || a.id.localeCompare(b.id));
   const eats = new Set(["food", "coffee", "drinks"]), onlyEats = [...groups.keys()].every((group) => eats.has(group));
   const queues = ["culture", "food", "outdoors", "coffee", "play", "drinks"].map((g) => [g, [...(groups.get(g) || [])]]), picked = [];
   let ate = 0, shelves = 0;
