@@ -27,7 +27,7 @@
 // reload, and the way back is to the city chosen before them all -> a visit
 // begun far down the list ends there again -> a place saved in Pittsburgh is
 // under that city on Saved and opens it again -> another city chosen with
-// Tonight open is the one the map goes to. A part of town's heading leads to
+// Tonight open, or just before it is opened, is the one the map goes to. A part of town's heading leads to
 // the map with that part on it, and all but the last place in it ticked off, the
 // next visit there says it is done, and the list then folds it away.
 import { spawn, execSync } from "node:child_process";
@@ -359,13 +359,13 @@ async function steps(browser, [width, height], out, full) {
 
     // Another city chosen while Tonight is open: the map goes there too, so one
     // of that city's places is under a finger somewhere in the middle of it.
-    const switchTo = async (name) => {
+    const switchTo = async (name, ms = 3500) => { // 3.5 s is the flight there
       await page.locator(".home-city").click();
       await page.locator(".city-field").fill(name);
       await page.locator(".city-panel section", { hasText: "Cities" }).locator("button", { hasText: name }).first().click();
       await closed(".city-panel");
       await page.locator(".home-city", { hasText: name }).waitFor();
-      await page.waitForTimeout(3500); // the flight there
+      await page.waitForTimeout(ms);
     };
     const underFinger = async () => {
       const place = page.locator(".place:not([inert])");
@@ -387,6 +387,19 @@ async function steps(browser, [width, height], out, full) {
       await layer(".place", false);
     }
     await record("another city with Tonight open");
+    // Tonight pressed while the map is still on its way there, then closed.
+    for (const [name, ms] of [["Cleveland", 400], ["Cincinnati", 700], ["Pittsburgh", 400]]) {
+      await switchTo(name, ms);
+      await button("Tonight").click();
+      await page.locator(".tn-pick").first().waitFor();
+      await page.waitForTimeout(1500);
+      await button("Tonight").click();
+      await page.waitForTimeout(1500);
+      check(await underFinger(), `closing Tonight took the map away from ${name}`);
+      await page.keyboard.press("Escape");
+      await layer(".place", false);
+    }
+    await record("Tonight on the way to another city");
 
     // One part of town: from its heading to the map, and back to them all.
     await go("list");

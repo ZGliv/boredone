@@ -120,6 +120,8 @@ export default function WorldMap({ places, states, front = null, loading = false
   // The view to go back to: undefined when there is none to keep, null once
   // the map has been moved by hand.
   const before = useRef(undefined);
+  // Where the camera is on its way to in a new city; null once it is there.
+  const heading = useRef(null);
   // The decoded photo atlas: {url, image, columns, rows}; image is null until ready.
   const atlas = useRef(null);
   hereRef.current = here;
@@ -372,12 +374,16 @@ export default function WorldMap({ places, states, front = null, loading = false
     before.current = undefined;
     const from = cameraCity.current;
     cameraCity.current = cityId;
-    const to = [center.lng, center.lat];
+    const to = [center.lng, center.lat], view = { center: to, zoom, padding: NO_PAD };
+    const setOff = () => {
+      heading.current = view;
+      instance.once("moveend", () => { if (heading.current === view) heading.current = null; });
+    };
     if (from === cityId) {
       // The same city with a better view of it (its list just loaded). A
       // flight already under way is sent on to the new spot.
-      if (flight.current) { instance.stop(); instance.easeTo({ center: to, zoom, padding: NO_PAD, duration: 500 }); }
-      else instance.jumpTo({ center: to, zoom, padding: NO_PAD });
+      if (flight.current) { instance.stop(); instance.easeTo({ ...view, duration: 500 }); setOff(); }
+      else instance.jumpTo(view);
       return;
     }
     instance.stop();
@@ -388,13 +394,14 @@ export default function WorldMap({ places, states, front = null, loading = false
       // The last city's photos are let go of.
       for (const id of instance.listImages()) { const key = /^(?:pick)?remote:([^:]+):/.exec(id)?.[1]; if (key && !remotePhotos.current.has(key)) instance.removeImage(id); }
     };
-    if (reducedMotion()) { instance.jumpTo({ center: to, zoom, padding: NO_PAD }); land(); return; }
+    if (reducedMotion()) { instance.jumpTo(view); land(); return; }
     const here = instance.getCenter(), km = distanceKm(here, center);
     warm(flightTiles(here, center));
     const token = {};
     flight.current = token;
     instance.setMinZoom(3);
-    instance.flyTo({ center: to, zoom, padding: NO_PAD, curve: 1.5, duration: flightMs(km), essential: true });
+    instance.flyTo({ ...view, curve: 1.5, duration: flightMs(km), essential: true });
+    setOff();
     instance.once("moveend", () => { if (flight.current === token) land(); });
   }, [cityId, center?.lat, center?.lng, zoom]);
 
@@ -427,7 +434,7 @@ export default function WorldMap({ places, states, front = null, loading = false
   useEffect(() => {
     const instance = map.current;
     if (!instance || flight.current) return;
-    if (focus?.back) { if (before.current === undefined) before.current = { center: instance.getCenter(), zoom: instance.getZoom(), padding: instance.getPadding() }; }
+    if (focus?.back) { if (before.current === undefined) before.current = heading.current || { center: instance.getCenter(), zoom: instance.getZoom(), padding: instance.getPadding() }; }
     else {
       const was = before.current;
       before.current = undefined;
