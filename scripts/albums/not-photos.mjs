@@ -11,6 +11,10 @@ export const refused = (address) => expires(address) || NOT_PHOTOS.some((part) =
 // Looked at one by one: logos, banners, menus, maps, stock pictures, pictures of
 // something else, and a few that are gone. A part of each address.
 const NOT_PHOTOS = [
+  "WildPlay+Niagara+Falls+Homepage+Banner",
+  "restoenligne-homepage-banner-background",
+  "ticketweb.com/resources/images/default_featurerotator",
+  "lomatos.com/wp-content/themes/yootheme/cache/09/holiday-donuts",
   "hofbrauhausnewport.com/wp-content/uploads/hbh-holiday-website-hero",
   "hofbrauhauspittsburgh.com/wp-content/uploads/hbh-holiday-website-hero",
   "cathedralofhope.org/wp-content/uploads/2020/08/bkg-purple",
