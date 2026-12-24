@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { KIND_FILTERS, NO_FILTER, filterCounts, filterPlaces, isFiltered, searchPlaces, showing, stateOf } from "../src/map/mapFilter.js";
+import { KIND_FILTERS, NO_FILTER, filterCounts, filterPlaces, findPlaces, isFiltered, searchPlaces, showing, stateOf } from "../src/map/mapFilter.js";
 import { boardFromPack, boardProgress } from "../src/cityBoard.js";
 
 const place = (id, category, lat = 40.44, lng = -80, name = id) => ({ id, name, category, lat, lng });
@@ -59,11 +59,39 @@ test("the line under the city's name says how many places are on the map, and wh
   assert.equal(showing(12, { kinds: [], state: "done" }), "12 places, been");
 });
 
-test("place search: name start, then word start, then anywhere; accents and case ignored", () => {
+test("place search: name start, then word start, else anywhere; accents and case ignored", () => {
   const named = [place("a", "bar", 0, 0, "Café Primo"), place("b", "bar", 0, 0, "Primanti Bros."), place("c", "bar", 0, 0, "Caprice"), place("d", "bar", 0, 0, "Nothing")];
   assert.deepEqual(searchPlaces(named, "prim").map((p) => p.id), ["b", "a"]);
-  assert.deepEqual(searchPlaces(named, "PRI").map((p) => p.id), ["b", "a", "c"]);
+  assert.deepEqual(searchPlaces(named, "PRI").map((p) => p.id), ["b", "a"], "Caprice has it only in the middle");
+  assert.deepEqual(searchPlaces(named, "apri").map((p) => p.id), ["c"]);
   assert.deepEqual(searchPlaces(named, "cafe").map((p) => p.id), ["a"]);
   assert.deepEqual(searchPlaces(named, "p"), [], "one letter matches nothing");
   assert.equal(searchPlaces(named, "pri", 1).length, 1);
+});
+
+test("place search also reads the kind, the part of town and the line, names first", () => {
+  const spot = (id, category, name, extra) => ({ ...place(id, category, 38.7, -9.1, name), ...extra });
+  const lisbon = [
+    spot("view", "viewpoint", "Miradouro da Graça", { district: "Graça" }), spot("hill", "viewpoint", "Portas do Sol", { district: "Alfama", line: "View over the river." }),
+    spot("fish", "restaurant", "Ramiro", { line: "Seafood by the kilo." }), spot("noodle", "restaurant", "Ramen-ya"), spot("bowl", "restaurant", "Koppu", { line: "Good, cheap ramen." }),
+    spot("sweet", "cafe", "Alfama Doce"), spot("mercy", "worship", "Sé"), spot("inn", "bar", "O'Gilins"), spot("mid", "restaurant", "Sacramento"),
+  ];
+  const ids = (query, options) => findPlaces(lisbon, query, options).map((hit) => hit.place.id), by = (query) => findPlaces(lisbon, query).map((hit) => hit.by);
+  assert.deepEqual(ids("seafood"), ["fish"]);
+  assert.deepEqual(by("seafood"), ["line"]);
+  assert.deepEqual(ids("viewpoint", { listed: new Set(["hill"]) }), ["hill", "view"]);
+  assert.deepEqual(ids("Viewpoints").sort(), ["hill", "view"], "one or many");
+  assert.deepEqual(ids("alfama"), ["sweet", "hill"]);
+  assert.deepEqual(by("alfama"), ["name", "area"]);
+  assert.deepEqual(ids("ramen"), ["noodle", "bowl"]);
+  assert.deepEqual(ids("viewpoint alfama"), ["hill"], "every word counts");
+  assert.deepEqual(ids("sacra"), ["mid"]);
+  assert.deepEqual(ids("cra"), ["mid"], "the middle of a name when there is nothing better");
+  assert.deepEqual(ids("church"), ["mercy"]);
+  assert.deepEqual(ids("temple"), [], "a church in Lisbon is no temple");
+  assert.deepEqual(ids("pub"), ["inn"]);
+  assert.deepEqual(by("vi"), [], "two letters only look at names");
+  assert.deepEqual(ids("izakaya"), []);
+  const parks = [spot("a", "park", "公園"), spot("b", "park", "和田公園")];
+  assert.deepEqual(findPlaces(parks, "公園").map((hit) => hit.place.id), ["a", "b"]);
 });
