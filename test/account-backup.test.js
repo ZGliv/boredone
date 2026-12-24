@@ -11,7 +11,7 @@ test('account exports store repeated photo bytes only once and restore exact vis
 });
 test('account importer accepts existing v1 saves without changing guest format',()=>{
   const v=visit(),backup=backupPayload({outings:[v]});assert.deepEqual(readAccountBackup(backup),[v]);assert.deepEqual(validateBackup(backup),[v]);
-  assert.throws(()=>validateBackup(accountBackup({outings:[v]})),/version 1/);
+  assert.throws(()=>validateBackup(accountBackup({outings:[v]})),/not a Boredone backup/);
 });
 test('account imports reject missing references, invalid photos, duplicate visits and unsupported formats',()=>{
   const b=accountBackup({outings:[visit()]});

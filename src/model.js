@@ -182,16 +182,11 @@ export function checkCapacity(outings) {
     );
   return outings;
 }
+export const NOT_BACKUP = "This is not a Boredone backup. Nothing changed.";
 export function validateBackup(value) {
-  if (
-    value?.app !== "boredone" ||
-    value.version !== VERSION ||
-    !Array.isArray(value.outings) ||
-    value.outings.length > MAX_RECORDS
-  )
-    throw new Error(
-      "Choose a Boredone backup file (version 1, up to 500 plans and memories plus 1,000 saves).",
-    );
+  if (value?.app !== "boredone" || value.version !== VERSION || !Array.isArray(value.outings)) throw new Error(NOT_BACKUP);
+  if (value.outings.length > MAX_RECORDS)
+    throw new Error("This backup is too big: up to 500 visits and plans, and 1,000 saved places, fit. Nothing changed.");
   const ids = new Set();
   const outings = value.outings.map(validateOuting);
   for (const item of outings) {

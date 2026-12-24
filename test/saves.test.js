@@ -84,7 +84,8 @@ test('saves have their own capacity so a big pile never crowds out plans and mem
   assert.throws(()=>checkCapacity([...pile,{...pile[0],id:'one-more'}]),/1,000 saves/);
   assert.throws(()=>mergeOutings(memories,[{...legacy,id:'one-more'}]),/500 plans and memories/);
   assert.equal(validateBackup(backupPayload({outings:[...memories,...pile]})).length,1500);
-  assert.throws(()=>validateBackup(backupPayload({outings:[...memories,...pile,{...legacy,id:'x'}]})),/up to 500 plans and memories plus 1,000 saves/);
+  assert.throws(()=>validateBackup(backupPayload({outings:[...memories,...pile,{...legacy,id:'x'}]})),/up to 500 visits and plans, and 1,000 saved places/);
+  assert.throws(()=>validateBackup({hello:1}),/^Error: This is not a Boredone backup\. Nothing changed\.$/);
 });
 
 test('null-place saves serialize through the sync queue and survive ack and remote receive',()=>{

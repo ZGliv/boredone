@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { mergeOutings } from "../model";
+import { mergeOutings, NOT_BACKUP } from "../model";
 import { download } from "./routes";
 import { exactJournalJSON } from "../journalRecovery.js";
 import { localDate } from "../model.js";
@@ -41,7 +41,8 @@ export default function useBackup({ store, account, journal, setMessage, order, 
       if (file.size > store.backupLimit + ORDER_BYTES)
         throw new Error(`Backup is over ${store.backupLimit/1024/1024} MB.`);
       const kept = JSON.parse(await file.text()), incoming = store.validateBackup(kept), order = { ranks: kept.ranks, swaps: kept.swaps };
-      if (recovery) { setStorageError(''); setImporting({ incoming, order, count: incoming.length, recovery }); return; }
+      setStorageError('');
+      if (recovery) { setImporting({ incoming, order, count: incoming.length, recovery }); return; }
       if(account?.owner){setImporting({incoming,order,count:incoming.length});return;}
       const preview = mergeOutings(libraryRef.current.outings, incoming);
       setImporting({
@@ -51,11 +52,8 @@ export default function useBackup({ store, account, journal, setMessage, order, 
         count: incoming.length,
       });
     } catch (e) {
-      setStorageError(
-        e instanceof SyntaxError
-          ? "Not a Boredone backup. Nothing changed."
-          : e.message,
-      );
+      // Nothing is wrong with the journal, so nothing stays on the screen.
+      setMessage(e instanceof SyntaxError ? NOT_BACKUP : e.message, { ms: 5000 });
     }
   }
   async function restore() {
