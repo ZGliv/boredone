@@ -7,8 +7,8 @@ import { SETS } from "./kinds.js";
 // "Shadyside and nearby". Lists without district names go by kind.
 //   from: {lat, lng} the parts are ordered by distance to, nearest first; which
 //   places are in which part never depends on it
-// A part to finish has area: a real name, not the city's own (that is the whole
-// list's), and places enough to be an outing.
+// A part to finish has area: a real name, not the city's own, places enough to
+// be an outing and fewer than the whole list, which goes by the city's name.
 // Its short name is for the lines that have little room.
 const middle = (list) => ({ lat: list.reduce((n, p) => n + p.lat, 0) / list.length, lng: list.reduce((n, p) => n + p.lng, 0) / list.length });
 // In Japan the map names city blocks, "Roppongi 6" or "Chuo 1-chome": the
@@ -51,7 +51,7 @@ export function districts(places, from, { least = 4, reach = 3000, city = "" } =
   const parts = near.map((g) => {
     const names = [...g.names].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
     const name = names.length < 3 ? names.join(" and ") : `${names[0]} and nearby`;
-    return { name, short: shortName(name, names[0]), places: g.places, area: g.places.length >= 3 && normalizeName(names[0]) !== normalizeName(city), at: middle(g.places) };
+    return { name, short: shortName(name, names[0]), places: g.places, area: g.places.length >= 3 && g.places.length < places.length && normalizeName(names[0]) !== normalizeName(city), at: middle(g.places) };
   });
   if (far.length) parts.push({ name: parts.length ? "Further out" : "", places: far.flatMap((g) => g.places) });
   return inOrder(parts.map((part) => ({ ...part, places: [...part.places].sort(bestFirst) })), from);

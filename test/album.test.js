@@ -114,6 +114,7 @@ test("a part of town to finish has a name, three places or more, and is the same
   assert.deepEqual(held(parts), held(from));
   assert.ok(districts(TOWN.map((p) => ({ ...p, district: "" })), TOWN[0]).every((p) => !p.area), "kinds are no part of town");
   assert.deepEqual(districts(TOWN.slice(0, 6), TOWN[0]).map((p) => [p.name, !!p.area]), [["", false]]);
+  assert.equal(districts(TOWN.map((p) => ({ ...p, district: "Old Town", lat: 40.44 })), TOWN[0])[0].area, false, "all of the list is the city");
   const long = (name) => districts(TOWN.map((p) => ({ ...p, district: name[+(p.number > 6)], lat: 40.44 })), TOWN[0])[0].short;
   assert.equal(long(["Lawrenceville", "Lawrenceville"]), "Lawrenceville");
   assert.equal(long(["Charlottenburg-Wilmersdorf-Nord", "Charlottenburg-Wilmersdorf-Nord"]), "Charlottenburg-Wilmersdorf…");
