@@ -11,15 +11,16 @@ import MapCredit from "../album/MapCredit";
 import { count } from "../city/placeText.js";
 import { awayText, usesMiles } from "../map/homeText.js";
 import PlaceCard from "../place/PlaceCard";
+import { SortRow } from "../rank/SortRanking";
 import useHere from "../tonight/useHere";
 import Everything from "./Everything";
-import { Button, Choice, Icon, PageHead, SegmentedControl } from "../ui";
+import { Button, Choice, Icon, PageHead, Row, SegmentedControl } from "../ui";
 import "./ListPage.css";
 
 const LICENCE = <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>;
 
 export default function ListPage() {
-  const { album, states, outings, ranks, ready, city, cityError, setChoosing, openPlace } = useApp();
+  const { album, states, outings, ranks, ready, canEdit, city, cityError, setChoosing, openPlace, actions, justTicked } = useApp();
   const { stamps: places, visits } = album, top = useRef(null);
   const [view, setView] = useState("list"), [show, setShow] = useState("all"), [kind, setKind] = useState(""), [asking, setAsking] = useState(false);
   // Only when location was already allowed on the map; the list never asks.
@@ -62,6 +63,8 @@ export default function ListPage() {
   const see = (next) => { setView(next); top.current?.closest(".panel-scroll")?.scrollTo({ top: 0 }); };
   // The button goes with the list it stands under: on from the page's name.
   const seeAll = () => { see("all"); requestAnimationFrame(() => top.current?.querySelector(".page-title")?.focus({ preventScroll: true })); };
+  // Many places at once: offered first thing while there is none, then at the foot.
+  const tickOff = () => actions.tickOff(from || middle);
   const miles = usesMiles(city, album.index), away = (place) => { const m = here && middle && distanceM(here, middle) < 40000 ? distanceM(here, place) : null; return m == null ? "" : awayText(m / 1000, miles); };
 
   return (
@@ -82,6 +85,8 @@ export default function ListPage() {
         {done > 0 && <SegmentedControl tabs className="list-tabs" label="Show" value={tab} onChange={setShow} options={[{ value: "all", label: "All" }, { value: "left", label: "To go" }, { value: "been", label: "Been" }]} />}
         {asking && <Choice label="Kind of place" options={kinds} value={kind} onChange={setKind} />}
         {!shown.length && <p className="empty-line">{tab === "been" ? "None of those yet." : "You have been to all of those."}</p>}
+        {ready && !done && <Row className="list-ask" title="Been to some of these already?" trail={<Button kind="plain" disabled={!canEdit} onClick={tickOff}>Tick them off</Button>} />}
+        {justTicked && <SortRow />}
         {parted.map((part, i) => (
           <section key={part.name || i} aria-label={part.name || undefined}>
             {part.name && <h2 className="group-title">{part.name}{ready && <small>{part.places.filter(isDone).length} of {part.places.length}</small>}</h2>}
@@ -90,6 +95,7 @@ export default function ListPage() {
             </ul>
           </section>
         ))}
+        {done > 0 && done < places.length && <Button kind="text" className="list-tick" disabled={!canEdit} onClick={tickOff}>Tick off others you have been to</Button>}
         {more && <Button kind="plain" className="wide list-more" onClick={seeAll}>See all {count(album.places.length)} places<Icon name="forward" size={18} /></Button>}
         <p className="note">
           {album.source === "wikipedia" ? <>Picked from Wikipedia articles about {album.name}, by their volunteer writers, shortened, under {LICENCE}. It knows the sights better than the food, so add the places you eat under Saved.</>

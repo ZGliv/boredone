@@ -12,6 +12,8 @@ import ListPage from "../pages/ListPage";
 import YouPage from "../pages/YouPage";
 import PlacePage from "../place/PlacePage";
 import Went from "../went/Went";
+import BeenPass from "../been/BeenPass";
+import SortRanking from "../rank/SortRanking";
 import JournalPage from "../pages/JournalPage";
 import SettingsPage from "../pages/SettingsPage";
 import { Button, ConfirmProvider, Icon, ToastProvider, useConfirm, useToast } from "../ui";
@@ -64,10 +66,17 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   useEffect(() => watchRanks(() => setRanks(readRanks())), []);
   const [page, setPage] = useState(pageFromHash);
   const [editor, setEditor] = useState(null);
-  // News is about what came before the form.
-  useEffect(() => { if (editor) toast(null); }, [editor]);
+  // Ticking off where you have been ({from}: where the list starts, or none),
+  // and putting the places it leaves waiting in order.
+  const [ticking, setTicking] = useState(null), [sorting, setSorting] = useState(false), [justTicked, setJustTicked] = useState(false);
+  // News is about what came before the form, and before the page: it goes when
+  // you do. leaving: the app is on its way to a page and has said so already.
+  const leaving = useRef(false), leave = () => { leaving.current = true; toast(null); };
+  useEffect(() => { if (editor || ticking || sorting) toast(null); }, [editor, ticking, sorting]);
   useEffect(() => {
     const sync = () => {
+      if (!leaving.current) toast(null);
+      leaving.current = false;
       const next = pageFromHash();
       if (next === "place") { under.current = history.state?.over || under.current; setPlaceId(hashTarget()); }
       setPage(next);
@@ -79,6 +88,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   // or in place of this one (instead), adds nothing for Back to step through.
   const navigate = useCallback((next, instead = false) => leaveSteps(() => {
     const to = pageFromHash(`#${next}`);
+    leave(); setJustTicked(false);
     forgetScroll(to);
     if (instead || pageFromHash() === to) { history.replaceState(null, "", `#${next}`); window.dispatchEvent(new Event("hashchange")); }
     else location.hash = next;
@@ -90,10 +100,10 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   const [placeId, setPlaceId] = useState(() => (pageFromHash() === "place" ? hashTarget() : "")), opened = useRef(null);
   const under = useRef(page === "place" ? history.state?.over || "map" : page);
   if (page !== "place") under.current = page;
-  const openPlace = useCallback((place) => leaveSteps(() => { opened.current = place;
+  const openPlace = useCallback((place) => leaveSteps(() => { opened.current = place; toast(null);
     // One place after another takes the first one's step in the history.
     history[pageFromHash() === "place" ? "replaceState" : "pushState"]({ over: under.current }, "", `#${targetHash("place", place.id)}`); setPlaceId(place.id); setPage("place"); }), []);
-  const closePlace = useCallback(() => leaveSteps(() => { if (history.state?.over) history.back(); else navigate(under.current, true); }), [navigate]);
+  const closePlace = useCallback(() => leaveSteps(() => { if (history.state?.over) { leave(); history.back(); } else navigate(under.current, true); }), [navigate]);
   // To the map; a place pulled up from it is only lowered.
   const toMap = () => { if (page === "place" && under.current === "map") closePlace(); else navigate("map"); };
   // The pin you pressed on the map. Its place stands low over the map until
@@ -101,19 +111,25 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   const [pinned, setPinned] = useState(null), [peekHeight, setPeekHeight] = useState(0), wide = useWide();
   // Another city: the last one's place goes with it.
   const cityWas = useRef(city.cityId);
-  useEffect(() => { if (cityWas.current === city.cityId) return; cityWas.current = city.cityId; if (page === "place") closePlace(); }, [city.cityId]);
+  useEffect(() => { if (cityWas.current === city.cityId) return; cityWas.current = city.cityId; setTicking(null); setJustTicked(false); if (page === "place") closePlace(); }, [city.cityId]);
   // One you saved or went to elsewhere is not among the open city's places.
   const openPlaceRecord = placeId ? album.placeById.get(placeId) || (opened.current?.id === placeId ? opened.current : null) || outings.find((o) => o.place?.id === placeId)?.place || null : null;
   // Kept in step with the city's places; let go of once it is not one of them
   // (swapped out). Another place's page takes the pin along.
   useEffect(() => { if (album.placeById.size) setPinned((now) => (now && album.placeById.get(now.id)) || null); }, [album.placeById]);
   useEffect(() => { if (openPlaceRecord) setPinned((now) => now && (album.placeById.get(openPlaceRecord.id) || null)); }, [openPlaceRecord?.id]);
-  // After a new visit: the map, on the place, now green, and the new count.
+  // After a new visit: back on the page it was begun from, as you left it; from
+  // the map, there, on the place, now green. And the new count.
   const visited = (outing) => {
     const effect = stampEffect(album.stamps, journal.libraryRef.current.outings, outing);
     const id = effect?.stamp.id || outing.place.id, onMap = album.placeById.has(id);
-    toast(effect ? `${effect.done} of ${effect.total} in ${album.name}` : onMap ? "In your journal" : `${outing.place.name} is in your journal`, { ms: 6000 });
-    navigate(onMap ? targetHash("map", id) : "map");
+    const news = effect ? `${effect.done} of ${effect.total} in ${album.name}` : onMap ? "In your journal" : `${outing.place.name} is in your journal`;
+    // Said once it is on its way: what a page leaves behind goes with it.
+    leaveSteps(() => {
+      if (under.current === "map") navigate(onMap ? targetHash("map", id) : "map");
+      else if (pageFromHash() === "place") closePlace();
+      leaveSteps(() => toast(news));
+    });
   };
   const actions = useOutingActions({ journal, account, setEditor, toast, confirm, visited });
   const backup = useBackup({ store, account, journal, setMessage: toast, order: { ranks, swaps: album.swaps },
@@ -130,7 +146,10 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
     // Rank order and swapped places go with "Delete everything".
     forgetAlbums: () => { rerank(() => ({})); album.forgetSwaps(); },
     outings, saves, plans, done, ready, canEdit, drafts,
-    actions: { put: actions.put, remove: actions.remove, addPlan: actions.addPlan, saveVisit: actions.saveVisit, visit: actions.visit, edit: actions.edit, manual: actions.manual, openEditor: setEditor },
+    actions: { put: actions.put, remove: actions.remove, addPlan: actions.addPlan, saveVisit: actions.saveVisit, visit: actions.visit, edit: actions.edit, manual: actions.manual, openEditor: setEditor,
+      // Over everything: ticking off places you have been, putting the unranked in order.
+      tickOff: (from = null) => setTicking({ from }), sortRanks: () => { setJustTicked(false); setSorting(true); } },
+    justTicked,
     toast, confirm, account, backup, store, journal,
   };
   const Page = PAGES[under.current], overlaid = page === "place", name = NAMES[under.current];
@@ -180,6 +199,8 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
           {...editor} onClose={() => setEditor(null)} onSave={actions.saveOuting} onDelete={editor.isNew ? null : actions.remove} draftsEnabled onDraftsChanged={journal.refreshDrafts}
           people={memoryOptions(outings).people} ranks={ranks} onRanks={rerank} /></Boundary>;
       })()}
+      {ticking && <Boundary><BeenPass from={ticking.from} onClose={() => setTicking(null)} onSave={async (rows) => { await actions.been(rows, album); setJustTicked(rows.filter((row) => row.rating).length > 1); setTicking(null); }} /></Boundary>}
+      {sorting && <Boundary><SortRanking onRanks={rerank} onClose={() => setSorting(false)} /></Boundary>}
       {backup.importing && <ImportDialog account={account} importing={backup.importing} importBusy={backup.importBusy} storageError={storageError} onClose={() => !backup.importBusy && backup.setImporting(null)} onExport={backup.exportJournal} onExportOriginal={backup.exportOriginal} onRestore={backup.restore} />}
     </AppContext.Provider>
   );

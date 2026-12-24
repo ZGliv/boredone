@@ -1,6 +1,7 @@
 // Your journal: what you planned, soonest first, then every visit by month,
-// newest first. Takes no props; reads useApp() (src/app/AppContext.js). Every
-// plan and visit in local storage shows here, and drafts left unfinished.
+// newest first, and last the ones from some time ago. Takes no props; reads
+// useApp() (src/app/AppContext.js). Every plan and visit in local storage shows
+// here, and drafts left unfinished.
 import React, { useEffect, useState } from "react";
 import { useApp } from "../app/AppContext";
 import { directions } from "../app/routes";
@@ -8,7 +9,8 @@ import useHashTarget from "../app/useHashTarget";
 import DraftRecovery from "../app/DraftRecovery";
 import MapCredit from "../album/MapCredit";
 import { placeForOuting } from "../city/cityPlaces";
-import { placeLine } from "../city/placeText";
+import { kindLabel, placeLine } from "../city/placeText";
+import { isLongAgo } from "../model";
 import { tonightDate } from "../pile/pile";
 import MemoryDetail from "../done/MemoryDetail";
 import { byMonth, longDay, monthName, shortDay, verdictLabel, visitFacts } from "../done/boardView";
@@ -73,7 +75,7 @@ export default function JournalPage() {
                       <PlaceThumb place={cityPlace(item)} own={item.photos[0]} size={84} />
                       <span className="spot-main">
                         <span className="spot-name">{item.place.name}</span>
-                        <span className="spot-facts">{shortDay(item.visitDate)}{verdict && <> · <span className="state">{verdict}</span></>}</span>
+                        <span className="spot-facts">{isLongAgo(item.visitDate) ? kindLabel(item.place.category) || "Visit" : shortDay(item.visitDate)}{verdict && <> · <span className="state">{verdict}</span></>}</span>
                         {who && <span className="spot-line">{who[0].toUpperCase() + who.slice(1)}</span>}
                         {item.notes && <span className="spot-line">{item.notes}</span>}
                       </span>

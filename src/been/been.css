@@ -1,0 +1,15 @@
+/* Ticking off a list: small rows, the whole row the button. */
+.been .page-title { font-size: 25px; }
+.been-count { grid-column: 1 / -1; padding: 8px 0 2px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.been .progress { margin-top: 6px; }
+.been .progress > span { transition: width var(--t-med) var(--ease); }
+.been-row { padding: 9px 0; }
+.been-row:disabled { cursor: default; }
+.been-row:disabled:active { opacity: 1; }
+.tick { display: grid; place-items: center; width: 28px; height: 28px; border: 1.5px solid var(--edge); border-radius: 50%; background: var(--card); color: var(--on-green); transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
+.tick.is-on { border-color: var(--green); background: var(--green); }
+/* Already in your journal: ticked, and not to be taken off here. */
+.been-row:disabled .tick { border-color: transparent; background: var(--soft); color: var(--green); }
+.been-verdicts > li { padding: 6px 0 14px; }
+.been-verdicts .row { min-height: 0; padding: 8px 0; }
+.been .panel-foot .error-line { margin-bottom: 10px; }

@@ -1,5 +1,6 @@
 // Words and dates for a visit, shared by the Journal, Saved and the visit
 // sheet. Pure: no React, no storage.
+import { isLongAgo, SOME_TIME } from "../model.js";
 
 // Rating stored as 1-5. The visit sheet offers three; older records may hold
 // 4 or 2 and keep their own word.
@@ -28,6 +29,7 @@ export function byMonth(memories) {
   return groups;
 }
 export function monthName(month, now = new Date()) {
+  if (isLongAgo(month)) return SOME_TIME;
   const date = new Date(`${month}-01T12:00:00`);
   return date.toLocaleDateString("en-US", date.getFullYear() === now.getFullYear() ? { month: "long" } : { month: "long", year: "numeric" });
 }
@@ -37,16 +39,18 @@ const dayOf = (value) => new Date(`${value}T12:00:00`);
 const md = (d, now) => `${d.toLocaleDateString("en-US", { month: "short" })} ${d.getDate()}${d.getFullYear() === now.getFullYear() ? "" : `, ${d.getFullYear()}`}`;
 export function shortDay(value, now = new Date()) {
   if (!value) return "";
+  if (isLongAgo(value)) return SOME_TIME;
   const d = dayOf(value);
   return `${d.toLocaleDateString("en-US", { weekday: "short" })}, ${md(d, now)}`;
 }
 export function longDay(value, now = new Date()) {
   if (!value) return "";
+  if (isLongAgo(value)) return SOME_TIME;
   const d = dayOf(value);
   return `${d.toLocaleDateString("en-US", { weekday: "long" })}, ${md(d, now)}`;
 }
 export function factDate(value, now = new Date()) {
-  return value ? md(dayOf(value), now) : "";
+  return isLongAgo(value) ? SOME_TIME : value ? md(dayOf(value), now) : "";
 }
 
 // Companions are stored comma-separated in `with`.

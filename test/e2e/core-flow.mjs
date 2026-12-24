@@ -16,10 +16,12 @@
 // Go tonight -> I went -> how was it -> Save as #1 -> the card says so -> List
 // and You count up -> reload: all kept.
 //
-// Then at both sizes: Back closes the city panel -> two visits typed by the
-// names the list has count on the list -> Back closes the question over an open
+// Then at both sizes: Back closes the city panel -> three visits typed by the
+// names the list has count on the list, each asked which was liked more -> Back closes the question over an open
 // visit, then the visit -> a backup, Delete everything and adding it back keep the
-// ranking -> Cologne is found and opens.
+// ranking -> Cologne is found and opens -> three of its places ticked off at
+// once are visits from some time ago, two of them to put in order -> a visit
+// begun far down the list ends there again.
 import { spawn, execSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -136,21 +138,26 @@ async function steps(browser, [width, height], out, full) {
     // A name typed by hand that the list has is offered, and then counts there.
     await go("list");
     const was = await beenCount();
-    const typed = async (name, moves) => {
+    //   say: the answer to "Which did you like more?", when it is asked
+    const typed = async (name, say, moves = 0) => {
       await inside("Journal");
       await button("Add a visit").click();
       await page.getByLabel("Name of the place").fill(name.toLowerCase());
       await page.locator(".went").getByRole("button", { name: `Use ${name}` }).click();
       await page.getByRole("button", { name: "Loved it", exact: true }).click();
-      for (let i = 0; i < moves; i++) await button("Move down").click();
+      if (say) { await page.locator(".went .versus").waitFor(); await record(`which was better than ${name}`); await button(say).click(); }
+      await page.locator(".went .is-slot").waitFor();
+      if (say) await page.waitForTimeout(500); // what an answer brings up hears nothing at first
+      for (let i = 0; i < moves; i++) await button("Move up").click();
       await page.waitForTimeout(300);
       await record(`typed ${name}`);
       await page.locator(".went button[type=submit]:visible").last().click();
       await layer(".went", false);
+      await at("#journal");
     };
-    await typed("Heinz Hall", 0);
-    await typed("PNC Park", 0);
-    await typed("National Aviary", 1);
+    await typed("Heinz Hall");
+    await typed("PNC Park", "I liked PNC Park more");
+    await typed("National Aviary", "Too close to call", 1);
     await go("list");
     check((await beenCount()) === was + 3, "typed names did not count on the list");
     await go("you");
@@ -214,6 +221,49 @@ async function steps(browser, [width, height], out, full) {
     await page.locator(".list-progress b", { hasText: /^Been to 0 of \d+/ }).waitFor();
     check(/cologne/i.test(await page.locator(".page-title").innerText()), "Cologne did not open");
     await record("the Cologne list");
+
+    // Where you have been before: ticked off in one pass, then put in order.
+    await button("Tick them off").click();
+    for (const i of [0, 1, 2]) await page.locator(".been-row").nth(i).click();
+    await record("three ticked");
+    await button("Done, 3 places").click();
+    for (const i of [0, 1]) await page.locator(".been-verdicts li").nth(i).getByRole("button", { name: "Loved it" }).click();
+    await page.locator(".been").getByRole("button", { name: "Save", exact: true }).click();
+    await layer(".been", false);
+    check((await beenCount()) === 3, "the ticks did not count");
+    await record("the list after the ticks");
+    await inside("Journal");
+    await page.locator(".group-title", { hasText: /^Some time ago/ }).waitFor();
+    check(!/1900/.test(await page.locator("body").innerText()), "1900 shows in the Journal");
+    await go("you");
+    // Each is asked about until it has a spot, a few questions at most.
+    await button("Sort them").click();
+    await page.locator(".sort .versus").waitFor();
+    let asked = 0;
+    for (; asked < 12 && await page.locator(".sort .versus").count(); asked++) {
+      await page.locator(".sort .versus-card").first().click();
+      await page.waitForTimeout(700); // the answer is held a moment, and the next pair hears nothing at first
+    }
+    await layer(".sort", false);
+    check(asked >= 2, `two places took ${asked} questions`);
+    check(!(await page.locator(".sort-row").count()), "still something to put in order");
+    await record("you after the ticks");
+
+    // Begun far down the list, a visit ends there, and the row says so.
+    await go("list");
+    const row = page.locator(".page-list .spot").nth(12), down = () => page.locator(".page-list .panel-scroll").evaluate((el) => Math.round(el.scrollTop));
+    await row.scrollIntoViewIfNeeded();
+    const there = await down();
+    check(there > 200, `the list did not scroll: ${there}`);
+    await row.click();
+    await page.locator(".place .btn-main").click();
+    await button("Just save it").click();
+    await layer(".went", false);
+    await layer(".place", false);
+    await at("#list");
+    check(Math.abs((await down()) - there) < 3, `the list was at ${there}, is at ${await down()}`);
+    check(/been/i.test(await row.innerText()), "the row does not show the visit");
+    await record("back where it began");
 
     out.push(`page errors: ${errors.length ? errors.join(" | ") : "none"}`, "");
     check(!errors.length, `page errors: ${errors.join(" | ")}`);

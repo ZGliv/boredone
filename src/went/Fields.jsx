@@ -10,7 +10,8 @@ import "./fields.css";
 // The fields a plan and a visit share, each with its label over it.
 
 // The day in words, with the phone's own date picker over it.
-export function DayLine({ label, words, empty, value, onChange, min, max, disabled = false, required = false }) {
+//   children: another answer than a day, under it
+export function DayLine({ label, words, empty, value, onChange, min, max, disabled = false, required = false, children }) {
   const id = useId();
   return (
     <div className="field">
@@ -20,6 +21,7 @@ export function DayLine({ label, words, empty, value, onChange, min, max, disabl
         <input id={id} type="date" required={required} disabled={disabled} min={min || undefined} max={max} value={value}
           onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* Opens natively on touch. */ } }} onChange={(e) => onChange(e.target.value)} />
       </div>
+      {children}
     </div>
   );
 }

@@ -2,17 +2,17 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 
 const ToastContext = createContext(() => {});
 // const toast = useToast(); toast("Saved", {action: {label: "Undo", run}}).
-// toast(null) clears the current one.
+// toast(null) clears the current one. One with something to press stays longer.
 export const useToast = () => useContext(ToastContext);
 
 export function ToastProvider({ children }) {
   const [shown, setShown] = useState(null), timer = useRef(0);
-  const toast = useCallback((text, { action = null, ms = 3200 } = {}) => {
+  const toast = useCallback((text, { action = null, ms = action ? 5000 : 2500 } = {}) => {
     clearTimeout(timer.current);
     if (text == null) { setShown(null); return; }
     const run = action && (() => { action.run(); setShown(null); });
     setShown({ text, action: action && { ...action, run }, id: Date.now() });
-    timer.current = setTimeout(() => setShown(null), action ? ms + 2000 : ms);
+    timer.current = setTimeout(() => setShown(null), ms);
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
   // Over an open sheet, the map's card or a page's buttons it stands on that one's top edge, so
