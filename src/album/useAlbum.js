@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { matchVisits } from "../cityBoard.js";
 import { placeStates } from "../city/cityPlaces.js";
-import { forgetLooks, rememberLooks } from "../place/looks.js";
+import { forgetLooks, rememberLooks, yoursIn } from "../place/looks.js";
 import { albumPlaces, albumRowFor, atStamps, mergePlaces, morePlaces, nearbyAlbumPlaces, spareFor, sparePlaces, stampKey, stampVisits, visitedBeyond } from "./album.js";
 import { loadAlbum, loadAlbumIndex, loadMore, mergeSwaps, readSwaps, watchSwaps, writeSwaps } from "./albumData.js";
 
@@ -38,7 +38,10 @@ export default function useAlbum(city, outings) {
     ? nearbyAlbumPlaces(city.places, center, new Set(matchVisits(city.places, outings).keys())) : []), [makeNearby, city.places, outings, center?.lat, center?.lng]);
   const chosen = album ? written : nearby;
   const others = useMemo(() => [...sparePlaces(album, swaps[id]), ...morePlaces(beyond.id === id ? beyond.rows : [])], [album, swaps, id, beyond]);
-  const places = useMemo(() => mergePlaces(chosen, mergePlaces(others, city.places)), [chosen, others, city.places]);
+  const known = useMemo(() => mergePlaces(chosen, mergePlaces(others, city.places)), [chosen, others, city.places]);
+  // And yours that have not come this time: the sights beyond the list are slow
+  // or failed, or the wider area you found one in is no longer kept.
+  const places = useMemo(() => { const mine = city.city ? yoursIn(outings, city.city, known) : []; return mine.length ? [...known, ...mine] : known; }, [known, outings, city.cityId]);
   const placeById = useMemo(() => new Map(places.map((place) => [place.id, place])), [places]);
   // The merged records, so a place on the list carries the guide's photo and address too.
   const stamps = useMemo(() => chosen.map((stamp) => placeById.get(stamp.id)), [chosen, placeById]);

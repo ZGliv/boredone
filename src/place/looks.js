@@ -9,6 +9,8 @@ import { loadAlbum, loadMore } from "../album/albumData.js";
 import { cityOfVisit } from "../album/cities.js";
 import { useApp } from "../app/AppContext.js";
 import { distanceM } from "../cityBoard.js";
+import { isSuppressedVenue } from "../venueCorrections.js";
+import { withoutDocks } from "../venues.js";
 import { placeForOuting } from "../city/cityPlaces.js";
 import { cityFromList } from "../city/worldCities.js";
 
@@ -58,6 +60,21 @@ export function rememberLooks(outings, city, places, placeById = new Map(places.
 export function lookOf(outing) {
   const place = outing?.place, look = place && all().get(place.id);
   return look ? { ...place, ...look } : place || null;
+}
+
+// Your places that were seen in this city before and are not among its places
+// now, as they looked then.
+export function yoursIn(outings, city, places) {
+  const mine = new Map(), byId = new Map(places.map((place) => [place.id, place]));
+  for (const outing of outings) {
+    const look = all().get(outing?.place?.id);
+    if (!look?.city?.center || !Number.isFinite(outing.place.lat)) continue;
+    // A downloaded city may have been opened under its list's id too.
+    if (look.city.id !== city.id && !(city.nearby && distanceM(look.city.center, city.center) < 8000)) continue;
+    const { city: _city, at, ...rest } = lookOf(outing), id = at || rest.id;
+    if (!mine.has(id) && !placeForOuting(outing, places, byId)) mine.set(id, { ...rest, id });
+  }
+  return withoutDocks([...mine.values()]).filter((place) => !isSuppressedVenue(place));
 }
 
 // The city a place is in: {key, name, city}, key being the open list's id when

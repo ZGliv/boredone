@@ -5,7 +5,7 @@ const kept = new Map();
 let full = false;
 globalThis.localStorage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => { if (full) throw new Error("full"); kept.set(key, value); }, removeItem: (key) => kept.delete(key) };
 const KEY = "boredone.place-looks.v1";
-const { forgetLooks, lookOf, rememberLooks, townOf } = await import("../src/place/looks.js");
+const { forgetLooks, lookOf, rememberLooks, townOf, yoursIn } = await import("../src/place/looks.js");
 
 const lisbon = { id: "geonames-2267057", name: "Lisbon", detail: "Lisbon, PT", center: { lat: 38.725, lng: -9.15 }, radiusKm: 3 };
 const index = [["lisbon", "Lisbon", "Lisbon", "PT", 38.7124, -9.1443, 50, "2267057"], ["pittsburgh", "Pittsburgh", "Pennsylvania", "US", 40.44, -80, 50, "5206379"]];
@@ -31,6 +31,16 @@ test("a save under an older id finds the place and remembers its id on the map",
   const old = save(record("ofm-9", "Castelo de São Jorge"));
   rememberLooks([old], lisbon, [{ ...record("al:lisbon:Q1", "Castelo de São Jorge"), mapPhoto: photo }]);
   assert.deepEqual([lookOf(old).id, lookOf(old).at, lookOf(old).mapPhoto.card], ["ofm-9", "al:lisbon:Q1", photo.card]);
+});
+
+test("your places seen in a city stay in it while its own data is late, and only there", () => {
+  const sight = { ...record("wd:Q9", "Aqueduct", 38.7267, -9.1666), mapPhoto: photo }, mine = [save(record("wd:Q9", "Aqueduct", 38.7267, -9.1666)), { ...save(record("wd:Q9", "Aqueduct", 38.7267, -9.1666)), id: "again", status: "done" }];
+  rememberLooks(mine, lisbon, [sight]);
+  const town = { ...lisbon, id: "list-lisbon", nearby: true };
+  assert.deepEqual(yoursIn(mine, town, []).map((p) => [p.id, p.mapPhoto.card, p.city]), [["wd:Q9", photo.card, undefined]]);
+  assert.deepEqual(yoursIn(mine, lisbon, [sight]), [], "not twice once it is in");
+  assert.deepEqual(yoursIn(mine, { ...town, center: { lat: 40.44, lng: -80 } }, []), []);
+  assert.deepEqual(yoursIn([save(record("ofm-other", "Elsewhere"))], lisbon, []), [], "one never seen here");
 });
 
 test("which city a place is in: its list's, the one it was seen in, else the nearest", () => {
