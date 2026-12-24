@@ -96,6 +96,16 @@ test("a ranking is numbered city by city, and what was typed or waits stays out"
   assert.deepEqual(toSend(groups, () => true, 3).flatMap((g) => g.rows).map((r) => r.rank), [1, 2, 3]);
 });
 
+test("a place you liked less is not sent as the first of a city while better ones there wait", () => {
+  const [a, b, c, d] = go(pgh), [x, y] = go(tyo), kitchen = { id: "manual-1", name: "Mum's kitchen", category: "", source: "You", lat: 40.4, lng: -80 };
+  const poor = [visit("c", c, 1), visit("d", d, 1)], ranks = { go: { 5: [], 3: [], 1: ["c", "d"] } }, kept = (key, keyOf) => ({ outing }) => keyOf.get(outing.id) === key && !isTyped(outing);
+  const look = (outings) => { const { groups } = standings(ranks, outings), { towns, keyOf } = rankTowns(groups, townOf, "pittsburgh"); return { ranked: towns.find((t) => t.key === "pittsburgh").ranked, sent: toSend(groups, kept("pittsburgh", keyOf), 100).flatMap((g) => g.rows).map((r) => [r.outing.id, r.rank]) }; };
+  assert.deepEqual(look([visit("a", a, 5), visit("b", b, 5), ...poor]), { ranked: 0, sent: [] });
+  // What waits in another city, or was typed by hand, holds nothing back here.
+  assert.deepEqual(look([visit("x", x, 5), visit("y", y, 5), ...poor]), { ranked: 2, sent: [["c", 1], ["d", 2]] });
+  assert.deepEqual(look([visit("m", kitchen, 5), visit("x", x, 5), ...poor]), { ranked: 2, sent: [["c", 1], ["d", 2]] });
+});
+
 const unpacked = async (link) => Buffer.from(await new Response(new Blob([Buffer.from(link.slice(2, -1), "base64url")]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()).toString();
 test("nothing of the visit itself is in the link", async () => {
   const { place, ...said } = visit("v1", { ...pgh[0], address: "12 Secret St" }, 5);

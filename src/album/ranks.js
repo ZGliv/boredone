@@ -120,17 +120,22 @@ export function mergeRanks(ranks, kept, ids = new Map()) {
     [...new Set([...list(ranks, id, tier), ...list(kept, id, tier).map((x) => ids.get(x) || x)])]]))]));
 }
 
-// Every rated place, best first: {outing, tier, rank}. One still waiting for its
-// spot has rank null and stands below the others with its verdict.
+// Those rows, best first, numbered from 1 as far as the order is known: one
+// still waiting for its spot has rank null, and so has every one you liked less,
+// or the only "Not again" would be #1 above three you loved.
+export function numbered(rows) {
+  let rank = 0, known = true;
+  return rows.map((row) => { known &&= row.placed; return { ...row, rank: known ? ++rank : null }; });
+}
+// Every rated place, best first: {outing, tier, placed, rank}. One still waiting
+// for its spot is not placed, and stands below the others with its verdict.
 export function rankedVisits(ranks, outings, group) {
   const meant = stillMeant(outings);
   // A place visited twice keeps its best spot.
-  const rows = onePerPlace([5, 3, 1].flatMap((tier) => { const { placed, waiting } = sorted(ranks, meant, group, tier); return [...placed.map((outing) => ({ outing, tier, placed: true })), ...waiting.map((outing) => ({ outing, tier }))]; }));
-  let rank = 0;
-  return rows.map(({ outing, tier, placed }) => ({ outing, tier, rank: placed ? ++rank : null }));
+  return numbered(onePerPlace([5, 3, 1].flatMap((tier) => { const { placed, waiting } = sorted(ranks, meant, group, tier); return [...placed.map((outing) => ({ outing, tier, placed: true })), ...waiting.map((outing) => ({ outing, tier, placed: false }))]; })));
 }
 // The visits still waiting for a spot, a group and a verdict at a time.
-export const unplaced = (ranks, outings) => RANK_GROUPS.flatMap(({ id }) => rankedVisits(ranks, outings, id)).filter((row) => row.rank == null).map((row) => row.outing);
+export const unplaced = (ranks, outings) => RANK_GROUPS.flatMap(({ id }) => rankedVisits(ranks, outings, id)).filter((row) => !row.placed).map((row) => row.outing);
 // Your order in each group (rankedVisits), and where a visit's place stands in
 // its own: {rank, among: "food and drink"}, or null.
 export function standings(ranks, outings) {
@@ -141,6 +146,13 @@ export function standings(ranks, outings) {
     return rank ? { rank, among: group.name.toLowerCase() } : null;
   };
   return { groups, spot };
+}
+
+// The numbers there will be once a visit is kept at `at`: Map visit id -> its
+// number, or null (rankedVisits).
+export function numbersAt(ranks, outings, visit, at) {
+  const kept = { ...visit, status: "visited" };
+  return new Map(rankedVisits(placeAt(ranks, outings, kept, at), [kept, ...outings.filter((o) => o.id !== kept.id)], rankGroup(kept.place)).map((row) => [row.outing.id, row.rank]));
 }
 
 // How much of each kind of place you have loved, -1 to 1, and the last one
