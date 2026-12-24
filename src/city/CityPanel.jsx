@@ -62,7 +62,7 @@ export default function CityPanel({ onClose, scope, setScope, filter = NO_FILTER
   const listed = useMemo(() => new Set(album.stamps.map((place) => place.id)), [album.stamps]);
   // "Erie" is a city; Lisbon's Boulangerie is not what was meant.
   const found = useMemo(() => (searching ? findPlaces(places, query, { limit: 6, listed }).filter((hit) => !results.length || hit.by !== "middle").map((hit) => hit.place) : []), [places, query, searching, listed, results]);
-  const nothing = searching && !!rows && !results.length && !found.length;
+  const nothing = searching && (!!rows || !!error) && !results.length && !found.length;
   const near = useMemo(() => (nothing ? closeCities([rows, towns], album.index, query) : []), [nothing, rows, towns, album.index, query]);
 
   // A city: how much of its list you have done, or how long the list is.
@@ -102,7 +102,7 @@ export default function CityPanel({ onClose, scope, setScope, filter = NO_FILTER
       <section>
         <h3 className="group-title">Cities</h3>
         {near.length > 0 && <p className="city-none">Did you mean {near.length === 1 ? `${near[0].name}?` : "one of these?"}</p>}
-        {rows && !results.length && !near.length && <p className="city-none">{towns ? "No city by that name. Try another spelling, or a bigger town nearby." : "No city by that name. It may be one of the smaller towns."}</p>}
+        {(rows || error) && !results.length && !near.length && <p className="city-none">{!rows ? "No city by that name among the ones with a list." : towns ? "No city by that name. Try another spelling, or a bigger town nearby." : "No city by that name. It may be one of the smaller towns."}</p>}
         <ul className="rows">{(results.length ? results : near).map((city) => cityRow(city, close))}</ul>
         {!rows && !error && <p className="city-none" role="status">{results.length ? "Loading more cities" : "Loading the cities"}</p>}
         {rows && smaller}
