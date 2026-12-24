@@ -20,8 +20,10 @@
 // names the list has count on the list, each asked which was liked more -> Back closes the question over an open
 // visit, then the visit -> a backup, Delete everything and adding it back keep the
 // ranking -> Cologne is found and opens -> three of its places ticked off at
-// once are visits from some time ago, two of them to put in order -> a visit
-// begun far down the list ends there again -> a place saved in Pittsburgh is
+// once are visits from some time ago, two of them to put in order -> You shows
+// one city's ranking alone and sends it as a link, which pasted into Saved opens
+// as that list, over its own city, and is never looked up; cut short, it says
+// so -> a visit begun far down the list ends there again -> a place saved in Pittsburgh is
 // under that city on Saved and opens it again.
 import { spawn, execSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
@@ -89,11 +91,18 @@ async function run(chromium, [width, height], out, full) {
 async function steps(browser, [width, height], out, full) {
   const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: "block", locale: "en-US", timezoneId: "America/New_York" });
   await context.route((url) => !url.href.startsWith(ORIGIN), (route) => route.abort());
+  // No share sheet, so the link is copied, and here into the page itself.
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => { window.copied = text; } } });
+  });
   const page = await context.newPage();
   await page.route("**/api/**", (route) => route.fulfill({ status: 503, json: {} }));
   await page.route("**/api/events?*", (route) => route.fulfill({ json: { events: [] } }));
+  const lookedUp = [];
   await page.route("**/api/resolve-save", (route) => {
     const { text = "" } = route.request().postDataJSON() || {};
+    lookedUp.push(route.request().postData());
     const hit = /Primanti Bros/.exec(text);
     route.fulfill({ json: hit
       ? { status: "resolved", candidates: [{ name: hit[0], venue: "", city: "Pittsburgh", kind: "restaurant", eventDate: "", expiresAt: "", confidence: 0.9, evidence: hit[0] }] }
@@ -262,6 +271,45 @@ async function steps(browser, [width, height], out, full) {
     check(asked >= 2, `two places took ${asked} questions`);
     check(!(await page.locator(".sort-row").count()), "still something to put in order");
     await record("you after the ticks");
+
+    // One city's ranking, from 1 again, and off to a friend.
+    await button("Pittsburgh").click();
+    const alone = await page.locator(".you-group .row").allInnerTexts();
+    check(alone.length >= 3 && alone.every((text) => /Pittsburgh/.test(text)) && alone.filter((text) => /^1\s/.test(text)).length === await page.locator(".you-group").count(), `Pittsburgh alone: ${alone.join(" | ")}`);
+    await button("Send to a friend").click();
+    await page.getByLabel("Your name, if you like").fill("Zack");
+    await record("sending Pittsburgh");
+    await button("Copy link").click();
+    await button("Copied").waitFor();
+    const link = await page.evaluate(() => window.copied);
+    check(link.startsWith(`${ORIGIN}/#with/1.`), `the link is ${link}`);
+    await page.goBack();
+    await closed(".send");
+    await at("#you");
+    // Pasted under Saved, it is the list, with its own city behind it.
+    await inside("Saved");
+    await button("Save a place").click();
+    await page.locator("#pile-add-input").fill(`Zack's Pittsburgh, 3 places ${link}`);
+    await page.locator(".sheet").getByRole("button", { name: "Save", exact: true }).click();
+    await page.locator(".page-with .page-title", { hasText: "Zack's Pittsburgh" }).waitFor();
+    await page.locator(".with-both", { hasText: `You have both been to all ${alone.length}` }).waitFor();
+    await page.locator(".home-city", { hasText: "Pittsburgh" }).waitFor();
+    check(!lookedUp.some((body) => /#with/.test(body)), "the friend's link was looked up");
+    await record("a friend's list");
+    await page.locator(".page-with .row-button", { hasText: "Heinz Hall" }).click();
+    await page.locator(".place h1", { hasText: "Heinz Hall" }).waitFor();
+    await page.goBack();
+    await layer(".place", false);
+    await at(new URL(link).hash);
+    // Cut short it says so, and the address stays.
+    await go(new URL(link).hash.slice(1, -9));
+    await page.locator(".page-with", { hasText: "This link is incomplete" }).waitFor();
+    await at(new URL(link).hash.slice(0, -9));
+    await record("a link cut short");
+    await page.goBack();
+    await button("Back to Cologne").click();
+    await page.locator(".home-city", { hasText: "Cologne" }).waitFor();
+    await at("#map");
 
     // Begun far down the list, a visit ends there, and the row says so.
     await go("list");
