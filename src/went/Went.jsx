@@ -4,9 +4,10 @@
 // editing. Closing it keeps what was typed as a draft, listed in the Journal;
 // only the green button writes the journal.
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useApp } from "../app/AppContext";
 import Panel from "../app/Panel";
-import { openingSpot, overruled, placeAt, RANK_GROUPS, rankGroup, rankRows, spotOf, tierOf, verdictAt } from "../album/ranks.js";
+import { numbersAt, openingSpot, overruled, placeAt, RANK_GROUPS, rankGroup, rankRows, spotOf, tierOf, verdictAt } from "../album/ranks.js";
 import { placeForOuting } from "../city/cityPlaces";
 import { lookOf } from "../place/looks.js";
 import { VERDICTS } from "../done/boardView";
@@ -51,7 +52,9 @@ function Visit({ people = [], ranks, onRanks, preserveDate = false, ...props }) 
   // it is being saved it holds, whatever the journal then says.
   const held = Math.min(spot ?? opening, rows.length), at = busy ? chosen.current : !rating || older ? -1 : held >= 0 && verdictAt(rows, held, rating) === rating ? held : opening;
   chosen.current = at;
-  const rank = at < 0 ? "" : `#${at + 1}`, locked = busy || photoBusy, unsettled = !!rating && !older && at < 0;
+  // No number while one you liked more still waits for its own.
+  const numbers = useMemo(() => (at < 0 ? new Map() : numbersAt(ranks, outings, draft, at)), [ranks, outings, place, rating, draft.visitDate, at]);
+  const own = numbers.get(draft.id), rank = own ? `#${own}` : "", locked = busy || photoBusy, unsettled = !!rating && !older && at < 0;
 
   // Rows slide to their new spots. With the arrows the page moves along, so
   // the arrow stays under your finger.
@@ -80,6 +83,12 @@ function Visit({ people = [], ranks, onRanks, preserveDate = false, ...props }) 
     if (document.activeElement === document.body) order.current?.focus({ preventScroll: true });
     order.current?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
   }, [asking]);
+  // Opened at the foot of a small phone, the fields would all be out of sight.
+  const more = useRef(null);
+  function unfold() {
+    flushSync(() => setDetails(!open));
+    more.current?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
+  }
   function choose(value) {
     remember();
     setSkipped(false);
@@ -98,7 +107,9 @@ function Visit({ people = [], ranks, onRanks, preserveDate = false, ...props }) 
     update({ rating: verdict });
   }
 
-  const save = busy ? "Saving" : at >= 0 ? `Save as ${rank}` : unsettled ? "Save, rank later" : "Just save it";
+  // Said aloud in place of a number, so the arrows are still heard to move it.
+  const beside = at > 0 ? `, below ${rows[at - 1].outing.place.name}` : rows.length ? `, above ${rows[0].outing.place.name}` : "";
+  const save = busy ? "Saving" : rank ? `Save as ${rank}` : at >= 0 ? "Save" : unsettled ? "Save, rank later" : "Just save it";
   // The rest of the visit waits behind one row, open when there is something in it.
   const [details, setDetails] = useState(!!(draft.photos.length || draft.with || draft.notes)), open = details || !draft.visitDate;
   // Two either side of this place are enough to see where it landed.
@@ -139,21 +150,22 @@ function Visit({ people = [], ranks, onRanks, preserveDate = false, ...props }) 
               <ol ref={list} className="rows">
                 {rows.slice(from, at).map((row, i) => other(row, from + i, from + i))}
                 <li key="slot" data-id="slot" className="is-slot">
-                  <Row lead={<><b>{at + 1}</b><PlaceThumb place={typed ? place : listed(draft)} own={draft.photos[0]} size={40} /></>} title={place.name || "This place"} trail={rows.length > 0 && <>
+                  <Row lead={<><b>{own}</b><PlaceThumb place={typed ? place : listed(draft)} own={draft.photos[0]} size={40} /></>} title={place.name || "This place"} trail={rows.length > 0 && <>
                     <IconButton icon="up" label="Move up" aria-disabled={at === 0} onClick={() => move(at - 1, true)} />
                     <IconButton icon="down" label="Move down" aria-disabled={at === rows.length} onClick={() => move(at + 1, true)} />
                   </>} />
                 </li>
                 {rows.slice(at, to).map((row, i) => other(row, at + i, at + i + 1))}
               </ol>
+              {!own && <p className="note">Its number comes when the ones you liked more are in order.</p>}
               {(from > 0 || to < rows.length) && <Button kind="text" onClick={() => { remember(true); setWhole(true); }}>Show all {rows.length + 1}</Button>}
             </>}
-            <span className="sr-only" role="status">{at < 0 ? "" : `${rank} of ${rows.length + 1}`}</span>
+            <span className="sr-only" role="status">{at < 0 ? "" : own ? `${rank} of ${rows.length + 1}` : `No number yet${beside}`}</span>
           </section>}
 
-          <Row className="went-more" title="Date, photos, who with, a note" aria-expanded={open} trail={<>{shortVisitDay(draft.visitDate)}<Icon name={open ? "up" : "down"} size={18} /></>} onClick={() => setDetails(!open)} />
+          <Row className="went-more" title="Date, photos, who with, a note" aria-expanded={open} trail={<>{shortVisitDay(draft.visitDate)}<Icon name={open ? "up" : "down"} size={18} /></>} onClick={unfold} />
           {open && <>
-            <div className="field" role="group" aria-label="Photos">
+            <div ref={more} className="field" role="group" aria-label="Photos">
               <span aria-hidden="true">Photos</span>
               <div className="went-photos">
                 {draft.photos.map((src, i) => (
@@ -180,11 +192,11 @@ function Visit({ people = [], ranks, onRanks, preserveDate = false, ...props }) 
   );
 
   // Another place in the order. Pressing it puts this visit at its number.
-  //   shown: the number it has now, from 0
+  //   shown: the spot it has now, from 0
   function other({ outing: o }, i, shown) {
     return (
       <li key={o.id} data-id={o.id}>
-        <Row aria-label={`${shown + 1}, ${o.place.name}. Put this visit here`} lead={<><b>{shown + 1}</b><PlaceThumb place={listed(o)} own={o.photos[0]} size={40} /></>} title={o.place.name} onClick={() => move(shown)} />
+        <Row aria-label={`${numbers.get(o.id) ? `${numbers.get(o.id)}, ` : ""}${o.place.name}. Put this visit here`} lead={<><b>{numbers.get(o.id)}</b><PlaceThumb place={listed(o)} own={o.photos[0]} size={40} /></>} title={o.place.name} onClick={() => move(shown)} />
       </li>
     );
   }

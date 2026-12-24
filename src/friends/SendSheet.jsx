@@ -10,7 +10,7 @@ import { validCity } from "../city/worldCities.js";
 import { verdictLabel } from "../done/boardView";
 import { lookOf } from "../place/looks.js";
 import { Button, Icon, IconButton, Row, Sheet } from "../ui";
-import { isTyped, LEAST, toSend } from "./cityRanks.js";
+import { isTyped, LEAST, renumber, toSend } from "./cityRanks.js";
 import { cleanName, linkTo, MAX_BY, MOST, pack, whose } from "./link.js";
 import useCityRanks from "./useCityRanks.js";
 import "./friends.css";
@@ -52,8 +52,10 @@ function Sending({ town, groups, keyOf, onSent }) {
   const here = ({ outing }) => keyOf.get(outing.id) === town.key || (isTyped(outing) && !keyOf.get(outing.id));
   const wanted = (row) => here(row) && (again || row.tier !== 1);
   const going = toSend(groups, (row) => wanted(row) && !out.includes(row.outing.id) && (!isTyped(row.outing) || added.includes(row.outing.id)), MOST);
-  const all = Object.values(groups).flat(), typed = all.filter((row) => row.rank && wanted(row) && isTyped(row.outing) && !added.includes(row.outing.id));
-  const unplaced = all.filter((row) => !row.rank && here(row)).length, regretted = all.some((row) => row.rank && here(row) && row.tier === 1);
+  // What could go: a rank here is what holds in this city. One typed by hand
+  // goes only when added, so while it waits it holds nothing back.
+  const all = Object.values(groups).flatMap((rows) => renumber(rows, (row) => here(row) && (row.placed || !isTyped(row.outing)))), typed = all.filter((row) => row.rank && wanted(row) && isTyped(row.outing) && !added.includes(row.outing.id));
+  const unplaced = Object.values(groups).flat().filter((row) => !row.placed && here(row)).length, below = all.filter((row) => row.placed && !row.rank).length, regretted = all.some((row) => row.rank && row.tier === 1);
   const rows = going.flatMap((group) => group.rows), left = all.filter((row) => row.rank && wanted(row) && out.includes(row.outing.id)).length;
 
   // Packed as soon as it changes, so the phone's share sheet opens on the press.
@@ -119,7 +121,7 @@ function Sending({ town, groups, keyOf, onSent }) {
           {typed.map(({ outing, tier }) => <li key={outing.id}><PlaceLine place={outing.place} fact={[kindLabel(outing.place.category), verdictLabel(tier)].filter(Boolean).join(" · ")} trail={<Button kind="plain" aria-label={`Add ${outing.place.name}`} onClick={() => add(outing)}>Add</Button>} /></li>)}
         </ul>
       </section>}
-      {unplaced > 0 && <p className="note">{count(unplaced)} you have not put in order yet {unplaced === 1 ? "stays" : "stay"} out.</p>}
+      {unplaced > 0 && <p className="note">{count(unplaced)} you have not put in order yet {unplaced === 1 ? "stays" : "stay"} out{below > 0 && `, and so ${below === 1 ? "does the one" : `do the ${below}`} you liked less`}.</p>}
       {rows.length === MOST && <p className="note">One link holds the first {MOST}.</p>}
       <div className="send-foot">
         {made.inside === inside && made.why && <p className="error-line" role="alert">{made.why === "long" ? "That is too much for one link. Leave a few out." : "This browser is too old to make the link."}</p>}

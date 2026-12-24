@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MAX_PHOTOS, validateOuting } from "../model";
 import { resizePhoto, writeDraft, deleteDraft } from "../storage";
 
+const CONFLICT = /another tab|since you started/;
 // These screens need a venue. A save with no place yet has nothing to edit
 // here, so they close instead of rendering (Saved handles those).
 export function canEdit(props) {
@@ -16,6 +17,7 @@ export function canEdit(props) {
 export default function useOutingForm({ outing, onClose, onSave, onSaved = () => {}, isNew = false, recovery, draftsEnabled = true, onDraftsChanged = () => {}, draftStore = { writeDraft, deleteDraft }, validate = validateOuting }) {
   const [draft, setDraft] = useState(() => structuredClone(recovery?.outing || outing)),
     [error, setError] = useState(""),
+    [unkept, setUnkept] = useState(""),
     [busy, setBusy] = useState(false),
     [photoBusy, setPhotoBusy] = useState(false),
     [dirty, setDirty] = useState(false);
@@ -37,7 +39,7 @@ export default function useOutingForm({ outing, onClose, onSave, onSaved = () =>
   }
   useEffect(() => {
     if (!draftsEnabled || !dirty || ended.current) return;
-    timer.current = setTimeout(() => { persist(draft).catch((e) => setError(e.message)); }, 250);
+    timer.current = setTimeout(() => { persist(draft).then(() => setUnkept(""), (e) => setUnkept(e.message)); }, 250);
     return () => clearTimeout(timer.current);
   }, [draft, dirty, draftsEnabled]);
   useEffect(() => {
@@ -48,6 +50,8 @@ export default function useOutingForm({ outing, onClose, onSave, onSaved = () =>
   }, [dirty, photoBusy]);
 
   function update(fields) {
+    // It may have put right what was wrong. A changed original stays changed.
+    setError((was) => (CONFLICT.test(was) ? was : ""));
     setDraft((d) => ({ ...d, ...fields }));
     setDirty(true);
   }
@@ -86,7 +90,7 @@ export default function useOutingForm({ outing, onClose, onSave, onSaved = () =>
     event?.preventDefault();
     if (busy || photoBusy) return;
     setBusy(true);
-    setError("");
+    setError(""); setUnkept("");
     try {
       const next = validate({ ...draft, ...(separate ? { id: crypto.randomUUID(), createdAt: new Date().toISOString() } : {}), updatedAt: new Date().toISOString() }, outing);
       clearTimeout(timer.current);
@@ -102,5 +106,7 @@ export default function useOutingForm({ outing, onClose, onSave, onSaved = () =>
       setBusy(false);
     }
   }
-  return { draft, update, error, busy, photoBusy, dismiss, addPhotos, submit, conflict: /another tab|since you started/.test(error) };
+  // unkept: why the draft could not be written, until it is.
+  const shown = error || unkept;
+  return { draft, update, error: shown, busy, photoBusy, dismiss, addPhotos, submit, conflict: CONFLICT.test(shown) };
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mergeRanks, openingSpot, overruled, placeAt, rankedVisits, rankRows, spotOf, standings, unplaced } from "../src/album/ranks.js";
+import { mergeRanks, numbersAt, openingSpot, overruled, placeAt, rankedVisits, rankRows, spotOf, standings, unplaced } from "../src/album/ranks.js";
 import { mergeSwaps } from "../src/album/albumData.js";
 import { backupPayload, validateBackup } from "../src/model.js";
 import { planDay, visitDay } from "../src/went/days.js";
@@ -56,16 +56,18 @@ test("an older visit that the newest one contradicts is offered no spot", () => 
 test("a rated place nobody compared waits without a number, and goes on waiting when another is placed", () => {
   const outings = [visit("a", "A"), visit("b", "B"), visit("c", "C"), visit("d", "D", 3), visit("e", "E", 3)], ranks = { food: { 5: ["a"], 3: ["d"], 1: [] } };
   const shown = (r) => rankedVisits(r, outings, "food").map((row) => [row.outing.id, row.rank]);
-  assert.deepEqual(shown(ranks), [["a", 1], ["b", null], ["c", null], ["d", 2], ["e", null]]);
+  assert.deepEqual(shown(ranks), [["a", 1], ["b", null], ["c", null], ["d", null], ["e", null]]);
   assert.deepEqual(unplaced(ranks, outings).map((o) => o.id), ["b", "c", "e"]);
   assert.equal(standings(ranks, outings).spot(outings[1]), null);
-  assert.deepEqual(standings(ranks, outings).spot(outings[3]), { rank: 2, among: "food and drink" });
+  // One liked less has its spot, but no number while a better one waits.
+  assert.equal(standings(ranks, outings).spot(outings[3]), null);
+  assert.deepEqual(standings(ranks, outings.filter((o) => !["b", "c"].includes(o.id))).spot(outings[3]), { rank: 2, among: "food and drink" });
   // Only places with a spot are compared with, or moved past.
   assert.deepEqual(rankRows(ranks, outings, outings[1]).map((r) => r.outing.id), ["a", "d"]);
   assert.equal(spotOf(ranks, outings, outings[1]), null);
   const next = placeAt(ranks, outings, outings[1], 0);
   assert.deepEqual(next.food, { 5: ["b", "a"], 3: ["d"], 1: [] });
-  assert.deepEqual(shown(next), [["b", 1], ["a", 2], ["c", null], ["d", 3], ["e", null]]);
+  assert.deepEqual(shown(next), [["b", 1], ["a", 2], ["c", null], ["d", null], ["e", null]]);
 });
 
 test("the only place with its verdict has its spot, and keeps it once compared", () => {
@@ -91,7 +93,19 @@ test("where all with a verdict are waiting, the newest is compared with, and onl
   const next = placeAt({}, all, mine, 1);
   assert.deepEqual(next.food[5], ["a", "m"]);
   assert.deepEqual(unplaced(next, [...all, mine]).map((o) => o.id), ["b", "c"]);
-  assert.deepEqual(rankedVisits(next, [...all, mine], "food").map((r) => r.rank), [1, 2, null, null, 3]);
+  assert.deepEqual(rankedVisits(next, [...all, mine], "food").map((r) => r.rank), [1, 2, null, null, null]);
+});
+
+test("the only \"Not again\" is not #1 while three you loved wait", () => {
+  const loved = ["a", "b", "c"].map((id) => visit(id, id.toUpperCase())), bad = visit("m", "M", 1), all = [...loved, bad];
+  assert.deepEqual(rankedVisits({}, all, "food").map((r) => [r.outing.id, r.rank]), [["a", null], ["b", null], ["c", null], ["m", null]]);
+  assert.equal(standings({}, all).spot(bad), null);
+  // It is not one of those to put in order: there is nothing to hold it against.
+  assert.deepEqual(unplaced({}, all).map((o) => o.id), ["a", "b", "c"]);
+  // Nor is it promised a number while it is written down, until the three have theirs.
+  assert.equal(numbersAt({}, loved, { ...bad, status: "planned" }, 0).get("m"), null);
+  assert.equal(numbersAt({ food: { 5: ["b", "a", "c"] } }, loved, bad, 3).get("m"), 4);
+  assert.deepEqual([...numbersAt({ food: { 5: ["b", "a", "c"] } }, all, { ...bad, rating: 5 }, 1)], [["b", 1], ["m", 2], ["a", 3], ["c", 4]]);
 });
 
 test("changing a visit that has its spot gives none to one that waits", () => {

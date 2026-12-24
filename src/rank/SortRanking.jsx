@@ -37,8 +37,9 @@ export default function SortRanking({ onRanks, onClose }) {
   useLayoutEffect(() => { if (asked.current && document.activeElement === document.body) screen.current?.focus({ preventScroll: true }); }, [visit?.id]);
   function placed(i) {
     const at = rows.findIndex((r) => r.tier === tier) + i;
-    // The number it has on You, where one skipped here has none.
-    setLast(`${visit.place.name} is #${standings(placeAt(ranks, among, visit, at), outings).spot(visit).rank} in ${group.toLowerCase()}`);
+    // The number it has on You, where one skipped here has none, nor any below it.
+    const spot = standings(placeAt(ranks, among, visit, at), outings).spot(visit);
+    setLast(`${visit.place.name} ${spot ? `is #${spot.rank} in ${spot.among}` : "has its spot"}`);
     put(at);
   }
   return (
