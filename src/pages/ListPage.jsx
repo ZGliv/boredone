@@ -11,6 +11,7 @@ import { standings } from "../album/ranks.js";
 import MapCredit from "../album/MapCredit";
 import { count } from "../city/placeText.js";
 import { awayText, usesMiles } from "../map/homeText.js";
+import { kindGroup } from "../map/mapFilter.js";
 import PlaceCard from "../place/PlaceCard";
 import { SortRow } from "../rank/SortRanking";
 import useHere from "../tonight/useHere";
@@ -64,6 +65,8 @@ export default function ListPage() {
   // Been to, but not on the list.
   const others = album.visitedElsewhere;
   const more = album.places.length > places.length, all = more && view === "all";
+  // A list of sights sends you on for food only when there is more of it there.
+  const food = more && album.places.some((place) => kindGroup(place.category) === "food" && !places.some((p) => p.id === place.id));
   const see = (next) => { setView(next); top.current?.closest(".panel-scroll")?.scrollTo({ top: 0 }); };
   // The button goes with the list it stands under: on from the page's name.
   const seeAll = () => { see("all"); requestAnimationFrame(() => top.current?.querySelector(".page-title")?.focus({ preventScroll: true })); };
@@ -113,8 +116,8 @@ export default function ListPage() {
         {done > 0 && done < places.length && <Button kind="text" className="list-tick" disabled={!canEdit} onClick={tickOff}>Tick off others you have been to</Button>}
         {more && <Button kind="plain" className="wide list-more" onClick={seeAll}>See all {count(album.places.length)} places<Icon name="forward" size={18} /></Button>}
         <p className="note">
-          {album.source === "wikipedia" ? <>Picked from Wikipedia articles about {album.name}, by their volunteer writers, shortened, under {LICENCE}. It knows the sights better than the food, so add the places you eat under Saved.</>
-            : album.source === "wikidata" ? <>Sights from <a href="https://www.wikidata.org" target="_blank" rel="noreferrer">Wikidata</a>, most widely known first. For food, look under Everything.</>
+          {album.source === "wikipedia" ? <>Picked from Wikipedia articles about {album.name}, by their volunteer writers, shortened, under {LICENCE}. It knows the sights better than the food{food && ", so look for that under Everything"}.</>
+            : album.source === "wikidata" ? <>Sights from <a href="https://www.wikidata.org" target="_blank" rel="noreferrer">Wikidata</a>.{food && " For food, look under Everything."}</>
             : album.status === "ready" ? <>Picked from the <a href={places[0].sourceUrl} target="_blank" rel="noreferrer">Wikivoyage guide to {album.name}</a> by its volunteer writers, shortened, under {LICENCE}. Places close and move, so check before a long trip.</>
             : album.standIn ? <>These are nearby places on the map. Check details before going.</>
             : <>There is no written list for {album.name} here yet, so these come from the map. Check details before going.</>} Each photo's credit is on its place's page.

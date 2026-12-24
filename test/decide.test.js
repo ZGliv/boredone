@@ -577,6 +577,32 @@ test('late, a saved cafe falls behind what is open, unless it is for today or ca
   assert.equal(at(LATE, dated)[0].place.id, CREATIVE.id);
   assert.equal(at(LATE, saved, {family: 'coffee'})[0].place.id, CREATIVE.id);
 });
+test('in the evening a saved park or palace waits behind somewhere to eat, but leads where there is little else', () => {
+  const park = PGH.places.find(p => p.name === 'Frick Park'), saved = save(park, {savedAt: '2026-11-10T12:00:00Z'}), night = '2026-11-13T20:30:00-05:00';
+  for (let seed = 0; seed < 12; seed++) {
+    const at = (now, s = saved, more) => decideTonight({...PGH, saves: [s], context: ctx({now, location: null}), seed, ...more}).picks;
+    for (const now of [FRIDAY, night]) assert.ok(!at(now).some(p => p.kind === 'save'), 'not one of three at night');
+    assert.equal(at(NOON)[0].kind, 'save', 'first by day');
+    assert.equal(at(night, save(park, {eventDate: '2026-11-13'}))[0].kind, 'save', 'or when it is for today');
+    assert.equal(at(night, saved, {family: 'outdoors'})[0].kind, 'save', 'or when parks are what you asked for');
+    const sights = PGH.places.filter(p => ['park', 'museum', 'landmark'].includes(p.category));
+    assert.equal(at(night, saved, {places: sights, outings: [visit(sights.find(p => p !== park), '2026-09-01', 5)]})[0].kind, 'save');
+  }
+});
+test('a saved view or a part of town to walk in still leads after dark, until late', () => {
+  for (const category of ['viewpoint', 'neighborhood']) {
+    const spot = {id: 'spot', name: 'The Overlooks', category, lat: 40.4383, lng: -80.0193};
+    const at = now => decideTonight({...PGH, places: [...PGH.places, spot], saves: [save(spot, {savedAt: '2026-11-10T12:00:00Z'})], context: ctx({now, location: null}), seed: 1}).picks;
+    assert.equal(at('2026-11-13T20:30:00-05:00')[0].place.id, 'spot', category);
+    assert.ok(!at(LATE).some(p => p.kind === 'save'), category);
+  }
+});
+test('another door of a place you loved is not "like" it', () => {
+  const brewery = (id, name, lat) => ({id, name, category: 'brewery', lat, lng: -79.99}), old = brewery('a', 'Penn Brewery', 40.45), branch = brewery('b', 'Penn Brewery', 40.44), other = brewery('c', 'Hop Farm', 40.47);
+  const {picks} = decideTonight({places: [old, branch, other], saves: [save(branch)], outings: [visit(old, '2026-09-01', 5)], context: ctx({location: null}), seed: 1});
+  const said = Object.fromEntries(picks.map(p => [p.place.id, p.reasons.join()]));
+  assert.ok(!/Like/.test(said.b), said.b); assert.match(said.c, /Like Penn Brewery, which you loved/);
+});
 const near = (n, extra) => ({id: `g${n}`, name: `Guide Place ${n}`, category: 'restaurant', lat: 42.125 + n / 1000, lng: -80.086, ...extra});
 test('a list with nowhere to eat takes food from the map: Erie', () => {
   const guide = [near(1, {website: 'https://a.example'}), near(2, {category: 'bar', website: 'https://b.example'}), near(3), near(4, {name: "McDonald's", website: 'https://c.example'}),

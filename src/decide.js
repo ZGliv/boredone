@@ -1,7 +1,7 @@
 import {distance, editorialFreshness} from './recommendations.js';
 import {normalizeKind, venueGroup, isBikeShareStation, VENUE_GROUPS} from './venues.js';
 import {isSuppressedVenue} from './venueCorrections.js';
-import {normalizeName, sameVenue} from './cityBoard.js';
+import {normalizeName, sameVenue, venueKey} from './cityBoard.js';
 import {setOf} from './album/kinds.js';
 import {RANK_GROUPS, rankedVisits} from './album/ranks.js';
 
@@ -24,6 +24,8 @@ const EVENING = 17 * 60, LATE = 21 * 60 + 30;
 const DAYTIME = new Set(['museum','gallery','art_gallery','arts_centre','library','books','market','activity','amusement_park','factory_tour','horseback_riding','bicycle_rental','cat_lounge','art_studio']);
 const MORNING = new Set(['cafe','coffee_shop','bakery']);
 const OPEN_LATE = new Set(['bar','pub','biergarten','brewery','nightclub','music_venue','comedy_club']);
+// As good after dark as by day: city lights, and streets to walk and eat in.
+const AFTER_DARK = new Set(['viewpoint','neighborhood']);
 const UP_LATE = new Set(['restaurant','bowling_alley','amusement_arcade']);
 // What a place's own words give away: a pancake house, a concert hall (shut
 // once the concert is over, unlike a club), a night market.
@@ -283,7 +285,8 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
    if(r>=4){score+=3;reasons.push(`You ${felt(r)} it last time`);}
   }else{
    const like=loved.get(kindOf(place));
-   if(like&&like.id!==id){
+   // Another door of the same name is not something like it.
+   if(like&&like.id!==id&&venueKey(like.name)!==venueKey(place.name)){
     if(ALIKE.has(kindOf(place))){score+=own?6:15;reasons.push(`Like ${like.name}, which you ${felt(like.rating)}`);}
     else score+=5;
    }
@@ -308,9 +311,10 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
   if(place)savedPlaceIds.add(idOf(place));
   const facts=placeFacts(place, true);if(!facts)continue;
   const reasons=[];let score=100+timing.boost+facts.score;
-  // Yours come first, but not a museum at 11 pm: that waits with its kind.
-  const shut=!!place&&selectedFamily==='all'&&!timing.today&&!facts.settled&&atHour(placeById.get(idOf(place))||place, minutes).shut;
-  if(shut)score-=160;
+  // Yours come first, but not a park at 8:30 pm or a museum at 11 pm: those
+  // wait with their kind, as if they were not saved. A view does not, until late.
+  const hour=place&&selectedFamily==='all'&&!timing.today&&!facts.settled?atHour(placeById.get(idOf(place))||place, minutes):null, shut=!!hour?.shut, waits=shut||hour?.points<=-30&&!AFTER_DARK.has(kindOf(place));
+  if(waits)score+=hour.points-100;
   if(timing.reason)reasons.push(timing.reason);
   const savedMs=Date.parse(save.source?.savedAt);
   // Calendar days in the caller's zone: a save from last night is "yesterday".
@@ -318,7 +322,7 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
   if(!place){score-=5;const app=APPS[save.source?.app];reasons.push(`${app?`Saved from ${app}`:'Saved'} · place still needs confirming`);}
   reasons.push(...facts.reasons);
   if(place&&!facts.reasons.length&&reasons.length<3){const k=kindText(place);if(k)reasons.push(k);}
-  candidates.push({key:`save:${save.id}`, raw:save.id, kind:'save', save, place:place||undefined, venue:place, score, reasons, group:facts.group, readable:true, shut, settled:facts.settled||!!timing.today});
+  candidates.push({key:`save:${save.id}`, raw:save.id, kind:'save', save, place:place||undefined, venue:place, score, reasons, group:facts.group, readable:true, shut, waits, settled:facts.settled||!!timing.today});
  }
 
  // 2. Events happening tonight (starting later tonight, or under way now).
@@ -400,7 +404,7 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
    if(!legible)score-=200;
   }
   const reasons=facts.reasons.length?facts.reasons:[kindText(place)].filter(Boolean);
-  candidates.push({key:`place:${place.id}`, raw:place.id, kind:'place', place, venue:place, beyond, score, reasons, group:facts.group, readable:legible, shut, settled:facts.settled});
+  candidates.push({key:`place:${place.id}`, raw:place.id, kind:'place', place, venue:place, beyond, score, reasons, group:facts.group, readable:legible, shut, waits:points<=-30, settled:facts.settled});
  }
 
  // Count eligible options before what was only seen is set aside. Events keep
@@ -412,6 +416,8 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
  // A name you cannot read is offered only when there is little else.
  const legible = eligible.filter(c => c.readable);
  if (legible.length >= 3) eligible = legible;
+ // With little else for this hour, yours come before the others of their kind.
+ if (eligible.filter(c => !c.waits).length < 3) for (const c of eligible) if (c.kind === 'save' && c.waits) c.score += 20;
  // Seeded jitter (0-4 points) breaks near-ties so "Three others" feels fresh,
  // but never lifts a place above a save (saves start 100 points ahead).
  for(const c of eligible)c.score=Math.round((c.score+unit(seed,c.key)*4)*100)/100;

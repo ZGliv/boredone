@@ -252,7 +252,7 @@ export default function MapPage() {
     if (upNext) return { place: upNext.stamp, eyebrow: "Up next", title: upNext.stamp.name, detail: why, run: () => pickPlace(upNext.stamp), onAnother: next.length > 1 ? pass : null };
     if (part && all.length) {
       const [on] = inOrder(album.parts.filter((p) => p.area && p.done < p.places.length), part.at);
-      return { title: `All ${part.done} done in ${part.short}`, detail: on ? `Next: ${on.short}, ${on.places.length - on.done} left` : `See the rest of the ${name} list`, run: () => (on ? showPart(on) : showAll()) };
+      return { title: `All ${part.done} done in ${part.within}`, detail: on ? `Next: ${on.short}, ${on.places.length - on.done} left` : `See the rest of the ${name} list`, run: () => (on ? showPart(on) : showAll()) };
     }
     if (stamps.length) return { title: `All ${stamps.length} done`, detail: `You have been everywhere on the ${name} list. Pick another city.`, run: openCities };
     // The places around can fail while the list is still on its way.
