@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {markerTone, markerTier, markerRanks, placeFeatures, badgeName, parseBadgeName, photoName, parsePhotoName, photoCell, districtFeatures} from '../src/map/markers.js';
+import {markerTone, markerTier, markerRanks, placeFeatures, badgeName, parseBadgeName, photoName, parsePhotoName, photoCell, districtFeatures, withReadyPhotos} from '../src/map/markers.js';
 import {ICONS} from '../src/ui/icons.js';
 
 const place = (id, category = 'restaurant', extra = {}) => ({id, name: id, lat: 40.44, lng: -80, category, ...extra});
@@ -33,6 +33,14 @@ test('features carry the atlas cell of a photo, or -1', () => {
   const {features} = placeFeatures([place('a', 'cafe', {mapPhoto: {index: 0}}), place('b'), place('c', 'bar', {mapPhoto: {}})]);
   assert.deepEqual(features.map(f => f.properties.photo), [0, -1, -1]);
   assert.equal(photoCell({mapPhoto: {index: 12}}), 12);
+});
+
+test('a pin asks for its own photo only once that is there, and for its icon until then', () => {
+  const data = placeFeatures([place('here', 'cafe', {mapPhoto: {remoteKey: 'k1'}}), place('slow', 'bar', {mapPhoto: {remoteKey: 'k2'}}), place('none')]);
+  const shown = withReadyPhotos(data, (key) => key === 'k1');
+  assert.deepEqual(shown.features.map(f => f.properties.remote), ['k1', '', '']);
+  assert.equal(shown.features[1].properties.rank, data.features[1].properties.rank, 'it keeps its turn');
+  assert.deepEqual(data.features.map(f => f.properties.remote), ['k1', 'k2', ''], 'the features themselves still know which photo to wait for');
 });
 
 test('within a tier, rarer kinds rank ahead of common ones, and never cross into the next tier', () => {
