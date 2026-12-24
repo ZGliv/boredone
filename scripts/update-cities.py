@@ -19,6 +19,7 @@ with urllib.request.urlopen(base + dataset + '.zip', timeout=60) as response:
 with urllib.request.urlopen(base + 'admin1CodesASCII.txt', timeout=60) as response:
     admins = {row[0]: row[1] for line in response.read().decode().splitlines()
               if len(row := line.split('\t')) > 1}
+admins['IT.02'] = 'Basilicata'  # GeoNames has the French name
 rows = []
 for line in archive.read(dataset + '.txt').decode().splitlines():
     c = line.split('\t')
@@ -42,7 +43,7 @@ if args.smaller_towns:
     (root / 'docs/geonames-towns-attribution.txt').write_text(
         'Optional town directory derived from GeoNames (https://www.geonames.org/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).\n'
         f'Sources: {base}{dataset}.zip and {base}admin1CodesASCII.txt\nDownloaded: {retrieved}\n'
-        'Modified: same compact columns as cities.json; exclude IDs already in the current cities5000 directory.\n'
+        'Modified: same compact columns as cities.json; exclude IDs already in the current cities5000 directory; Basilicate spelled Basilicata.\n'
         'Coverage: population above 1,000 or selected administrative seats; not every settlement.\n'
         f'{len(rows):,} supplemental records; SHA-256: {metadata["sha256"]}\n')
     print(f'Updated {len(rows):,} optional towns; default directory unchanged.')
@@ -53,7 +54,7 @@ if args.smaller_towns:
     'City directory derived from GeoNames (https://www.geonames.org/), licensed under Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/).\n'
     f'Sources: {base}{dataset}.zip and {base}admin1CodesASCII.txt\n'
     f'Downloaded: {retrieved}\n'
-    'Modified: reduced to geoname ID, display name, ASCII name, administrative region, country code, latitude, longitude and population; coordinates rounded to five decimal places and sorted by population. '
+    'Modified: reduced to geoname ID, display name, ASCII name, administrative region, country code, latitude, longitude and population; coordinates rounded to five decimal places and sorted by population; Basilicate spelled Basilicata. '
     f'{len(rows):,} records.\n'
     'Coverage: cities5000 includes places above 5,000 population and selected administrative seats; it is not every settlement.\n'
     f'Compact directory SHA-256: {metadata["sha256"]}\n')

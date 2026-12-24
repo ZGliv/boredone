@@ -2,7 +2,7 @@
   "dataset": "cities1000",
   "count": 101871,
   "retrievedAt": "2026-11-15T03:39:16+00:00",
-  "sha256": "350a41c536c6572d1e676127b1eb51ef0ba0fc04fec22f5e4092040059f8d1a3",
-  "baseSha256": "ad982595145168c7699fb33647346d6746d62fc27eaf7079e8f7a8a48c555c31",
-  "gzipBytes": 3002032
+  "sha256": "597efe2fbfa34b008bb293d13ef9fa9c56bfd65b6f8ed76901d410b328e36dce",
+  "baseSha256": "d3c4e6b5b7d48afcd3afe7bafa1122d5d40069aa383100acc684e6e29bb1535c",
+  "gzipBytes": 3002044
 }

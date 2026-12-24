@@ -1140,7 +1140,7 @@
     ["Q7241528","landmark","Presidio County Courthouse","Marfa courthouse.jpg"],
     ["Q110000306","historic_house","Blackwell School"]
   ]},
-  {"id":"matera","name":"Matera","region":"Basilicate","country":"IT","lat":40.66599,"lng":16.60463,"geonames":"3173721","places":[
+  {"id":"matera","name":"Matera","region":"Basilicata","country":"IT","lat":40.66599,"lng":16.60463,"geonames":"3173721","places":[
     ["Q2350404","landmark","Sassi di Matera"],
     ["Q2942710","worship","Matera Cathedral"],
     ["Q2968007","landmark","Castello Tramontano"],
