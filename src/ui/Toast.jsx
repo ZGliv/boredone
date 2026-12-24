@@ -24,7 +24,7 @@ export function ToastProvider({ children }) {
     const place = () => {
       const el = slot.current;
       if (el) {
-        const under = [...document.querySelectorAll(".sheet, .dock, .panel-foot")].filter((x) => x.getClientRects().length).at(-1);
+        const under = [...document.querySelectorAll(".sheet, .dock, .panel-foot")].filter((x) => x.getClientRects().length && !x.closest("[inert]")).at(-1);
         el.style.transform = "";
         const own = el.getBoundingClientRect(), box = under?.getBoundingClientRect();
         const over = box && box.left < own.right && box.right > own.left ? own.bottom + 10 - box.top : 0;

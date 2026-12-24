@@ -22,7 +22,7 @@
 .panel-grab.is-mark { pointer-events: none; }
 .panel-grab::after { content: ""; position: absolute; top: 9px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--edge); }
 .panel-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 130px 0 16px; padding: 0 var(--gutter) calc(var(--safe-bottom) + 32px); }
-.panel-foot, .panel-foot-was { flex: none; padding: 12px var(--gutter) calc(var(--safe-bottom) + 12px); border-top: 1px solid var(--line); background: var(--sheet); }
+.panel-foot { flex: none; padding: 12px var(--gutter) calc(var(--safe-bottom) + 12px); border-top: 1px solid var(--line); background: var(--sheet); }
 /* On its way out: a picture of itself (ui/slide.js), so nothing on it starts over. */
 .is-leaving, .is-leaving * { animation: none !important; transition: none !important; }
 
