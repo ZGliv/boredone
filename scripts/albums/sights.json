@@ -151,7 +151,7 @@
     ["Q59876884","landmark","Palacio de los Serrano"]
   ]},
   {"id":"ayutthaya","name":"Ayutthaya","region":"Phra Nakhon Si Ayutthaya","country":"TH","lat":14.35936,"lng":100.57615,"geonames":"1607532","places":[
-    ["Q1025100","park","Ayutthaya Historical Park"],
+    ["Q1025100","park","Ayutthaya Historical Park","Ayuttaya, Thailand - panoramio - gary4now (1).jpg"],
     ["Q781931","worship","Wat Phra Sri Sanphet"],
     ["Q660585","worship","Wat Mahathat"],
     ["Q2063779","worship","Wat Chaiwatthanaram"],
@@ -171,7 +171,7 @@
     ["Q12210973","worship","Seyyede Khoulah bint Hossein shrine"],
     ["Q25383710","landmark","Trilithon of Baalbek"],
     ["Q123047681","worship","St. Barbara Greek-Melkite Cathedral"],
-    ["Q126726821","landmark","Venus Temple"]
+    ["Q126726821","landmark","Venus Temple","Temple of Venus, Baalbek 14050.JPG"]
   ]},
   {"id":"baeza","name":"Baeza","region":"Andalusia","country":"ES","lat":37.99384,"lng":-3.47103,"geonames":"2521413","places":[
     ["Q2942581","worship","Cathedral of Baeza"],
@@ -241,7 +241,7 @@
     ["Q1636244","worship","Bayeux Cathedral"],
     ["Q2917273","landmark","Bayeux War Cemetery"],
     ["Q324642","landmark","Longues-sur-Mer Battery"],
-    ["Q2820630","worship","Mondaye Abbey"],
+    ["Q2820630","worship","Mondaye Abbey","Abbaye de Mondaye - communs 04.JPG"],
     ["Q2820472","worship","Longues Abbey"],
     ["Q3329086","museum","Museum of Art and History Baron Gérard"],
     ["Q6159714","park","Jardin botanique de Bayeux"],
@@ -357,9 +357,9 @@
   {"id":"cape-coast","name":"Cape Coast","region":"Central","country":"GH","lat":5.10535,"lng":-1.2466,"geonames":"2302357","places":[
     ["Q55264655","landmark","Elmina Castle"],
     ["Q1254826","museum","Cape Coast Castle","Blick auf Cape Coast Castle 2025.jpg"],
-    ["Q478471","landmark","Fort Coenraadsburg"],
-    ["Q504406","landmark","Fort Nassau"],
-    ["Q15045463","museum","Elmina Java Museum"],
+    ["Q478471","landmark","Fort Coenraadsburg","Fort Saint Jago 19.jpg"],
+    ["Q504406","landmark","Fort Nassau","Fort Nassau (4 of 9).jpg"],
+    ["Q15045463","museum","Elmina Java Museum","Elmina Java Museum.jpg"],
     ["Q55611926","landmark","Fort William Lighthouse"],
     ["Q12056790","landmark","Dutch Cemetery, Elmina"],
     ["Q24906755","worship","St. Joseph's Minor Basilica Church"],
@@ -432,7 +432,7 @@
   ]},
   {"id":"chartres","name":"Chartres","region":"Centre-Val de Loire","country":"FR","lat":48.44685,"lng":1.48925,"geonames":"3026467","places":[
     ["Q180274","worship","Chartres Cathedral"],
-    ["Q3398913","landmark","Porte Guillaume"],
+    ["Q3398913","landmark","Porte Guillaume","Porte Guillaume (Chartres).jpg"],
     ["Q3583840","worship","Église Saint-Pierre"],
     ["Q1966959","museum","Maison Picassiette","Chartres Maison Picassiette 1.jpg"],
     ["Q2820438","worship","Abbey of Saint-Père-en-Vallée"],
@@ -495,7 +495,7 @@
     ["Q152348","landmark","Castalian Spring"],
     ["Q478011","landmark","Athenian Treasury"],
     ["Q636928","museum","Delphi Archaeological Museum"],
-    ["Q1754028","landmark","Siphnian Treasury"],
+    ["Q1754028","landmark","Siphnian Treasury","Treasury of the Siphnians at Delphi, 201236.jpg"],
     ["Q2261709","landmark","Corycian Cave"],
     ["Q4915645","landmark","Temple of Athena Pronaia"],
     ["Q10378966","landmark","Delphi Theater"],
@@ -720,7 +720,7 @@
     ["Q29688084","landmark","Montsalvens Castle"],
     ["Q4330125","museum","Tibet Museum - Fondation Alain Bordier","Musée du Tibet à Gruyères.jpg"],
     ["Q7400636","landmark","Gate and fortified house of the Saint-Germain family"],
-    ["Q26208486","museum","HR Giger Museum"]
+    ["Q26208486","museum","HR Giger Museum","Gruyer (35854132723).jpg"]
   ]},
   {"id":"guimaraes","name":"Guimarães","region":"Braga","country":"PT","lat":41.44443,"lng":-8.29619,"geonames":"2738752","places":[
     ["Q2658498","landmark","Castle of Guimarães"],
@@ -810,9 +810,9 @@
     ["Q842124","landmark","Mount Qiyun"],
     ["Q15950229","landmark","Zhenhai Bridge"],
     ["Q10920045","neighborhood","Chengkan"],
-    ["Q11116971","landmark","Tangyue Archway Group"],
+    ["Q11116971","landmark","Tangyue Archway Group","Tangyue Village, 2021-09-26 06.jpg"],
     ["Q15952098","landmark","Yuliang Dam"],
-    ["Q15915291","landmark","Xuguo Stone Archway"],
+    ["Q15915291","landmark","Xuguo Stone Archway","20230904 Xu Guo Shifang.jpg"],
     ["Q15953780","historic_house","Qiankou Old Residences"],
     ["Q15940912","historic_house","Three Houses of the Cheng Family"],
     ["Q21051843","museum","Anhui Huizhou History Museum"],
@@ -989,7 +989,7 @@
     ["Q497812","landmark","Innisfallen Island"],
     ["Q3777099","viewpoint","Torc Mountain"],
     ["Q3095251","viewpoint","Gap of Dunloe"],
-    ["Q6407316","historic_house","Killarney House"],
+    ["Q6407316","historic_house","Killarney House","Killarney House and Gardens - geograph.org.uk - 7872763.jpg"],
     ["Q7138196","landmark","Parkavonear Castle"],
     ["Q16065801","landmark","Dunloe Ogham Stones"]
   ]},
@@ -1019,7 +1019,7 @@
     ["Q3056537","worship","Church of the Resurrection"],
     ["Q4235588","theatre","Puppet Theatre of Kostroma Oblast"],
     ["Q2081938","landmark","Fire lookout tower"],
-    ["Q4343183","landmark","Ivan Susanin Monument"],
+    ["Q4343183","landmark","Ivan Susanin Monument","Памятник Ивану Сусанину, Кострома.jpg"],
     ["Q1078564","worship","Church of the Nativity of Christ on Gorodische"],
     ["Q4089836","worship","Theophany Convent"],
     ["Q4461032","market","Kostroma Gostiny Dvor"],
@@ -1304,7 +1304,7 @@
     ["Q10908067","worship","Nanchang Zhidao Church"],
     ["Q11135337","museum","Jiangxi Provincial Museum"],
     ["Q11178116","museum","Huang Qiuyuan Memorial"],
-    ["Q10892069","museum","Badashanren Memorial Hall"]
+    ["Q10892069","museum","Badashanren Memorial Hall","Nanchang Qingyunpu 20120608-09.jpg"]
   ]},
   {"id":"nazare","name":"Nazaré","region":"Leiria","country":"PT","lat":39.60289,"lng":-9.06836,"geonames":"2265552","places":[
     ["Q5116937","worship","Sanctuary of Our Lady of Nazaré"],
@@ -1390,12 +1390,12 @@
     ["Q117358068","zoo","Parque Cóndor"]
   ]},
   {"id":"ouidah","name":"Ouidah","region":"Atlantique","country":"BJ","lat":6.36307,"lng":2.08506,"geonames":"2392308","places":[
-    ["Q1969968","landmark","São João Baptista d’Ajudá"],
+    ["Q1969968","landmark","São João Baptista d’Ajudá","Le Fort Portugais de Ouidah.jpg"],
     ["Q18467833","landmark","Door of No Return"],
     ["Q7110333","museum","Ouidah Museum of History"],
     ["Q2091236","worship","Basilique de l'Immaculée Conception"],
     ["Q36698317","worship","Temple des Pythons"],
-    ["Q64913679","park","Forêt sacrée de Kpassè"],
+    ["Q64913679","park","Forêt sacrée de Kpassè","Entrée de La Forêt Sacrée de Kpassè.jpg"],
     ["Q111462087","landmark","Memorial Zomachi"],
     ["Q67931810","museum","Museum of contemporary art"]
   ]},
@@ -1563,7 +1563,7 @@
     ["Q113161530","museum","The Museum of Mountain Jews"],
     ["Q16416672","landmark","Dome bathhouse"],
     ["Q17070786","museum","Guba Genocide Memorial Complex"],
-    ["Q55699137","museum","Museum of History and Ethnography"],
+    ["Q55699137","museum","Museum of History and Ethnography","Azərbaycan ərazisində mövcud olan qədim dövlətlərin bayraqları.jpg"],
     ["Q112488029","park","Nizami Park"]
   ]},
   {"id":"quedlinburg","name":"Quedlinburg","region":"Saxony-Anhalt","country":"DE","lat":51.78843,"lng":11.15006,"geonames":"2851465","places":[
@@ -1733,9 +1733,9 @@
     ["Q66011008","museum","Museo Municipal Emilio Bacardi Moreau"],
     ["Q5926984","park","Jardín de los Helechos de Santiago de Cuba"],
     ["Q6063246","park","Parque zoologico santiago"],
-    ["Q66010970","landmark","Plaza de Marte"],
+    ["Q66010970","landmark","Plaza de Marte","Plaza de Marte in Santiago de Cuba 09.jpg"],
     ["Q110491141","landmark","Céspedes Park"],
-    ["Q120792876","landmark","Plaza de Dolores"]
+    ["Q120792876","landmark","Plaza de Dolores","Plaza de Dolores STGCUBA.jpg"]
   ]},
   {"id":"santillana-del-mar","name":"Santillana del Mar","region":"Cantabria","country":"ES","lat":43.39333,"lng":-4.10472,"geonames":"6360721","places":[
     ["Q133575","landmark","Cave of Altamira"],
@@ -1797,7 +1797,7 @@
     ["Q3869768","beach","Na'ama Bay"],
     ["Q29513942","worship","Al-Sahaba Mosque"],
     ["Q14218642","beach","Ras Nasrani"],
-    ["Q14215969","beach","Nabq Bay"],
+    ["Q14215969","beach","Nabq Bay","Sharm el-Sheikh, Nabq Bay, South Sinai, Egypt. April 2013. - panoramio (1).jpg"],
     ["Q14216992","neighborhood","Old Sharm"],
     ["Q64744343","worship","Heavenly Cathedral"],
     ["Q9335929","beach","Shark’s Bay"]
@@ -2012,7 +2012,7 @@
     ["Q5758621","worship","Cathedral Basilica of Our Lady of Help"],
     ["Q623158","zoo","Valencia's Aquarium","Acuario de Valencia.JPG"],
     ["Q5926534","park","Naguanagua Botanical Garden"],
-    ["Q6062187","park","Hipolita Bolívar and Fernando Peñalver Park"],
+    ["Q6062187","park","Hipolita Bolívar and Fernando Peñalver Park","Fernando Peñalver Park Trees.jpg"],
     ["Q9082177","theatre","Teatro Municipal de Valencia"],
     ["Q30459013","worship","Nuestra Señora de Begoña"],
     ["Q5785746","worship","St. Francis Convent"]
