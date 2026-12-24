@@ -62,7 +62,7 @@ test("the line under the city's name says how many places are on the map, and wh
 test("place search: name start, then word start, else anywhere; accents and case ignored", () => {
   const named = [place("a", "bar", 0, 0, "Café Primo"), place("b", "bar", 0, 0, "Primanti Bros."), place("c", "bar", 0, 0, "Caprice"), place("d", "bar", 0, 0, "Nothing")];
   assert.deepEqual(searchPlaces(named, "prim").map((p) => p.id), ["b", "a"]);
-  assert.deepEqual(searchPlaces(named, "PRI").map((p) => p.id), ["b", "a"], "Caprice has it only in the middle");
+  assert.deepEqual(searchPlaces(named, "PRI").map((p) => p.id), ["b", "a", "c"], "Caprice has it only in the middle, so it comes last");
   assert.deepEqual(searchPlaces(named, "apri").map((p) => p.id), ["c"]);
   assert.deepEqual(searchPlaces(named, "cafe").map((p) => p.id), ["a"]);
   assert.deepEqual(searchPlaces(named, "p"), [], "one letter matches nothing");
@@ -83,7 +83,7 @@ test("place search also reads the kind, the part of town and the line, names fir
   assert.deepEqual(ids("Viewpoints").sort(), ["hill", "view"], "one or many");
   assert.deepEqual(ids("alfama"), ["sweet", "hill"]);
   assert.deepEqual(by("alfama"), ["name", "area"]);
-  assert.deepEqual(ids("ramen"), ["noodle", "bowl"]);
+  assert.deepEqual(ids("ramen"), ["noodle", "bowl", "mid"], "Sacramento has it too, last");
   assert.deepEqual(ids("viewpoint alfama"), ["hill"], "every word counts");
   assert.deepEqual(ids("sacra"), ["mid"]);
   assert.deepEqual(ids("cra"), ["mid"], "the middle of a name when there is nothing better");
@@ -92,6 +92,14 @@ test("place search also reads the kind, the part of town and the line, names fir
   assert.deepEqual(ids("pub"), ["inn"]);
   assert.deepEqual(by("vi"), [], "two letters only look at names");
   assert.deepEqual(ids("izakaya"), []);
+  // Joined words, and words after an apostrophe.
+  const abroad = [spot("herz", "worship", "Herz Jesu Kirche"), spot("frau", "worship", "Frauenkirche"), spot("store", "worship", "Storkyrkan"), spot("orsay", "museum", "Musée d'Orsay"), spot("line", "cafe", "Café Campana", { line: "Behind the clock at the Orsay." }), spot("naples", "restaurant", "L’Antica Pizzeria da Michele")];
+  const away = (query) => findPlaces(abroad, query).map((hit) => hit.place.id);
+  assert.deepEqual(away("kirche"), ["herz", "frau"]);
+  assert.deepEqual(away("kyrka"), ["store"]);
+  assert.deepEqual(away("orsay"), ["orsay", "line"]);
+  for (const typed of ["musee d'orsay", "musee orsay", "d’Orsay"]) assert.equal(away(typed)[0], "orsay", typed);
+  for (const typed of ["antica", "l'antica", "antica pizzeria"]) assert.deepEqual(away(typed), ["naples"], typed);
   const parks = [spot("a", "park", "公園"), spot("b", "park", "和田公園")];
   assert.deepEqual(findPlaces(parks, "公園").map((hit) => hit.place.id), ["a", "b"]);
 });

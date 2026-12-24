@@ -78,15 +78,18 @@ const ASIA = 60, fits = (word, place) => (word === "church" ? !(place.lng > ASIA
 // One of a thing: "bars", "churches", "bakeries".
 const single = (word) => (word.length < 4 || /ss$/.test(word) ? word : word.replace(/ies$/, "y").replace(/(ch|sh|x|ss)es$/, "$1").replace(/s$/, ""));
 const wordsOf = (text) => normalizeName(text).split(" ").filter(Boolean);
+// normalizeName closes an apostrophe up ("d'Orsay" is "dorsay"); people type
+// the word after it, so a name is known by both.
+const opened = (text) => { const apart = text.replace(/['’`](?=\p{L}{3})/gu, " "); return apart === text ? [text] : [text, apart]; };
 // What a place can be found by, worked out once: its names, then the words of
 // its name, its kind, its part of town and its line.
 const known = new WeakMap();
 function textOf(place) {
   if (!known.has(place)) {
     const kind = normalizeKind(place.category), group = kindGroup(place.category);
-    known.set(place, { kind, names: [place.name, place.alias].filter(Boolean).map(normalizeName), parts: [
-      wordsOf(`${place.name} ${place.alias || ""}`), wordsOf(`${kindLabel(place.category)} ${KIND_FILTERS.find((k) => k.id === group)?.label || ""}`),
-      wordsOf(`${place.neighborhood === ELSEWHERE ? "" : place.neighborhood || ""} ${place.district || ""}`), wordsOf(place.line || "")] });
+    known.set(place, { kind, names: [place.name, place.alias].filter(Boolean).flatMap(opened).map(normalizeName), parts: [
+      wordsOf(opened(`${place.name} ${place.alias || ""}`).join(" ")), wordsOf(`${kindLabel(place.category)} ${KIND_FILTERS.find((k) => k.id === group)?.label || ""}`),
+      wordsOf(`${place.neighborhood === ELSEWHERE ? "" : place.neighborhood || ""} ${place.district || ""}`), wordsOf(opened(place.line || "").join(" "))] });
   }
   return known.get(place);
 }
@@ -95,10 +98,10 @@ const BY = ["name", "kind", "area", "line"], MIDDLE = 7;
 // Places that match a query, best first: [{place, by}], by being what gave it
 // away ("name", "kind", "area", "line", or "middle" for the middle of a name).
 // The name starts with it, a word in the name does, then its kind, its part of
-// town, the line about it, what the word means. A name with it in the middle of
-// a word (Sacramento for "ramen") counts when there is nothing better, or in a
-// script without spaces. Accents, case and plurals are ignored. Fewer than two
-// letters match nothing, two only names.
+// town, the line about it, what the word means. Last come names with it inside
+// a word: Frauenkirche for "kirche", and Sacramento for "ramen", as no rule
+// tells the two apart in every language. Accents, case and plurals are ignored.
+// Fewer than two letters match nothing, two only names.
 //   listed: Set of ids on the list, which go first among equals
 export function findPlaces(places, query, { limit = 8, listed = new Set() } = {}) {
   const q = normalizeName(query), words = q.split(" ");
@@ -122,8 +125,6 @@ export function findPlaces(places, query, { limit = 8, listed = new Set() } = {}
   }
   const order = (a, b) => a.score - b.score || a.order.reduce((d, n, i) => d || n - b.order[i], 0) || a.place.name.localeCompare(b.place.name);
   hits.sort(order);
-  const middling = /\p{Script=Latin}/u.test(q) ? hits.findIndex((hit) => hit.score === MIDDLE) : -1;
-  if (middling > 0) hits.length = middling;
   return hits.slice(0, limit).map(({ place, by, score }) => ({ place, by: score === MIDDLE ? "middle" : by }));
 }
 export const searchPlaces = (places, query, limit = 8, listed) => findPlaces(places, query, { limit, listed }).map((hit) => hit.place);
