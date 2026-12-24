@@ -165,9 +165,12 @@ export async function readRetainedOriginal() {
 // Capture before confirmation; re-read the same scope in the deletion transaction.
 function readDeviceEntries(store, receive) {
   const keys = store.getAllKeys(), values = store.getAll();
-  values.onsuccess = () => receive(keys.result.flatMap((key, i) =>
-    key === 'current' || (typeof key === 'string' && (key.startsWith(DRAFT_PREFIX) || key.startsWith(RECOVERY_PREFIX)))
-      ? [[key, values.result[i]]] : []));
+  values.onsuccess = () => receive(keys.result.flatMap((key, i) => {
+    const value = values.result[i], draft = typeof key === 'string' && key.startsWith(DRAFT_PREFIX);
+    // Kept in older drafts, and undefined in one written once.
+    if (draft) delete value?.previousSavedAt;
+    return key === 'current' || draft || (typeof key === 'string' && key.startsWith(RECOVERY_PREFIX)) ? [[key, value]] : [];
+  }));
 }
 export async function prepareDeviceErase() {
   const db = await openDb();
@@ -278,14 +281,14 @@ export async function readDrafts() {
   });
 }
 export async function writeDraft(record) {
-  const safe=validateDraft(record),db=await openDb();
+  const {previousSavedAt,...safe}=validateDraft(record),db=await openDb();
   return new Promise((resolve,reject)=>{
     const tx=db.transaction('library','readwrite'),store=tx.objectStore('library');
     let error;
     const req=store.getAll(IDBKeyRange.bound(DRAFT_PREFIX,DRAFT_PREFIX+'\uffff'));
     req.onsuccess=()=>{
       const existing=req.result.find(r=>r?.id===safe.id);
-      if(existing && existing.savedAt!==record.previousSavedAt){error=Error('Changed in another tab');tx.abort();return;}
+      if(existing && existing.savedAt!==previousSavedAt){error=Error('Changed in another tab');tx.abort();return;}
       const others=req.result.filter(r=>r?.id!==safe.id);
       if(others.length>=10 || new Blob([JSON.stringify([...others,safe])]).size>MAX_BACKUP_BYTES){error=Error('10 drafts max');tx.abort();return;}
       store.put(safe,DRAFT_PREFIX+safe.id);
