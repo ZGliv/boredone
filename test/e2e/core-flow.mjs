@@ -104,7 +104,7 @@ async function steps(browser, [width, height], out, full) {
   out.push(`# Viewport ${width}x${height}`);
   let shot = 0;
   const record = async (step) => {
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(450); // until what was closed has slid off
     const s = await page.evaluate(snapshot);
     out.push(`## ${step}`, `hash: ${s.hash}`, `headings: ${s.headings.join(" | ")}`, `notices: ${s.notices.join(" | ")}`,
       `sheet: ${s.sheet.join(" | ")}`, `map canvas: ${s.mapCanvas}`, `count: ${s.count}`,
@@ -332,8 +332,22 @@ async function steps(browser, [width, height], out, full) {
   await page.locator(".pile-row button", { hasText: "Primanti" }).first().click();
   await page.locator(".place-saved").waitFor();
   await record("place saved");
+  // Scrolled past its name, the bar at the top says it.
+  await page.locator(".place .panel-scroll").evaluate((el) => { el.scrollTop = 400; });
+  await page.locator(".is-solid .place-bar-name", { hasText: "Primanti" }).waitFor();
   await page.locator(".place .page-back").click();
+  // What slides off is a picture: nobody can press it or hear it, and it goes.
+  check(await page.evaluate(() => [...document.querySelectorAll(".is-leaving")].every((el) => el.inert && el.ariaHidden === "true")), "a page on its way out can still be pressed");
   await page.locator(".place").waitFor({ state: "detached" });
+
+  // One pressed while another still goes wins, and nothing is left behind.
+  await page.evaluate(async () => {
+    const press = async (selector) => { document.querySelector(selector).click(); await new Promise((done) => setTimeout(done, 60)); };
+    for (let i = 0; i < 5; i++) { await press(".home-list"); await press(".page-close:not([inert] *)"); }
+    await press(".top-you");
+  });
+  await page.waitForTimeout(600);
+  check(await page.locator(".panel").count() === 1 && await page.locator(".page-you").count() === 1, "pages pressed quickly do not end on the last one");
 
   // Everything beside the list: more places, a kind at a time, by name.
   await go("list");
