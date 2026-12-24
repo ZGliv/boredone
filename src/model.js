@@ -153,9 +153,9 @@ export function validateOuting(outing,{preserveCalendarDate=false}={}) {
   )
     throw new Error("Invalid outing date.");
   if (!preserveCalendarDate && x.visitDate > localDate())
-    throw new Error("A memory cannot have a future date.");
+    throw new Error("A visit cannot have a future date.");
   if (!Number.isInteger(x.rating) || x.rating < 0 || x.rating > 5)
-    throw new Error("Invalid memory rating.");
+    throw new Error("Invalid visit rating.");
   if (!Array.isArray(outing.photos) || outing.photos.length > MAX_PHOTOS)
     throw new Error("Too many photos in an outing.");
   x.photos = outing.photos.map((photo) => {
