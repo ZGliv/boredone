@@ -108,7 +108,7 @@ test("a visit reports the stamp it fills once", () => {
 
 test("a town with no guide still gets a short, steady list", () => {
   const kinds = ["restaurant", "museum", "park", "bar", "cafe"];
-  const guide = Array.from({ length: 60 }, (_, i) => ({ id: `g${i}`, name: `G${i}`, category: kinds[i % 5], lat: 40 + i * 0.001, lng: -80 }));
+  const guide = Array.from({ length: 60 }, (_, i) => ({ id: `g${i}`, name: `G${i}`, category: kinds[i % 5], lat: 40 + i * 0.001, lng: -80, website: "https://x.example/" }));
   const list = nearbyAlbumPlaces(guide, { lat: 40, lng: -80 });
   assert.equal(list.length, 20);
   assert.ok(new Set(list.map((p) => p.set)).size >= 4);
@@ -117,6 +117,24 @@ test("a town with no guide still gets a short, steady list", () => {
   assert.ok(withOff.some((p) => p.id === off.id));
   assert.equal(withOff.length, 20);
   assert.deepEqual(withOff.slice(0, 19).map((p) => p.id), list.slice(0, 19).map((p) => p.id));
+});
+
+test("a town's list is short rather than padded: few bookshops, no bike rentals, not all food", () => {
+  const center = { lat: 40, lng: -80 };
+  const make = (kinds, extra = {}) => kinds.flatMap(([kind, n]) => Array.from({ length: n }, (_, i) => ({ id: `${kind}${i}`, name: `The ${kind} ${i}`, category: kind, lat: 40 + i * 0.001, lng: -80, ...extra })));
+  const kindsOf = (list) => list.map((p) => p.category), eats = (list) => kindsOf(list).filter((k) => ["restaurant", "cafe", "bar"].includes(k)).length;
+  const bare = nearbyAlbumPlaces(make([["restaurant", 20], ["bar", 20], ["park", 20], ["books", 5], ["bicycle_rental", 9]]), center);
+  assert.equal(bare.length, 8, "nothing to go by past the first eight");
+  assert.equal(kindsOf(bare).filter((k) => k === "books").length, 1);
+  assert.ok(!kindsOf(bare).includes("bicycle_rental"));
+  const cared = nearbyAlbumPlaces(make([["restaurant", 20], ["cafe", 20], ["bar", 20], ["park", 9]], { website: "https://x.example/" }), center);
+  assert.equal(cared.length, 20);
+  assert.ok(eats(cared) <= 12, `${eats(cared)} of 20 are food and drink`);
+  assert.equal(nearbyAlbumPlaces(make([["restaurant", 20], ["bar", 20], ["museum", 1]]), center).length, 5, "one museum among bars still makes five");
+  assert.equal(nearbyAlbumPlaces(make([["restaurant", 30]]), center).length, 8, "a town with only food has a list of food");
+  const all = make([["restaurant", 30]]), been = all.slice(12, 24).map((p) => p.id);
+  const after = nearbyAlbumPlaces(all, center, new Set(been)).map((p) => p.id);
+  assert.ok(been.every((id) => after.includes(id)), "wherever you have been stays on it");
 });
 
 test("the next stamp weighs fame, distance and saves, says why, and never repeats a done one", () => {
