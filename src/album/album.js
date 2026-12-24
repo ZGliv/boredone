@@ -45,12 +45,18 @@ const wikiUrl = (site, title) => `https://en.${site}.org/wiki/${encodeURICompone
 const LATIN = /\p{Script=Latin}/u;
 // So is a numbered block ("Barangay 12"), which is no name for a part of town.
 const BLOCK = /^(Tổ dân phố|Khu phố|(Poblacion )?Barangay|Poblacion|Purok) [\dⅠ-Ⅻ]+(-\w)?$/i;
+const entryUrl = (q) => `https://www.wikidata.org/wiki/${q}`;
+// Other ids that count as a listed place: its own from when it was only on the
+// map, and what the list joins in one ("Museums of Art and Natural History").
+const alsoOf = (stamp) => [stamp.i, ...(stamp.also || [])].filter((q) => /^Q\d+$/.test(q)).map((q) => `wd:${q}`);
 const stampPlace = (album, stamp) => ({
   id: `al:${album.id}:${stamp.i}`, name: stamp.n, category: stamp.k, kind: stamp.k, set: setOf(stamp.k),
   lat: stamp.lat, lng: stamp.lng, address: stamp.a || "", website: stamp.u || "", line: stamp.t || "", weight: stamp.s || 5,
   ...(stamp.p ? { mapPhoto: commonsPhoto(stamp.p) } : stamp.v && { mapPhoto: sitePhoto(stamp.v, stamp.u, stamp.n) }), district: LATIN.test(stamp.h || "") && !BLOCK.test(stamp.h) ? stamp.h : "",
-  // A Wikipedia list credits each place's own article; a guide list its guide.
-  ...(album.source === "wikipedia" ? { source: "Wikipedia", sourceUrl: wikiUrl("wikipedia", stamp.w || stamp.n) } : { source: "Wikivoyage", sourceUrl: wikiUrl("wikivoyage", album.guide) }),
+  also: alsoOf(stamp), ...(stamp.w && { title: stamp.w }),
+  // A Wikipedia list credits each place's own article, a Wikidata list its
+  // entry; a guide list its guide.
+  ...(album.source === "wikidata" ? { source: "Wikidata", sourceUrl: entryUrl(stamp.i) } : album.source === "wikipedia" ? { source: "Wikipedia", sourceUrl: wikiUrl("wikipedia", stamp.w || stamp.n) } : { source: "Wikivoyage", sourceUrl: wikiUrl("wikivoyage", album.guide) }),
 });
 // The next best of a list, for "swap": places of the city like any other until
 // one is put in.
@@ -62,18 +68,22 @@ export function sparePlaces(album, swaps = {}) {
 // [Wikidata id, name, kind, lat, lng, photo, English Wikipedia title or ""].
 export const morePlaces = (rows) => (Array.isArray(rows) ? rows : []).map(([q, name, kind, lat, lng, photo, title]) => ({
   id: `wd:${q}`, name, category: kind, kind, lat, lng, address: "", website: "", mapPhoto: commonsPhoto(photo), title,
-  source: "Wikidata", sourceUrl: `https://www.wikidata.org/wiki/${q}`,
+  source: "Wikidata", sourceUrl: entryUrl(q),
 }));
 export const stampKey = (place) => place.id.split(":").slice(2).join(":");
 
 // The list as this person has it. swaps: {key taken out: key put in}; a swap
-// keeps the slot, so the numbers of the other places never move.
+// keeps the slot, so the numbers of the other places never move. One that would
+// put a place on the list twice (it has joined the list since) is passed over.
 export function albumPlaces(album, swaps = {}) {
   if (!album) return [];
   const all = new Map([...album.places, ...album.spares].map((stamp) => [stamp.i, stamp]));
+  const swapped = (key) => { for (let hops = 0; swaps[key] && all.has(swaps[key]) && hops < 50; hops++) key = swaps[key]; return key; };
+  const on = new Set(album.places.map((stamp) => stamp.i).filter((key) => swapped(key) === key));
   return album.places.map((stamp, slot) => {
-    let key = stamp.i;
-    for (let hops = 0; swaps[key] && all.has(swaps[key]) && hops < 50; hops++) key = swaps[key];
+    let key = swapped(stamp.i);
+    if (key !== stamp.i && on.has(key)) key = stamp.i;
+    on.add(key);
     return { ...stampPlace(album, all.get(key)), number: slot + 1 };
   });
 }
@@ -85,19 +95,22 @@ export function spareFor(album, swaps, place) {
   return left.find((stamp) => setOf(stamp.k) === place.set) || left[0] || null;
 }
 
-// Records seen from the list: a visit or save at another branch of a place
-// to eat or drink on the list ("Primanti Bros. at PNC Park") counts for the
-// place on it. The records themselves are never changed.
+// Records seen from the list: a visit or save under another id of a listed
+// place, or at another branch of a place to eat or drink on it ("Primanti Bros.
+// at PNC Park"), counts for the place on it. The records themselves are never
+// changed.
 export function atStamps(stamps, outings) {
   const ids = new Set(stamps.map((s) => s.id));
   const chains = stamps.filter((s) => s.set === "eat" || s.set === "drink").map((stamp) => ({ stamp, key: venueKey(stamp.name) })).filter((c) => c.key);
-  if (!chains.length) return outings;
+  const also = new Map(stamps.flatMap((stamp) => (stamp.also || []).map((id) => [id, stamp])));
+  if (!chains.length && !also.size) return outings;
   return outings.map((outing) => {
     const place = outing?.place;
-    if (!place?.name || ids.has(place.id) || sameVenue(place, stamps)) return outing;
-    const key = venueKey(place.name);
-    const hit = chains.find((c) => (key === c.key || (c.key.includes(" ") && key.startsWith(`${c.key} `))) && km(place, c.stamp) <= 40);
-    return hit ? { ...outing, place: { ...place, id: hit.stamp.id } } : outing;
+    if (!place?.name || ids.has(place.id)) return outing;
+    const key = venueKey(place.name), known = also.get(place.id);
+    if (!known && sameVenue(place, stamps)) return outing;
+    const hit = known || chains.find((c) => (key === c.key || (c.key.includes(" ") && key.startsWith(`${c.key} `))) && km(place, c.stamp) <= 40)?.stamp;
+    return hit ? { ...outing, place: { ...place, id: hit.id } } : outing;
   });
 }
 export const stampVisits = (stamps, outings) => matchVisits(stamps, atStamps(stamps, outings));
@@ -150,7 +163,7 @@ export function nearbyAlbumPlaces(places, center, doneIds = new Set(), size = 20
 // id and gains what the guide knows (photo, neighbourhood).
 export function mergePlaces(stamps, guide) {
   if (!stamps.length) return guide;
-  const taken = new Set(), ids = new Set(stamps.map((s) => s.id));
+  const taken = new Set(), ids = new Set(stamps.flatMap((s) => [s.id, ...(s.also || [])]));
   const mine = stamps.map((stamp) => {
     const twin = guide.find((p) => p.id === stamp.id) || sameVenue(stamp, guide)?.place;
     if (!twin || taken.has(twin.id)) return stamp;

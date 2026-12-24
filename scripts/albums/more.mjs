@@ -12,6 +12,7 @@
 //   public/albums/more/<id>.json: [[Wikidata id, name, kind, lat, lng, [photo path, author, licence], English Wikipedia title or ""], ...]
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { distanceM, normalizeName } from "../../src/cityBoard.js";
 import { setOf } from "../../src/album/kinds.js";
 import { cityFiles } from "./cities.mjs";
@@ -24,7 +25,7 @@ const index = JSON.parse(readFileSync(new URL("index.json", DIR))), rows = named
 
 // kind: [least number of Wikipedias that write about one, how many a city gets at most, Wikidata classes (with everything under them)].
 // First match wins, so the particular comes before the general.
-const KINDS = {
+export const KINDS = {
   zoo: [1, 6, "Q43501 Q2281788"], museum: [1, 40, "Q33506"], gallery: [1, 10, "Q1007870"], castle: [1, 15, "Q23413 Q57831 Q751876"], palace: [1, 12, "Q16560"],
   theatre: [1, 15, "Q24354 Q153562"], music_venue: [1, 8, "Q1060829 Q8719053"], worship: [1, 15, "Q1370598 Q44613"], historic_house: [1, 12, "Q1802963 Q2087181"],
   garden: [1, 12, "Q1107656 Q167346"], nature_reserve: [1, 8, "Q179049"], park: [1, 30, "Q22698"], viewpoint: [1, 8, "Q6017969"], beach: [1, 10, "Q40080"], waterfall: [1, 6, "Q34038"], cave: [1, 5, "Q35509"],
@@ -32,15 +33,16 @@ const KINDS = {
   square: [2, 12, "Q174782"], fountain: [2, 6, "Q483453"], monument: [1, 15, "Q4989906 Q179700 Q82117"], cemetery: [2, 5, "Q39614"], bridge: [4, 4, "Q12280"], tower: [6, 3, "Q12518 Q11303"],
   brewery: [1, 6, "Q131734"], winery: [1, 6, "Q156362"], pub: [1, 10, "Q212198"], bar: [1, 6, "Q187456"], cafe: [1, 8, "Q30022"], restaurant: [1, 12, "Q11707"],
 };
-// Gone, or a kind of thing nobody visits, whatever else it is filed under.
-const NEVER = "Q19860854 Q15893266 Q3914 Q16917 Q55488 Q2175765 Q928830 Q921099 Q11691";
+// Gone, or a kind of thing nobody visits, whatever else it is filed under. The
+// last two are towns with market rights, which are no markets.
+const NEVER = "Q19860854 Q15893266 Q3914 Q16917 Q55488 Q2175765 Q928830 Q921099 Q11691 Q100341898 Q26987258";
 // Offices: only the ones the world knows.
 const OFFICE = "Q1021645", KNOWN = 15;
 // An abbey or a castle "ended" centuries ago and is still there to see.
 const OUTLIVES = new Set(["castle", "palace", "worship", "ruins", "historic_house", "monument"]);
 const reach = (count) => (count >= 50 ? 12 : count >= 19 ? 9 : 6), most = (count) => (count >= 50 ? 150 : count >= 19 ? 70 : 30);
 
-async function sparql(query) {
+export async function sparql(query) {
   for (let attempt = 0; attempt < 7; attempt++) {
     let pause = 4 * 2 ** attempt;
     try {
@@ -118,7 +120,7 @@ function choose(row, album, items, under) {
   // A few of every kind before many of one: each kind spreads over the whole.
   return { photos, picked: picked.sort((a, b) => a.turn - b.turn || b.s - a.s) };
 }
-const loadClasses = async () => Object.fromEntries(Object.entries(await classes()).map(([kind, list]) => [kind, new Set(list)]));
+export const loadClasses = async () => Object.fromEntries(Object.entries(await classes()).map(([kind, list]) => [kind, new Set(list)]));
 const store = await cityFiles(), readAlbum = (id) => JSON.parse(store.read(`${id}.json`));
 
 // Q id -> the photo file its entry names, or one from its Commons category.
@@ -196,4 +198,4 @@ async function write() {
   }
   console.log(`${places} more places in ${cities} cities, ${given} listed places got a photo; ${readdirSync(OUT).length} files`);
 }
-await ({ fetch: fetchAll, listed, files, write }[mode] || (() => { throw new Error("Say fetch, listed, files or write."); }))();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await ({ fetch: fetchAll, listed, files, write }[mode] || (() => { throw new Error("Say fetch, listed, files or write."); }))();
