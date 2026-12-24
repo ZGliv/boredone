@@ -3,6 +3,7 @@ import { CITY_PACKS, DEFAULT_CITY, packById } from "./packs.js";
 import { cityFromPack, enrichPlaces } from "./cityPlaces.js";
 import { downloadCity, GUIDE_MADE, mergeArea, rememberGuide, renewGuide, savedCities, savedGuide, validCity, withGuideAvailability, MAX_GUIDE_PLACES, MAX_GUIDE_AREAS, withinCityArea } from "./worldCities.js";
 import { attachImagery, fetchImagery, withGuidePhotos } from './worldImagery.js';
+import { distance } from '../recommendations.js';
 // The id of the open city, and beside it the city itself: a guide that has not
 // downloaded yet leaves nothing else to open it by.
 const KEY = "boredone.city", CHOICE = "boredone.city.choice", loaded = new Map(), EMPTY = [];
@@ -16,9 +17,13 @@ export function prepareGuide(guide, persisted = true) {
   const {board,places}=cityFromPack(guide);
   return {guide,pack:{...guide,places:undefined,persisted},board,places:withGuidePhotos(places)};
 }
+// The same city, whatever it is called (Köln, Cologne). An older version could
+// keep a city under the id of the town next to it.
+export const sameCity=(a,b)=>!!a?.center&&!!b?.center&&(a.name===b.name||distance(a.center,b.center)<=8);
 export function loadCity(id, { city, signal, refresh = false } = {}) {
   if (!packById(id)) return (async () => {
     let guide=savedGuide(id),persisted=guide?.persisted!==false;
+    if(guide&&city&&!sameCity(guide,city))guide=null;
     if(!guide||refresh) {
       const fresh=await downloadCity(city,{signal});
       guide=guide?{...mergeArea(guide,fresh),imagesAt:null}:fresh;
@@ -101,8 +106,10 @@ export default function useCityData() {
   function setCityId(value) {
     // Availability is a picker projection, never part of stored geographic metadata.
     if(value&&typeof value==='object'){const {guideAvailability,...choice}=value;value=choice;}
-    const id=typeof value==='string'?value:value.id;
-    const choice=packById(id)||worldCities.find(city=>city.id===id)||(typeof value==='object'&&value);
+    // A city found before the directory was in may go by another id after it.
+    const known=typeof value==='object'&&worldCities.find(city=>city.name===value.name&&city.center.lat===value.center?.lat&&city.center.lng===value.center?.lng);
+    const id=typeof value==='string'?value:(known||value).id;
+    const choice=packById(id)||worldCities.find(city=>city.id===id&&(typeof value==='string'||sameCity(city,value)))||(typeof value==='object'&&value);
     if(!choice)return;
     if(!packById(id))setWorldCities(previous=>[choice,...previous.filter(city=>city.id!==id)].slice(0,12));
     setAttempt(0);try{localStorage.setItem(KEY,id);if(!packById(id)){const {name,detail,center,radiusKm}=choice;localStorage.setItem(CHOICE,JSON.stringify({id,name,detail,center,radiusKm,nearby:true}));}}catch{}
@@ -119,8 +126,9 @@ export default function useCityData() {
     try {
       const addition=await downloadCity(current.pack,{center,signal:controller.signal});
       if(controller.signal.aborted||idRef.current!==id)return;
-      const before=dataRef.current.guide,guide=mergeArea(before,addition),added=guide.places.length-before.places.length;
-      publish(id,guide,rememberGuide(guide));setAreaStatus('ready');setAreaMessage(added?`${added} more places added`:'No new mapped places here');
+      const before=dataRef.current.places.length,guide=mergeArea(dataRef.current.guide,addition);
+      publish(id,guide,rememberGuide(guide));
+      const added=dataRef.current.places.length-before;setAreaStatus('ready');setAreaMessage(added?`${added} more places added`:'No new mapped places here');
       images(id,addition.areas[0],{cover:!guide.cityPhoto});
     }catch(error){if(!controller.signal.aborted&&idRef.current===id){setAreaStatus('error');setAreaMessage(error.message||'This area could not be loaded. Your places are still available.');}}
   }

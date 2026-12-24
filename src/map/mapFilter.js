@@ -1,8 +1,9 @@
 // What the Map shows and says about it: the filter (kinds of place, and your
-// state with each), how many places that leaves, and place search by name. Pure: no React, no MapLibre.
-import { venueGroup } from "../venues.js";
+// state with each), how many places that leaves, and place search. Pure: no React, no MapLibre.
+import { normalizeKind, venueGroup } from "../venues.js";
 import { setOf } from "../album/kinds.js";
-import { normalizeName } from "../cityBoard.js";
+import { ELSEWHERE, normalizeName } from "../cityBoard.js";
+import { kindLabel } from "../city/placeText.js";
 
 // The group a place is filed under. The nearby guide's kinds have their own
 // (venues.js); a cathedral or a beach goes by its set, and so does whatever a
@@ -69,19 +70,61 @@ export function showing(shown, filter = NO_FILTER) {
   return filter.state === "all" ? what : `${what}, ${STATE_FILTERS.find((s) => s.id === filter.state).label.toLowerCase()}`;
 }
 
-// Places whose name matches a query, best first: the name starts with it,
-// then a word in it does, then it appears anywhere. Accents and case are
-// ignored. Fewer than two letters match nothing.
-export function searchPlaces(places, query, limit = 8) {
-  const q = normalizeName(query);
+// What a word means in kinds, where no name, kind or line says it.
+const WORDS = { pub: ["pub", "bar", "biergarten"], coffee: ["cafe", "coffee_shop"], view: ["viewpoint"], beer: ["pub", "brewery", "biergarten"], wine: ["winery"], market: ["market"],
+  theatre: ["theatre"], theater: ["theatre"], church: ["worship"], temple: ["worship"], shrine: ["worship"] };
+// The map says only "place of worship": in Asia that is a temple, elsewhere a church.
+const ASIA = 60, fits = (word, place) => (word === "church" ? !(place.lng > ASIA) : word === "temple" || word === "shrine" ? place.lng > ASIA : true);
+// One of a thing: "bars", "churches", "bakeries".
+const single = (word) => (word.length < 4 || /ss$/.test(word) ? word : word.replace(/ies$/, "y").replace(/(ch|sh|x|ss)es$/, "$1").replace(/s$/, ""));
+const wordsOf = (text) => normalizeName(text).split(" ").filter(Boolean);
+// normalizeName closes an apostrophe up ("d'Orsay" is "dorsay"); people type
+// the word after it, so a name is known by both.
+const opened = (text) => { const apart = text.replace(/['’`](?=\p{L}{3})/gu, " "); return apart === text ? [text] : [text, apart]; };
+// What a place can be found by, worked out once: its names, then the words of
+// its name, its kind, its part of town and its line.
+const known = new WeakMap();
+function textOf(place) {
+  if (!known.has(place)) {
+    const kind = normalizeKind(place.category), group = kindGroup(place.category);
+    known.set(place, { kind, names: [place.name, place.alias].filter(Boolean).flatMap(opened).map(normalizeName), parts: [
+      wordsOf(opened(`${place.name} ${place.alias || ""}`).join(" ")), wordsOf(`${kindLabel(place.category)} ${KIND_FILTERS.find((k) => k.id === group)?.label || ""}`),
+      wordsOf(`${place.neighborhood === ELSEWHERE ? "" : place.neighborhood || ""} ${place.district || ""}`), wordsOf(opened(place.line || "").join(" "))] });
+  }
+  return known.get(place);
+}
+const BY = ["name", "kind", "area", "line"], MIDDLE = 7;
+
+// Places that match a query, best first: [{place, by}], by being what gave it
+// away ("name", "kind", "area", "line", or "middle" for the middle of a name).
+// The name starts with it, a word in the name does, then its kind, its part of
+// town, the line about it, what the word means. Last come names with it inside
+// a word: Frauenkirche for "kirche", and Sacramento for "ramen", as no rule
+// tells the two apart in every language. Accents, case and plurals are ignored.
+// Fewer than two letters match nothing, two only names.
+//   listed: Set of ids on the list, which go first among equals
+export function findPlaces(places, query, { limit = 8, listed = new Set() } = {}) {
+  const q = normalizeName(query), words = q.split(" ");
   if (q.length < 2) return [];
+  const starts = (word, typed) => word.startsWith(typed) || single(word) === single(typed);
+  // In a sentence a short word has to be the whole word: "bar", not "baroque".
+  const says = (word, typed) => (typed.length > 3 ? starts(word, typed) : single(word) === single(typed));
+  const word = single(q), meant = Object.hasOwn(WORDS, word) ? WORDS[word] : [];
   const hits = [];
   for (const place of places) {
-    const name = normalizeName(place.name);
-    const at = name.indexOf(q);
-    if (at < 0) continue;
-    const score = at === 0 ? 0 : name[at - 1] === " " ? 1 : 2;
-    hits.push([score, name.length, place]);
+    const { kind, names, parts } = textOf(place);
+    const at = names.map((name) => (name.startsWith(q) ? 0 : name.includes(` ${q}`) ? 1 : name.includes(q) ? MIDDLE : 9));
+    let score = Math.min(...at), by = "name";
+    if (score > 1 && q.length > 2) {
+      // Every word typed has to be found, the last of them furthest down.
+      const depth = Math.max(...words.map((word) => { const n = parts.findIndex((part, i) => part.some((w) => (i === 3 ? says : starts)(w, word))); return n < 0 ? 9 : n; }));
+      if (depth < 4) { score = 2 + depth; by = BY[depth]; }
+      else if (meant.includes(kind) && fits(word, place)) { score = 6; by = "kind"; }
+    }
+    if (score < 9) hits.push({ place, by, score, order: [listed.has(place.id) ? 0 : 1, score > 1 && !place.mapPhoto ? 1 : 0, score > 1 && !place.website ? 1 : 0, names[0].length] });
   }
-  return hits.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2].name.localeCompare(b[2].name)).slice(0, limit).map((hit) => hit[2]);
+  const order = (a, b) => a.score - b.score || a.order.reduce((d, n, i) => d || n - b.order[i], 0) || a.place.name.localeCompare(b.place.name);
+  hits.sort(order);
+  return hits.slice(0, limit).map(({ place, by, score }) => ({ place, by: score === MIDDLE ? "middle" : by }));
 }
+export const searchPlaces = (places, query, limit = 8, listed) => findPlaces(places, query, { limit, listed }).map((hit) => hit.place);

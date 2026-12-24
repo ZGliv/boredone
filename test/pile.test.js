@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {makeSave, attachPlace} from '../src/saves.js';
-import {readInput, cleanLink, sourceName, fromLine, ageWords, clockText, groupPile, reasonText, saveTitle, savedText, candidateQueue, namedQueue, captionDates, searchPlaces, requestResolve, tonightDate, kmFrom} from '../src/pile/pile.js';
+import {readInput, cleanLink, sourceName, fromLine, ageWords, clockText, groupByCity, groupPile, reasonText, saveTitle, savedText, candidateQueue, namedQueue, captionDates, searchPlaces, requestResolve, tonightDate, kmFrom} from '../src/pile/pile.js';
 
 const now = new Date('2026-11-12T23:00:00.000Z'); // Thursday evening in Pittsburgh
 const at = iso => new Date(iso);
@@ -143,4 +143,12 @@ test('a typed name is matched without the resolver; a link, a caption or an unkn
   assert.deepEqual(namedQueue({text: 'you have to see Randyland before it closes'}, places), []);
   assert.deepEqual(namedQueue({text: 'Nowhere Diner'}, places), []);
   assert.deepEqual(namedQueue({}, places), []);
+});
+
+test('saves go by city: the open one first and in its order, then the newest, the unknown last', () => {
+  const save = (id, town, savedAt) => ({id, town, status: 'saved', place: {id}, source: {savedAt}});
+  const list = [save('a', 'pgh', '2026-10-01'), save('b', 'lis', '2026-10-05'), save('c', 'tyo', '2026-10-09'), save('d', '', '2026-11-01'), save('e', 'lis', '2026-10-12'), save('f', 'pgh', '2026-10-20')];
+  const groups = groupByCity(list, (s) => s.town ? {key: s.town, name: s.town.toUpperCase()} : null, 'pgh');
+  assert.deepEqual(groups.map((g) => [g.name, g.saves.map((s) => s.id)]), [['PGH', ['a', 'f']], ['LIS', ['e', 'b']], ['TYO', ['c']], ['Somewhere else', ['d']]]);
+  assert.deepEqual(groupByCity([], () => null, 'pgh'), []);
 });

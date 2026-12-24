@@ -99,9 +99,10 @@ export default function ListPage() {
         {more && <Button kind="plain" className="wide list-more" onClick={seeAll}>See all {count(album.places.length)} places<Icon name="forward" size={18} /></Button>}
         <p className="note">
           {album.source === "wikipedia" ? <>Picked from Wikipedia articles about {album.name}, by their volunteer writers, shortened, under {LICENCE}. It knows the sights better than the food, so add the places you eat under Saved.</>
+            : album.source === "wikidata" ? <>Sights from <a href="https://www.wikidata.org" target="_blank" rel="noreferrer">Wikidata</a>, most widely known first. For food, look under Everything.</>
             : album.status === "ready" ? <>Picked from the <a href={places[0].sourceUrl} target="_blank" rel="noreferrer">Wikivoyage guide to {album.name}</a> by its volunteer writers, shortened, under {LICENCE}. Places close and move, so check before a long trip.</>
             : album.standIn ? <>These are nearby places on the map. Check details before going.</>
-            : <>Nobody has written a guide to {album.name} yet, so this is a shorter list made from nearby places on the map. Check details before going.</>} Each photo's credit is on its place's page.
+            : <>There is no written list for {album.name} here yet, so these come from the map. Check details before going.</>} Each photo's credit is on its place's page.
         </p>
       </>}
       <MapCredit className="note" />

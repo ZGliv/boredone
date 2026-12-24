@@ -29,3 +29,5 @@
 .every .group-title { align-items: center; }
 .every .spot { padding: 10px 0; gap: 14px; }
 .every .spot-name { font-size: 16px; font-weight: 700; }
+.page-list .every .note { margin-top: 12px; }
+.every .empty { margin-top: 20px; }

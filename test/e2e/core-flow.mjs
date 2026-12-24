@@ -21,7 +21,8 @@
 // visit, then the visit -> a backup, Delete everything and adding it back keep the
 // ranking -> Cologne is found and opens -> three of its places ticked off at
 // once are visits from some time ago, two of them to put in order -> a visit
-// begun far down the list ends there again.
+// begun far down the list ends there again -> a place saved in Pittsburgh is
+// under that city on Saved and opens it again.
 import { spawn, execSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -207,8 +208,21 @@ async function steps(browser, [width, height], out, full) {
     check(kept === before, `after a reload the ranking was ${kept}, not ${before}`);
     await record("you after the backup");
 
-    // Cologne, by its English name, first and with its list.
+    // One to keep in Pittsburgh, for when another city is open.
+    await go("list");
+    await card("Fort Pitt Block House").click();
+    await page.locator(".place .actions").getByRole("button", { name: "Save", exact: true }).click();
+    await page.locator(".place .actions").getByRole("button", { name: "Saved", exact: true }).waitFor();
+
+    // A slip in a city's name gets a suggestion.
     await go("map");
+    await page.locator(".home-city").click();
+    await page.locator(".city-field").fill("Bozemen");
+    await page.locator(".city-none", { hasText: "Did you mean Bozeman?" }).waitFor();
+    await page.goBack();
+    await closed(".city-panel");
+
+    // Cologne, by its English name, first and with its list.
     await page.locator(".home-city").click();
     await page.locator(".city-field").fill("Cologne");
     const first = page.locator(".city-panel section", { hasText: "Cities" }).locator("button").first();
@@ -264,6 +278,16 @@ async function steps(browser, [width, height], out, full) {
     check(Math.abs((await down()) - there) < 3, `the list was at ${there}, is at ${await down()}`);
     check(/been/i.test(await row.innerText()), "the row does not show the visit");
     await record("back where it began");
+
+    // The one saved in Pittsburgh stands under it, and leads back there.
+    await inside("Saved");
+    await page.locator(".page-pile .group-title", { hasText: /^Pittsburgh$/ }).waitFor();
+    await record("saved in another city");
+    await page.locator(".pile-row button", { hasText: "Fort Pitt Block House" }).click();
+    await page.locator(".place-more button", { hasText: "Show on map" }).filter({ hasText: "Pittsburgh" }).click();
+    await page.locator(".place.is-peek, .place", { hasText: "Fort Pitt Block House" }).waitFor();
+    await page.locator(".home-city", { hasText: "Pittsburgh" }).waitFor();
+    await record("back on the Pittsburgh map");
 
     out.push(`page errors: ${errors.length ? errors.join(" | ") : "none"}`, "");
     check(!errors.length, `page errors: ${errors.join(" | ")}`);
@@ -322,6 +346,9 @@ async function steps(browser, [width, height], out, full) {
   await page.locator(".every .spot").last().scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
   check(await page.locator(".every .spot").count() > 40, "no more rows at the end of the list");
+  // By what a place is, not only by its name.
+  await page.locator(".every .city-field").fill("viewpoints");
+  await page.locator(".every .spot-facts", { hasText: "Viewpoint" }).first().waitFor();
   await page.locator(".every .city-field").fill("mattress");
   await page.locator(".every .spot", { hasText: "Mattress Factory" }).waitFor();
   await record("everything, searched");

@@ -12,6 +12,7 @@ import { RANK_GROUPS, standings } from "../album/ranks.js";
 import { useOpenTown, useTowns } from "../album/useTowns.js";
 import { VERDICTS } from "../done/boardView";
 import PlaceThumb from "../place/PlaceThumb";
+import { useLooks } from "../place/looks.js";
 import { SortRow } from "../rank/SortRanking";
 import { Button, Icon, PageHead, Row } from "../ui";
 import "./YouPage.css";
@@ -26,6 +27,7 @@ export default function YouPage() {
   const townOf = useMemo(() => new Map(towns.flatMap((t) => t.visitIds.map((id) => [id, t.name]))), [towns]);
   const { groups } = useMemo(() => standings(ranks, outings), [ranks, outings]), ranked = RANK_GROUPS.filter(({ id }) => groups[id].length);
   const [whole, setWhole] = useState({});
+  const lookOf = useLooks(done);
   const here = (outing) => placeForOuting(outing, places, placeById);
   // Two visits to one place count once, also when one was typed by its name.
   const placesBeen = useMemo(() => new Set(done.map((o) => here(o)?.id || `${o.place.name.trim().toLowerCase()}|${townOf.get(o.id)}`)).size, [done, places, placeById, townOf]);
@@ -44,7 +46,7 @@ export default function YouPage() {
         <ul className="rows">
           {been.map((town) => {
             const last = done.find((o) => town.visitIds.includes(o.id)), [, had, all] = town.count.match(/^(\d+) of (\d+)$/) || [];
-            const place = town.places.find((p) => p.id === last?.place.id || p.name === last?.place.name) || (last && here(last)) || last?.place || town.places[0];
+            const place = town.places.find((p) => p.id === last?.place.id || p.name === last?.place.name) || (last && (here(last) || lookOf(last))) || town.places[0];
             return (
               <li key={town.id}>
                 <Row lead={<PlaceThumb place={place} own={last?.photos[0]} />} title={town.name} detail={town.count} trail={<Icon name="forward" size={18} />} onClick={() => openTown(town)}>
@@ -72,7 +74,7 @@ export default function YouPage() {
                   <ol className="rows">
                     {said.map(({ outing, rank }) => {
                       const place = here(outing);
-                      return <li key={outing.id}><PlaceLine number={rank || " "} own={outing.photos[0]} place={{ ...(place || drawn.get(outing.place.id) || outing.place), name: outing.place.name }}
+                      return <li key={outing.id}><PlaceLine number={rank || " "} own={outing.photos[0]} place={{ ...(place || drawn.get(outing.place.id) || lookOf(outing)), name: outing.place.name }}
                         fact={[kindLabel(outing.place.category), townOf.get(outing.id)].filter(Boolean).join(" · ")}
                         onClick={() => (place ? openPlace(place) : navigate(targetHash("journal", outing.id)))} /></li>;
                     })}

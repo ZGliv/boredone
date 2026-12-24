@@ -177,7 +177,7 @@ function write() {
     };
     const head = { id, name, region: spot?.[3] || city.in[0] || "", country: spot?.[4] || "", lat: Number(city.lat.toFixed(4)), lng: Number(city.lng.toFixed(4)) };
     writeFileSync(join(out, `${id}.json`), JSON.stringify({ ...head, ...(city.source ? { source: city.source } : { guide: p.title }), places: album.map(stamp), spares: spares.map(stamp) }));
-    index.push([id, name, head.region, head.country, head.lat, head.lng, album.length, spot?.[0] || ""]);
+    index.push([id, name, head.region, head.country, head.lat, head.lng, album.length, spot?.[0] || "", ...(spot && distanceM(city, { lat: spot[5], lng: spot[6] }) > 8000 ? [1] : [])]);
   }
   writeFileSync(join(out, "index.json"), JSON.stringify(index));
   console.log(`${index.length} albums, ${small} too small, ${index.reduce((n, r) => n + r[6], 0)} stamps`);

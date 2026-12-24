@@ -98,7 +98,7 @@ export default function SettingsPage() {
         <h2 className="group-title">Sources</h2>
         <ul className="settings-sources note">
           {(city.licences || []).map((text) => <License key={text} text={text} />)}
-          <li>Notes and city lists: Wikivoyage and Wikipedia contributors, shortened, CC BY-SA 4.0</li>
+          <li>Notes and city lists: Wikivoyage and Wikipedia contributors, shortened, CC BY-SA 4.0. Some sights: Wikidata</li>
           <li>Photos: Wikimedia Commons contributors, credited on each place’s page</li>
           <li>Map: OpenFreeMap, OpenMapTiles, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors</li>
           <li>Boredone {version}{city.builtAt ? `, ${city.name} places from ${longDate(city.builtAt.slice(0, 10))}` : ""}</li>

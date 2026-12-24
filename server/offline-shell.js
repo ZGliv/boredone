@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 
 const photos = JSON.parse(readFileSync(new URL('../src/data/photo-previews.json',import.meta.url)));
-// Install the usable app first. Full-size public guide photos warm separately;
-// no API responses or private journal data enter these caches.
+// Install the usable app first. The full-size public guide photos are on no
+// screen now: those already kept still open, and only a page of an older
+// version still asks for the rest. No API responses or private journal data
+// enter these caches.
 export function offlineShellPlugin() {
   return {
     name: "boredone-offline-shell", apply: "build",

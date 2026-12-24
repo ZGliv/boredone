@@ -249,7 +249,10 @@ export default function WorldMap({ places, states, front = null, loading = false
     instance.on("wheel",byHand);
     instance.on("moveend",reportViewport);
     instance.on("moveend",()=>askPhotos());
-    instance.on("load", () => {
+    // Once the style is in: "load" waits for every tile in view, and the places
+    // need none of them. It comes again if the map has to start over.
+    instance.on("style.load", () => {
+      if (instance.getSource("places")) return;
       reportViewport();
       instance.addSource("places", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "id" });
       // Every place as a quiet dot; a badge, where one fits, sits on top.

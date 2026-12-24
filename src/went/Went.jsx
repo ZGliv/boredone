@@ -8,6 +8,7 @@ import { useApp } from "../app/AppContext";
 import Panel from "../app/Panel";
 import { openingSpot, overruled, placeAt, RANK_GROUPS, rankGroup, rankRows, spotOf, tierOf, verdictAt } from "../album/ranks.js";
 import { placeForOuting } from "../city/cityPlaces";
+import { lookOf } from "../place/looks.js";
 import { VERDICTS } from "../done/boardView";
 import { isLongAgo, LONG_AGO, MAX_PHOTOS, SOME_TIME, localDate } from "../model";
 import PlaceThumb from "../place/PlaceThumb";
@@ -36,7 +37,7 @@ function Visit({ people = [], ranks, onRanks, preserveDate = false, ...props }) 
   useBackStep(() => { if (busy) return false; dismiss(); });
   const { place, rating } = draft, typed = place.source === "You", editing = outings.some((o) => o.id === outing.id && o.status === "visited");
   // The city's copy of a place knows its photo; a visit's own may not.
-  const listed = (o) => placeForOuting(o, places, placeById) || o.place;
+  const listed = (o) => placeForOuting(o, places, placeById) || lookOf(o);
   const groupName = RANK_GROUPS.find((g) => g.id === rankGroup(place)).name, rows = useMemo(() => rankRows(ranks, outings, draft), [ranks, outings, place, rating]);
 
   // Where a verdict puts it until you say (spot null): back where the place was,

@@ -54,6 +54,8 @@ test('downloaded cities preserve stable board identity and use one bounded area 
   assert.equal(board.cityId, city.id);
   assert.equal(board.total, 1);
   assert.equal(places[0].id, place.id);
+  const dock = { ...place, id: 'ofm-dock', name: 'Estação 12', category: 'bicycle_rental' };
+  assert.deepEqual((await downloadCity(city, { fetcher: async () => Response.json({ places: [place, dock], center: city.center, fetchedAt: guide.builtAt, datasetVersion: '20261101' }) })).places.map(p => p.id), [place.id], 'docks take no room');
   await assert.rejects(downloadCity(city, { fetcher: async () => Response.json({ error: 'Provider unavailable' }, { status: 503 }) }), /Provider unavailable/);
 });
 

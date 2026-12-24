@@ -27,3 +27,11 @@ export function isBikeShareStation(place) {
  const name=String(place.name||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
  return /\b(?:estacao|station|docking station|dock)\s*[-#:]?\s*\d+\b/.test(name) || /\b(?:bike share|bikeshare|bicycle sharing)\b/.test(name);
 }
+// The bicycle rentals worth a place in a city: a shop with its own website. The
+// rest are docks, hundreds of them in some cities, named after a street corner
+// or the company, so a name on three of them is a company's too.
+export function withoutDocks(places) {
+ const isRental=place=>normalizeKind(place?.category)==='bicycle_rental', nameOf=place=>String(place.name||'').trim().toLowerCase(), doors=new Map();
+ for(const place of places)if(isRental(place))doors.set(nameOf(place),(doors.get(nameOf(place))||0)+1);
+ return doors.size ? places.filter(place=>!isRental(place)||(place.website&&!isBikeShareStation(place)&&doors.get(nameOf(place))<3)) : places;
+}

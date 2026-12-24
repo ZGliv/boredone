@@ -127,33 +127,49 @@ const PLAIN = new Set("bar cafe coffee restaurant grocery shop store park garden
 const tellingName = (name) => name.trim().length > 2 && !/\[\d+\]|^unknown|\b(station|estaci[oó]n|enterprises?|ltd|suppl(y|ies)|instruments?)\b|'s home$/i.test(name)
   && !PLAIN.has(name.trim().toLowerCase()) && !(/[a-z]/.test(name) && name === name.toLowerCase());
 
-// No written guide for this town: 20 places from the nearby map guide, spread
-// over kinds, the ones with a website or a photo first (a sign someone looks
-// after them, and names that say nothing left out). Anywhere else you have been
-// takes a slot from the end, so a visit always counts and the other numbers
-// stay put.
+// No written list for this town: up to 20 places from the nearby map guide,
+// spread over kinds, the ones with a website or a photo first (a sign someone
+// looks after them, and names that say nothing left out). A short list beats a
+// padded one: past the first 8 only those go in, with one bookshop at most, and
+// places to eat and drink stay under 60 percent where there is anything else (or
+// make it up to 5). Anywhere else you have been takes a slot from the end, so a
+// visit always counts and the other numbers stay put.
+const SURE = 8, LEAST = 5;
 export function nearbyAlbumPlaces(places, center, doneIds = new Set(), size = 20) {
   const cared = (p) => (p.website ? 0 : 1) + (p.mapPhoto || p.remotePhoto ? 0 : 1);
   const groups = new Map(), names = new Set();
   for (const place of places) {
     const group = venueGroup(place.category);
-    if (!group || !place.name) continue;
+    if (!group || !place.name || normalizeKind(place.category) === "bicycle_rental") continue;
     const name = normalizeName(place.name);
     if (names.has(name) || !tellingName(place.name)) continue;
     names.add(name);
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group).push(place);
   }
-  for (const list of groups.values()) list.sort((a, b) => cared(a) - cared(b) || km(center, a) - km(center, b) || a.id.localeCompare(b.id));
-  const queues = ["culture", "food", "outdoors", "coffee", "play", "drinks"].map((g) => [...(groups.get(g) || [])]), picked = [];
-  while (picked.length < size && queues.some((q) => q.length)) for (const queue of queues) if (queue.length && picked.length < size) picked.push(queue.shift());
+  // Cinemas, then bookshops, once the museums, galleries and theaters have had their turn.
+  const late = (p) => ["cinema", "books"].indexOf(normalizeKind(p.category));
+  for (const list of groups.values()) list.sort((a, b) => late(a) - late(b) || cared(a) - cared(b) || km(center, a) - km(center, b) || a.id.localeCompare(b.id));
+  const eats = new Set(["food", "coffee", "drinks"]), onlyEats = [...groups.keys()].every((group) => eats.has(group));
+  const queues = ["culture", "food", "outdoors", "coffee", "play", "drinks"].map((g) => [g, [...(groups.get(g) || [])]]), picked = [];
+  let ate = 0, shelves = 0;
+  const take = (group, queue) => {
+    if (group === "culture" && shelves) while (normalizeKind(queue[0]?.category) === "books") queue.shift();
+    const place = queue[0], others = picked.length - ate;
+    if (!place || picked.length >= size || (picked.length >= SURE && cared(place) > 1)) return false;
+    if (eats.has(group)) { if (!onlyEats && ate + 1 > Math.max(others * 1.5, LEAST - others)) return false; ate++; }
+    if (normalizeKind(place.category) === "books") shelves++;
+    return !!picked.push(queue.shift());
+  };
+  while (queues.map(([group, queue]) => take(group, queue)).some(Boolean));
   const ids = new Set(picked.map((p) => p.id));
   let slot = picked.length - 1;
   for (const place of places) {
     if (!doneIds.has(place.id) || ids.has(place.id)) continue;
     while (slot >= 0 && doneIds.has(picked[slot].id)) slot--;
-    if (slot < 0) break;
-    picked[slot--] = place;
+    if (slot >= 0) picked[slot--] = place;
+    else if (picked.length < size) picked.push(place);
+    else break;
   }
   return picked.map((place, i) => ({ ...place, set: setOf(normalizeKind(place.category)), line: "", weight: 5, number: i + 1 }));
 }

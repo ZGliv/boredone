@@ -9,12 +9,12 @@ import { useApp } from "../app/AppContext";
 import MapCredit from "../album/MapCredit";
 import PlaceThumb from "../place/PlaceThumb";
 import { Button, Choice, Icon, Row, SegmentedControl, Sheet } from "../ui";
-import { KIND_FILTERS, NO_FILTER, STATE_FILTERS, filterCounts, filterPlaces, searchPlaces, showing } from "../map/mapFilter.js";
+import { KIND_FILTERS, NO_FILTER, STATE_FILTERS, filterCounts, filterPlaces, findPlaces, showing } from "../map/mapFilter.js";
 import { awayText, usesMiles } from "../map/homeText.js";
 import { placeLine } from "./placeText.js";
 import { photoCredit } from "./placePhotos.js";
 import { validArticleUrl } from "./worldImagery.js";
-import { loadDirectory, loadTowns, availableTowns, findCities, cityFromList, nearbyCities, surpriseCities, cityLocationLabel, SMALL_TOWN_DOWNLOAD_MB } from "./worldCities.js";
+import { loadDirectory, loadTowns, availableTowns, closeCities, findCities, cityFromList, nearbyCities, surpriseCities, cityLocationLabel, SMALL_TOWN_DOWNLOAD_MB } from "./worldCities.js";
 import { albumPlaces, albumRowFor, stampVisits } from "../album/album.js";
 import { cityOfVisit } from "../album/cities.js";
 import { loadAlbum } from "../album/albumData.js";
@@ -57,8 +57,13 @@ export default function CityPanel({ onClose, scope, setScope, filter = NO_FILTER
   const current = cities.find((city) => city.id === cityId), miles = usesMiles(current, album.index);
   const searching = query.trim().length >= 2;
   const nearby = useMemo(() => (more === "around" ? nearbyCities([rows, towns], current?.center) : []), [more, rows, towns, current?.center]);
-  const results = useMemo(() => (searching && (rows || towns) ? findCities([rows, towns], album.index, query) : []), [rows, towns, album.index, query, searching]);
-  const found = useMemo(() => (searching ? searchPlaces(places, query, 6) : []), [places, query, searching]);
+  // The cities with a list are here already; the rest join them once loaded.
+  const results = useMemo(() => (searching ? findCities([rows, towns], album.index, query) : []), [rows, towns, album.index, query, searching]);
+  const listed = useMemo(() => new Set(album.stamps.map((place) => place.id)), [album.stamps]);
+  // "Erie" is a city; Lisbon's Boulangerie is not what was meant.
+  const found = useMemo(() => (searching ? findPlaces(places, query, { limit: 6, listed }).filter((hit) => !results.length || hit.by !== "middle").map((hit) => hit.place) : []), [places, query, searching, listed, results]);
+  const nothing = searching && (!!rows || !!error) && !results.length && !found.length;
+  const near = useMemo(() => (nothing ? closeCities([rows, towns], album.index, query) : []), [nothing, rows, towns, album.index, query]);
 
   // A city: how much of its list you have done, or how long the list is.
   const cityRow = (city, close, extra = "") => {
@@ -96,9 +101,10 @@ export default function CityPanel({ onClose, scope, setScope, filter = NO_FILTER
       {!results.length && inCity(close)}
       <section>
         <h3 className="group-title">Cities</h3>
-        {!rows && !error && <p className="city-none">Loading the cities</p>}
-        {rows && !results.length && <p className="city-none">{towns ? "No city by that name. Try another spelling, or a bigger town nearby." : "No city by that name. It may be one of the smaller towns."}</p>}
-        <ul className="rows">{results.map((city) => cityRow(city, close))}</ul>
+        {near.length > 0 && <p className="city-none">Did you mean {near.length === 1 ? `${near[0].name}?` : "one of these?"}</p>}
+        {(rows || error) && !results.length && !near.length && <p className="city-none">{!rows ? "No city by that name among the ones with a list." : towns ? "No city by that name. Try another spelling, or a bigger town nearby." : "No city by that name. It may be one of the smaller towns."}</p>}
+        <ul className="rows">{(results.length ? results : near).map((city) => cityRow(city, close))}</ul>
+        {!rows && !error && <p className="city-none" role="status">{results.length ? "Loading more cities" : "Loading the cities"}</p>}
         {rows && smaller}
       </section>
       {results.length > 0 && inCity(close)}

@@ -5,6 +5,7 @@ import { useApp } from "../app/AppContext";
 import Panel from "../app/Panel";
 import { openingSpot, placeAt, RANK_GROUPS, rankGroup, rankRows, standings, tierOf, unplaced } from "../album/ranks.js";
 import { placeForOuting } from "../city/cityPlaces";
+import { lookOf } from "../place/looks.js";
 import { verdictLabel } from "../done/boardView";
 import useScreen from "../place/useScreen";
 import { Button, IconButton, Row } from "../ui";
@@ -22,7 +23,7 @@ export default function SortRanking({ onRanks, onClose }) {
   const visit = left[0], rows = useMemo(() => (visit ? rankRows(ranks, among, visit) : []), [ranks, among, visit]);
   const tier = visit && tierOf(visit.rating), rivals = rows.filter((r) => r.tier === tier).map((r) => r.outing);
   const group = visit && RANK_GROUPS.find((g) => g.id === rankGroup(visit.place)).name;
-  const look = (o) => placeForOuting(o, places, placeById) || o.place;
+  const look = (o) => placeForOuting(o, places, placeById) || lookOf(o);
   const put = (at) => onRanks((now) => placeAt(now, among, visit, at));
   // One typed without a town can be the same as two that differ, which leaves
   // nothing to hold it against. After the last one there is nothing left to ask.

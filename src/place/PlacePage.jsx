@@ -20,11 +20,13 @@ import { planDay } from "../went/days.js";
 import Bar from "./PlaceBar";
 import PlacePhoto from "./PlacePhoto";
 import PlaceThumb from "./PlaceThumb";
+import { townOf, useLooks } from "./looks.js";
 import useAbout from "./about";
 import usePlace from "./usePlace";
 import useScreen from "./useScreen";
 import "./place.css";
 
+const NONE = [];
 const CC = "https://creativecommons.org/licenses/by-sa/4.0/";
 
 //   back: the page underneath, by name; none when it is the map
@@ -46,13 +48,19 @@ function Missing({ back, wanted, loading, onBack, onClose }) {
   );
 }
 
-function Place({ place, back, peek, onBack, onClose, onExpand, onPeekHeight, onPlace }) {
-  const { album, city, places, states, placeById, actions, canEdit, toast, navigate } = useApp(), screen = useScreen(peek ? onClose : onBack, { modal: false });
+function Place({ place: record, back, peek, onBack, onClose, onExpand, onPeekHeight, onPlace }) {
+  const { album, city, places, states, placeById, cities, setCityId, actions, canEdit, toast, navigate } = useApp(), screen = useScreen(peek ? onClose : onBack, { modal: false });
+  // One you saved or went to in another city: as it looks there, and the way to it.
+  const outside = useMemo(() => (placeById.has(record.id) ? NONE : [{ place: record }]), [record, placeById]), lookOf = useLooks(outside);
+  const place = useMemo(() => (outside.length ? lookOf(outside[0]) : record), [record, outside, lookOf]);
+  const town = outside.length > 0 && album.index ? townOf(outside[0], { index: album.index, cities }) : null, elsewhere = town && town.key !== album.id ? town : null;
+  // The map waits for the city's places before it looks for this one.
+  const showThere = () => { setCityId(elsewhere.city); navigate(targetHash("map", place.at || place.id)); };
   const { here } = useHere(), pile = usePileFlow(here), mine = usePlace(place), { visit, been, plan, save, state } = mine;
   const about = useAbout(place), miles = usesMiles(city, album.index);
   const next = useMemo(() => nearbyPlaces(place, places, { listed: new Set(album.stamps.map((s) => s.id)) }), [place, places, album.stamps]);
   const away = here ? distance(here, place) : null, near = placeLine(place), kind = kindLabel(place.category);
-  const facts = [kind, near !== kind && near.replace(kind, "").trim(), away != null && away < 100 && `${awayText(away, miles)} away`].filter(Boolean).join(" · ");
+  const facts = [kind, near !== kind && near.replace(kind, "").trim(), elsewhere?.name, away != null && away < 100 && `${awayText(away, miles)} away`].filter(Boolean).join(" · ");
   const articleUrl = about?.url || validArticleUrl(place.remotePhoto?.articleUrl), view = mine.photo || place.mapPhoto?.card || "", [lost, setLost] = useState(""), pictured = !!view && lost !== view;
   const written = place.source === "Wikipedia" || place.source === "Wikivoyage" ? place.source : "", street = streetOf(place.address);
   const planned = plan && (plan.planDate === tonightDate() ? "On tonight's plan" : `Planned: ${planDay(plan.planDate, tonightDate())}`);
@@ -113,11 +121,12 @@ function Place({ place, back, peek, onBack, onClose, onExpand, onPeekHeight, onP
           {visit && !mine.photo && <button type="button" disabled={!canEdit} onClick={() => actions.edit(visit)}><span>Add your photo</span><Icon name="camera" size={18} /></button>}
           {visit && <button type="button" disabled={!canEdit} onClick={() => actions.saveVisit(place)}><span>I went again</span><Icon name="plus" size={18} /></button>}
           {back && placeById.has(place.id) ? <button type="button" onClick={() => navigate(targetHash("map", place.id))}><span>Show on map</span>{street && <small>{street}</small>}<Icon name="map" size={18} /></button>
+            : elsewhere?.city ? <button type="button" onClick={showThere}><span>Show on map</span><small>{elsewhere.name}</small><Icon name="map" size={18} /></button>
             : street && <div><span>Address</span><small>{street}</small></div>}
           {place.website && <a href={place.website} target="_blank" rel="noreferrer"><span>Website</span><Icon name="out" size={18} /></a>}
           {!visit && album.status === "ready" && album.stamps.some((s) => s.id === place.id) && <button type="button" onClick={swap}><span>Swap it for another place</span><Icon name="shuffle" size={18} /></button>}
         </div>
-        {written && place.sourceUrl && !(about && written === "Wikipedia") && <p className="note"><a href={place.sourceUrl} target="_blank" rel="noreferrer">Read on {written}</a>. {place.line ? "The line at the top is shortened from it" : "This list is picked from it"}, by its volunteer writers, under <a href={CC} target="_blank" rel="noreferrer">CC BY-SA 4.0</a>.</p>}
+        {written && place.sourceUrl && !(about && written === "Wikipedia") && <p className="note"><a href={place.sourceUrl} target="_blank" rel="noreferrer">Read on {written}</a>. {place.line ? "The line at the top is shortened from it" : "Most of this list is picked from it"}, by its volunteer writers, under <a href={CC} target="_blank" rel="noreferrer">CC BY-SA 4.0</a>.</p>}
         {articleUrl && !about && written !== "Wikipedia" && <p className="note"><a href={articleUrl} target="_blank" rel="noreferrer">Read on Wikipedia</a></p>}
         {place.source === "Wikidata" && <p className="note">Found through <a href={place.sourceUrl} target="_blank" rel="noreferrer">Wikidata</a>. Check it is open before going.</p>}
         {place.id.startsWith("ofm-") && <p className="note">Map listing; check current details before going.{place.sourceUrl && <> <a href={place.sourceUrl} target="_blank" rel="noreferrer">View source</a></>}</p>}

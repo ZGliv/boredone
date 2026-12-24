@@ -135,6 +135,21 @@ export function groupPile(saves = [], { today = localDate(), near = null, placeO
   return { soon, unplaced, placed, past, byDistance: !!origin };
 }
 
+// The placed saves by the city they are in: [{key, name, saves}]. The open city
+// (openKey) keeps their order and comes first, then the city of the newest save;
+// those whose city nobody knows come last. townOf(save): {key, name} or null.
+export function groupByCity(placed, townOf, openKey) {
+  const towns = new Map();
+  for (const save of placed) {
+    const { key, name } = townOf(save) || { key: "", name: "Somewhere else" };
+    if (!towns.has(key)) towns.set(key, { key, name, saves: [] });
+    towns.get(key).saves.push(save);
+  }
+  const newest = (a, b) => savedAt(b).localeCompare(savedAt(a)) || a.id.localeCompare(b.id), order = ({ key }) => (key === openKey ? 0 : key ? 1 : 2);
+  for (const town of towns.values()) if (town.key !== openKey) town.saves.sort(newest);
+  return [...towns.values()].sort((a, b) => order(a) - order(b) || newest(a.saves[0], b.saves[0]));
+}
+
 // Distance from the user, or null when either point is unknown.
 export function kmFrom(near, place) {
   return hasPoint(near) && hasPoint(place) ? distanceKm(near, place) : null;

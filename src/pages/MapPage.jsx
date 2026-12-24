@@ -28,7 +28,9 @@ import "./MapPage.css";
 
 // What a focused place keeps clear of (px): the controls along the top, and on
 // a wide screen the cards at the left.
-const PAD_TOP = 96, PAD_LEFT = 444;
+const PAD_TOP = 96, PAD_LEFT = 444, NONE = [];
+// Closer than this, "Search this area" is about what you see.
+const AREA_ZOOM = 12;
 
 export default function MapPage() {
   const app = useApp(), wide = useWide();
@@ -40,6 +42,8 @@ export default function MapPage() {
   const [follow, setFollow] = useState(0), [asked, setAsked] = useState(false), [warmTo, setWarmTo] = useState(null);
   const [tonightOn, setTonightOn] = useState(false), [openId, setOpenId] = useState(null), [panelHeight, setPanelHeight] = useState(0), [dockHeight, setDockHeight] = useState(90);
   // "list": this city's list, with the rest as dots. "all": every place alike.
+  // further: the city you came to search further out in, from its list.
+  const [further, setFurther] = useState("");
   const [scope, setScope] = useState("list"), stamps = album.stamps, onList = scope === "list" && stamps.length > 0;
   const [filter, setFilter] = useState(NO_FILTER);
   const { here, status: hereStatus, locate } = useHere();
@@ -56,13 +60,15 @@ export default function MapPage() {
   const [target, clearTarget] = useHashTarget("map");
   // "#map/<place id>" (from a list, or after a visit) lands on that place.
   useEffect(() => {
+    // "#map/all": everything the city has, to look further out from.
+    if (target === "all") { setSelected(null); setScope("all"); setFurther(cityId); clearTarget(); return; }
     if (!target || !placeById.size) return;
     const place = placeById.get(target);
-    // The guide may be here before the list the place is on.
-    if (!place && (album.status === "loading" || cityStatus === "loading")) return;
+    // The guide may be here before the list the place is on, or the sights beyond it.
+    if (!place && (album.status === "loading" || cityStatus === "loading" || !album.settled)) return;
     if (place) pickPlace(place);
     clearTarget();
-  }, [target, placeById, album.status, cityStatus]);
+  }, [target, placeById, album.status, album.settled, cityStatus]);
   // Open on the middle of the list, close enough to tell its pins apart. Set
   // once per list, so swapping a place never moves the map.
   const cityCenter = city.center || { lat: 40.4406, lng: -79.9959 };
@@ -88,6 +94,9 @@ export default function MapPage() {
   const pickIds = tonightOpen ? tonight.picks.map((p) => drawnFor(p)?.id).filter(Boolean) : null, pickKey = pickIds?.join();
 
   // The list stands out; everything else in the city is a dot until you are close.
+  // Until the list has come, or failed to, there is no saying which those are, so
+  // nothing is drawn and nothing is said about the rest.
+  const settled = album.status !== "loading";
   const front = useMemo(() => (pickIds ? new Set(pickIds) : onList ? new Set(stamps.map((s) => s.id)) : null), [pickKey, onList, stamps]);
   const shown = useMemo(() => (onList || tonightOpen ? places : filterPlaces(places, states, filter)), [onList, tonightOpen, places, states, filter]);
   // The next ones, best first; "Another" passes over the first for now.
@@ -195,7 +204,9 @@ export default function MapPage() {
   }
 
   const name = city.name || album.name, cityReady = cityStatus === "ready";
-  const areaButton = !onList && city.nearby && viewport && viewport.zoom >= 12 && (areaStatus === "loading" || !(city.areas || []).some((area) => distance(area.center, viewport) < 1));
+  const areaButton = settled && !onList && city.nearby && viewport && viewport.zoom >= AREA_ZOOM && (areaStatus === "loading" || !(city.areas || []).some((area) => distance(area.center, viewport) < 1));
+  // The button waits for a view it can search; coming here for it, you are told.
+  const areaNote = further === cityId && settled && !onList && city.nearby && viewport && !areaButton && areaStatus === "idle" ? `${viewport.zoom < AREA_ZOOM ? "Zoom in" : "Move the map"} to search another area.` : "";
   const findNote = !asked ? "" : hereStatus === "denied" ? "Location is blocked for this site." : hereStatus === "asking" ? "Finding you" : hereStatus === "error" ? "Couldn't find you. Try again." : here && !inCity ? `You are not in ${name}.` : "";
   function openCities() { setChoosing(true); setWarmTo(cities.filter((c) => c.id !== cityId && !c.nearby).map((c) => c.center)); }
 
@@ -214,7 +225,7 @@ export default function MapPage() {
   const total = ready && stamps.length ? `${album.visits.size} of ${stamps.length}` : "", listing = page === "list";
   return (
     <div className="home" style={{ "--foot": `${padBottom}px` }}>
-      <WorldMap places={shown} front={front} states={states} loading={cityStatus === "loading" && !shown.length} cityId={cityId} center={center} zoom={opening?.zoom} here={inCity} onViewport={setViewport} warmTo={warmTo} focus={focus} padTop={PAD_TOP} padBottom={padBottom} padLeft={wide ? PAD_LEFT : 0}
+      <WorldMap places={settled ? shown : NONE} front={front} states={states} loading={!settled || (cityStatus === "loading" && !shown.length)} cityId={cityId} center={center} zoom={further === cityId ? Math.max(opening?.zoom || 0, AREA_ZOOM + 0.5) : opening?.zoom} here={inCity} onViewport={setViewport} warmTo={warmTo} focus={focus} padTop={PAD_TOP} padBottom={padBottom} padLeft={wide ? PAD_LEFT : 0}
         selectedIds={pickIds || [page === "place" ? openPlaceRecord?.id : page === "map" ? selected?.id : null].filter(Boolean)} alone={!!pickIds}
         onSelect={pressMap} />
 
@@ -230,11 +241,12 @@ export default function MapPage() {
       </div>
       {page === "map" && !(wide && (tonightOpen || selected)) && <div className="home-notes">
         {areaButton && <button type="button" className="home-chip home-area" disabled={areaStatus === "loading" || !cityReady} onClick={() => searchArea({ lat: viewport.lat, lng: viewport.lng })}>{areaStatus === "loading" ? "Downloading" : "Search this area"}</button>}
+        {areaNote && <p role="status">{areaNote}</p>}
         {findNote && <p role="status">{findNote}</p>}
-        {!onList && <CityCoverage city={city} status={cityStatus} error={cityError} retry={retryCity} miles={miles} />}
+        {settled && !onList && <CityCoverage city={city} status={cityStatus} error={cityError} retry={retryCity} miles={miles} />}
         {city.nearby && areaMessage && <p role={areaStatus === "error" ? "alert" : "status"}>{areaMessage}</p>}
-        {!onList && city.nearby && photoStatus === "loading" && <p role="status">Finding photos</p>}
-        {!onList && city.nearby && (photoStatus === "unavailable" || photoStatus === "partial") && <p>Some photos didn't load.<button type="button" onClick={retryPhotos}>Try again</button></p>}
+        {settled && !onList && city.nearby && photoStatus === "loading" && <p role="status">Finding photos</p>}
+        {settled && !onList && city.nearby && (photoStatus === "unavailable" || photoStatus === "partial") && <p>Some photos didn't load.<button type="button" onClick={retryPhotos}>Try again</button></p>}
       </div>}
 
       {page === "map" && !tonightOpen && <div className="home-tools">

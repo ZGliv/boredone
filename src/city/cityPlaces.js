@@ -1,6 +1,6 @@
 // Places for one city, as every screen sees them. Pure: no React, no storage.
 //
-// One set everywhere: the city pack's places minus known closures, through
+// One set everywhere: the city pack's places minus known closures and bike docks, through
 // cityBoard's own filter, so the number on the Board is the number of dots on
 // the Map. The old hand-made Pittsburgh guide only adds notes and openly
 // licensed photos to pack places it pairs with by sameVenue, and the map photo
@@ -8,9 +8,10 @@
 // ever adds places of its own.
 import { boardFromPack, matchVisits, sameVenue } from "../cityBoard.js";
 import { isSuppressedVenue } from "../venueCorrections.js";
+import { withoutDocks } from "../venues.js";
 
 export function cityFromPack(pack, now = Date.now()) {
-  const open = (pack?.places || []).filter((place) => !isSuppressedVenue(place, now));
+  const open = withoutDocks((pack?.places || []).filter((place) => !isSuppressedVenue(place, now)));
   const board = boardFromPack({ ...pack, places: open });
   return { board, places: board.places };
 }

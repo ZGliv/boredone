@@ -16,13 +16,15 @@ import MemoryDetail from "../done/MemoryDetail";
 import { byMonth, longDay, monthName, shortDay, verdictLabel, visitFacts } from "../done/boardView";
 import PlacePhoto from "../place/PlacePhoto";
 import PlaceThumb from "../place/PlaceThumb";
+import { useLooks } from "../place/looks.js";
 import { Button, PageHead } from "../ui";
 import "./JournalPage.css";
 
 export default function JournalPage() {
   const { done, plans, drafts, actions, canEdit, ready, store, journal, places, placeById } = useApp();
   // The city's copy of a record's place carries its photo; the record's own does not.
-  const cityPlace = (outing) => placeForOuting(outing, places, placeById) || outing.place;
+  const looks = useLooks(done), planLooks = useLooks(plans);
+  const cityPlace = (outing) => placeForOuting(outing, places, placeById) || (outing.visitDate ? looks : planLooks)(outing);
   const [open, setOpen] = useState(null);
   // "#journal/<visit id>" (from the rankings) opens that visit.
   const [target, clearTarget] = useHashTarget("journal");
