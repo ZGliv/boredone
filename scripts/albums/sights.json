@@ -283,7 +283,7 @@
     ["Q1993619","worship","Assumption of Mary Church"],
     ["Q7589916","worship","St. Mark's Church, Vrba","Cerkev sv. Marka zima01.jpg"],
     ["Q19937895","landmark","Lake Završnica"],
-    ["Q50179542","museum","Museum of Apiculture, Radovljica","BeekeepingMuseumRadovljica (5).jpg"],
+    ["Q50179542","museum","Museum of Apiculture, Radovljica","BeekeepingMuseumRadovljica (1).jpg"],
     ["Q60357720","historic_house","Radovljica Mansion"]
   ]},
   {"id":"blois","name":"Blois","region":"Centre-Val de Loire","country":"FR","lat":47.59432,"lng":1.32912,"geonames":"3032213","places":[
@@ -1468,7 +1468,7 @@
     ["Q4011956","museum","Villa Durazzo"]
   ]},
   {"id":"portree","name":"Portree","region":"Scotland","country":"GB","lat":57.41306,"lng":-6.19361,"geonames":"2640006","places":[
-    ["Q2130456","viewpoint","Old Man of Storr"],
+    ["Q2130456","viewpoint","Old Man of Storr",{"photo":"The Old Man of Storr - geograph.org.uk - 88057.jpg","title":"Old Man of Storr","at":[57.50683,-6.17467]}],
     ["Q969065","landmark","Isle of Raasay"],
     ["Q1266330","landmark","Dunvegan Castle"],
     ["Q278","activity","Talisker distillery"],
