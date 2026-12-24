@@ -15,7 +15,7 @@ export default function useScreen(onLeave, { modal = true } = {}) {
     const self = screen.current;
     open.push(self);
     const key = (event) => {
-      if (open.at(-1) !== self || document.querySelector(".sheet")) return;
+      if (open.at(-1) !== self || document.querySelector(".sheet-layer:not([inert])")) return;
       if (event.key === "Escape") leave.current();
       if (event.key !== "Tab" || !modal) return;
       const items = [...self.querySelectorAll(FOCUSABLE)].filter((el) => el.tabIndex >= 0 && el.getClientRects().length), first = items[0], last = items.at(-1), at = document.activeElement;

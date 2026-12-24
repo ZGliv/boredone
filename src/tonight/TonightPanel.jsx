@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { directions } from "../app/routes";
 import { sheetDragAction } from "../sheetGesture.js";
 import { Button, Choice, Icon, IconButton } from "../ui";
+import useSlide, { hold } from "../ui/slide.js";
 import useBackStep from "../ui/useBackStep.js";
 import { kindLabel } from "../city/placeText.js";
 import { shortDay } from "../done/boardView";
@@ -31,7 +32,7 @@ function Went({ place, disabled }) {
 
 export default function TonightPanel({ tonight, openId, setOpenId, placeOf, planOf, canEdit, states, pendingPick, miles, onSave, onGo, onRefuse, onDone, onHeight, onClose }) {
   const root = useRef(null), body = useRef(null), drag = useRef(null);
-  const [offset, setOffset] = useState(0), [choosing, setChoosing] = useState(false);
+  const [offset, setOffset, letGo] = useSlide(root, { low: true }), [choosing, setChoosing] = useState(false);
   const { picks } = tonight, today = sessionDate(tonight.now), busy = !canEdit || !!pendingPick;
   useBackStep(onClose);
   // Focus is handed over, and back to the button that opened it.
@@ -53,15 +54,18 @@ export default function TonightPanel({ tonight, openId, setOpenId, placeOf, plan
   function down(event) {
     // A card down the side of a wide screen has nowhere to swipe to.
     if (matchMedia("(min-width: 900px)").matches || event.button > 0 || event.target.closest("button")) return;
-    drag.current = { x: event.clientX, y: event.clientY, t: performance.now() };
+    drag.current = { x: event.clientX, y: event.clientY, t: performance.now(), from: hold(root.current) };
+    setOffset(drag.current.from);
     event.currentTarget.setPointerCapture(event.pointerId);
   }
-  function move(event) { if (drag.current) setOffset(Math.max(0, event.clientY - drag.current.y)); }
+  function move(event) { if (drag.current) setOffset(Math.max(0, drag.current.from + event.clientY - drag.current.y)); }
   function up(event) {
     if (!drag.current) return;
     const { x, y, t } = drag.current;
-    drag.current = null; setOffset(0);
-    if (sheetDragAction({ dx: event.clientX - x, dy: event.clientY - y, elapsed: performance.now() - t }) === "dismiss") onClose();
+    drag.current = null;
+    const down = event.clientY - y, elapsed = performance.now() - t;
+    if (event.type === "pointerup" && sheetDragAction({ dx: event.clientX - x, dy: down, elapsed }) === "dismiss") letGo(down / Math.max(1, elapsed), onClose);
+    else setOffset(0);
   }
 
   const { family, company, energy } = tonight;
@@ -70,7 +74,7 @@ export default function TonightPanel({ tonight, openId, setOpenId, placeOf, plan
 
   return (
     <section ref={root} tabIndex={-1} className="tn" style={offset ? { transform: `translateY(${offset}px)`, transition: "none" } : undefined} aria-label="Tonight">
-      <span className="dock-handle" aria-hidden="true" />
+      <div className="panel-grab is-mark" aria-hidden="true" />
       <header className="tn-head" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <h2>Tonight</h2>
         <IconButton icon="close" label="Close" onClick={onClose} />

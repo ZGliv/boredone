@@ -2,6 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "reac
 import { createPortal } from "react-dom";
 import { sheetDragAction } from "../sheetGesture.js";
 import IconButton from "./IconButton.jsx";
+import useSlide, { hold } from "./slide.js";
 import useBackStep from "./useBackStep.js";
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -21,9 +22,11 @@ export default function Sheet({ title, label, onClose, canDismiss = true, plain 
   const sheet = useRef(null), drag = useRef(null);
   // Read during the first render, before any child takes focus.
   const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
-  const [offset, setOffset] = useState(0), [leaving, setLeaving] = useState(false);
+  const [offset, setOffset, letGo] = useSlide(sheet, { group: "sheet", low: true });
   const titleId = useId();
-  const close = () => { if (!canDismiss) return false; setLeaving(true); };
+  const latest = useRef(onClose);
+  latest.current = onClose;
+  const close = () => { if (!canDismiss) return false; latest.current(); };
   useBackStep(close);
 
   useLayoutEffect(() => {
@@ -51,39 +54,35 @@ export default function Sheet({ title, label, onClose, canDismiss = true, plain 
       open.splice(open.indexOf(self), 1);
     };
   }, [canDismiss]);
-  useEffect(() => {
-    if (!leaving) return;
-    const done = setTimeout(onClose, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200);
-    return () => clearTimeout(done);
-  }, [leaving]);
-
   useEffect(() => { if (!canDismiss) { drag.current = null; setOffset(0); } }, [canDismiss]);
 
   function down(event) {
     // A sheet down the side of a wide screen has nowhere to swipe to.
     if (!canDismiss || matchMedia("(min-width: 900px)").matches || event.button > 0 || event.target.closest("button,a,input,select,textarea")) return;
-    drag.current = { x: event.clientX, y: event.clientY, t: performance.now() };
+    drag.current = { x: event.clientX, y: event.clientY, t: performance.now(), from: hold(sheet.current) };
+    setOffset(drag.current.from);
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function move(event) {
     if (!canDismiss || !drag.current) return;
-    setOffset(Math.max(0, event.clientY - drag.current.y));
+    setOffset(Math.max(0, drag.current.from + event.clientY - drag.current.y));
   }
   function up(event) {
     if (!drag.current) return;
     const { x, y, t } = drag.current;
     drag.current = null;
-    const action = sheetDragAction({ dx: event.clientX - x, dy: event.clientY - y, elapsed: performance.now() - t });
-    if (canDismiss && action === "dismiss") close();
+    const down = event.clientY - y, elapsed = performance.now() - t;
+    if (canDismiss && event.type === "pointerup" && sheetDragAction({ dx: event.clientX - x, dy: down, elapsed }) === "dismiss") letGo(down / Math.max(1, elapsed), close);
     else setOffset(0);
   }
 
-  const style = !leaving && offset ? { transform: `translateY(${offset}px)`, transition: "none" } : undefined;
+  const style = offset ? { transform: `translateY(${offset}px)`, transition: "none" } : undefined;
   return createPortal(
-    <div className={`sheet-layer${leaving ? " sheet-leaving" : ""}`}>
+    <div className="sheet-layer">
       <div className="sheet-scrim" onClick={close} />
       <section ref={sheet} className={`sheet ${className}`} role="dialog" aria-modal="true"
         aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : label} tabIndex={-1} style={style}>
+        {canDismiss && <div className="panel-grab is-mark" aria-hidden="true" />}
         <header className="sheet-head" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           {title && <h2 id={titleId} className="sheet-title">{title}</h2>}
         </header>

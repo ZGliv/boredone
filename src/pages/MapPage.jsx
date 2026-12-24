@@ -136,7 +136,7 @@ export default function MapPage() {
   // Escape closes Tonight (anything over the map closes first).
   useEffect(() => {
     const key = (event) => {
-      if (event.key !== "Escape" || page !== "map" || document.querySelector(".sheet-layer, [role=dialog]")) return;
+      if (event.key !== "Escape" || page !== "map" || document.querySelector(".sheet-layer:not([inert]), [role=dialog]")) return;
       if (tonightOpen) closeTonight();
     };
     document.addEventListener("keydown", key);
