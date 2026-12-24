@@ -50,11 +50,12 @@ export function enrichPlaces(places, guide = [], photos = null) {
   return places.map((place) => (extra.has(place.id) ? { ...place, ...extra.get(place.id) } : place));
 }
 
-// The city place a journal record points at: same id, else sameVenue.
+// The city place a journal record points at: same id, else the one that has it
+// joined in (its also ids, album.js), else sameVenue.
 export function placeForOuting(outing, places, byId) {
   const place = outing?.place;
   if (!place) return null;
-  return byId.get(place.id) || sameVenue(place, places)?.place || null;
+  return byId.get(place.id) || places.find((p) => p.also?.includes(place.id)) || sameVenue(place, places)?.place || null;
 }
 
 // Map of place id -> "done" | "planned" | "saved" for this city's places.
