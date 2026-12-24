@@ -1,5 +1,6 @@
 import { localDate, makeOuting } from "../model";
 import { beganAsSave, planToSave } from "../saves";
+import { markBeen } from "../been/been.js";
 import { manualOuting } from "./outings";
 
 // Writing the journal: saves, plans and visits. Recreated each render so
@@ -12,6 +13,8 @@ import { manualOuting } from "./outings";
 //   visit(outing)      open the editor turning a plan or save into a visit
 //   edit(outing)       open the editor on an existing plan or visit
 //   manual(memory)     open the editor on a blank plan or visit
+//   been(rows, city)   write down every place ticked off, [{place, rating}], at
+//                      once; throws when it can't, with nothing changed
 //   saveOuting(...)    the editor's own save; not for screens
 
 // What goes, by name: "Delete the plan for Gooski's". For a save with no place
@@ -40,6 +43,12 @@ export default function useOutingActions({ journal, account, setEditor, toast, c
     if (outing.status !== "visited") toast("Planned");
     else if (existing?.status === "visited") toast("Saved");
     else visited(outing);
+  }
+  async function been(rows, city) {
+    const { outings, made, undo } = markBeen(libraryRef.current.outings, rows, city);
+    if (!made) return;
+    await commit(outings);
+    toast(`${made} ${made === 1 ? "place" : "places"} added`, { action: { label: "Undo", run: () => commit(undo(libraryRef.current.outings)).catch((e) => setStorageError(e.message)) } });
   }
   async function put(outing) {
     const current = libraryRef.current.outings;
@@ -84,5 +93,5 @@ export default function useOutingActions({ journal, account, setEditor, toast, c
       return false;
     }
   }
-  return { saveOuting, put, addPlan, manual, saveVisit, visit, edit, remove };
+  return { saveOuting, been, put, addPlan, manual, saveVisit, visit, edit, remove };
 }
