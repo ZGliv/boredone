@@ -130,7 +130,7 @@ export function findPlaces(places, query, { limit = 8, listed = new Set() } = {}
       if (depth > 1 && meant.includes(kind) && fits(word, place)) depth = 1;
       if (depth < 4) { score = 2 + depth; by = BY[depth]; }
     }
-    if (isKind && (label === word || (listed.has(place.id) && parts[0].some((w) => single(w) === word)))) score = -1;
+    if (isKind && (label === word || meant.includes(kind) || (listed.has(place.id) && parts[0].some((w) => single(w) === word)))) score = -1;
     const named = score === 0 || score === 1;
     if (score < 9) hits.push({ place, by, score, order: [listed.has(place.id) ? 0 : 1, !named && !place.mapPhoto ? 1 : 0, !named && !place.website ? 1 : 0, names[0].length] });
   }

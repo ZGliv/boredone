@@ -118,6 +118,8 @@ test("a kind asked for by its own word leads; the words people use for other kin
   assert.deepEqual(ids("movie"), ["row", "set"], "a kind before a mention");
   for (const typed of ["bookstore", "bookstores", "book store", "bookshop"]) assert.deepEqual(ids(typed), ["white"], typed);
   assert.deepEqual(ids("coffee shops"), ["joe"]);
+  const cafes = [spot("chain", "coffee_shop", "Starbucks"), spot("ours", "cafe", "La Prima", { mapPhoto: {} })];
+  for (const typed of ["cafe", "coffee shop"]) assert.deepEqual(findPlaces(cafes, typed).map((hit) => hit.place.id), ["ours", "chain"], typed);
 });
 test("every word people type for a kind leads to a kind that exists", () => {
   const source = readFileSync(new URL("../src/map/mapFilter.js", import.meta.url), "utf8").match(/const CAFES[\s\S]+?shrine: [^\n]+/)[0];

@@ -213,9 +213,9 @@ export function visitNews(stamps, outings, visit, parts, name) {
   if (!effect) return { text: stampVisits(stamps, [visit]).size ? "Saved" : "In your journal" };
   const { done, total, part, left } = effect;
   if (done === total) return { text: `That is all ${total} in ${name}` };
-  if (part && !left.length) return { text: `That is all ${part.done} in ${part.short}` };
-  if (part && left.length === 1) return { text: `One left in ${part.short}`, see: left[0] };
-  if (part?.done > 1) return { text: `${part.done} of ${part.places.length} in ${part.short}` };
+  if (part && !left.length) return { text: `That is all ${part.done} in ${part.within}` };
+  if (part && left.length === 1) return { text: `One left in ${part.within}`, see: left[0] };
+  if (part?.done > 1) return { text: `${part.done} of ${part.places.length} in ${part.within}` };
   return { text: `${done} of ${total} in ${name}` };
 }
 function setCounts(stamps, states) {
@@ -239,7 +239,7 @@ export function nextStamps(stamps, states, { here = null, liked = new Map(), ski
     const reasons = [
       [saved ? 12 : 0, saved === "planned" ? "You planned this one" : "You saved this one"],
       [away == null ? 0 : Math.max(0, 5 - away * 2), "Close to you"],
-      [set.done > 0 && left <= 2 ? 4.5 - left : 0, left === 1 ? `The last of ${set.all}` : `One of the last two of ${set.all}`],
+      [set.done > 0 && left <= 2 ? 4.5 - left : 0, left === 1 ? `The last of ${set.all}` : `One of the last two ${set.all.replace(/^the /, "")}`],
       // Its own line says more, where it has one.
       [Math.max(0, stamp.weight - 6), stamp.line ? "" : "One the city is known for"],
       [Math.max(0, (liked.get(stamp.set)?.share || 0) * 2), `Because you loved ${liked.get(stamp.set)?.name}`],
@@ -252,7 +252,7 @@ export function nextStamps(stamps, states, { here = null, liked = new Map(), ski
   rows.sort(byScore);
   for (const part of parts) {
     const left = part.places.length - part.done, first = part.area && part.done && rows.find((row) => part.places.some((p) => p.id === row.stamp.id));
-    if (first) { first.score += BEGUN + part.done / part.places.length; first.part = `${left === 1 ? "One" : left} left in ${part.short}`; }
+    if (first) { first.score += BEGUN + part.done / part.places.length; first.part = `${left === 1 ? "One" : left} left in ${part.within}`; }
   }
   return rows.sort(byScore);
 }

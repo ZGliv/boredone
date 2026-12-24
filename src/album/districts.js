@@ -9,16 +9,18 @@ import { SETS } from "./kinds.js";
 //   places are in which part never depends on it
 // A part to finish has area: a real name, not the city's own, places enough to
 // be an outing and fewer than the whole list, which goes by the city's name.
-// Its short name is for the lines that have little room.
+// Its short name is for the lines that have little room; within is that name as
+// a sentence has it, "3 left in the 5th Arrondissement".
 const middle = (list) => ({ lat: list.reduce((n, p) => n + p.lat, 0) / list.length, lng: list.reduce((n, p) => n + p.lng, 0) / list.length });
 // In Japan the map names city blocks, "Roppongi 6" or "Chuo 1-chome": the
 // district is the name without its block number.
 const inJapan = (p) => p.lat > 24 && p.lat < 46 && p.lng > 122 && p.lng < 146;
 const nameOf = (p) => (inJapan(p) ? p.district.replace(/ \d+(-ch[oō]me)?$/, "") : p.district);
 const ROOM = 28;
-const cut = (name) => { const at = name.lastIndexOf(" ", ROOM - 1); return `${name.slice(0, at > 8 ? at : ROOM - 1).replace(/[\s,;:.(–-]+$/, "")}…`; };
+const cut = (name) => { const at = name.lastIndexOf(" ", ROOM - 1); return `${name.slice(0, at > 8 ? at : ROOM - 1).replace(/[\s,;:.(/&–-]+$/, "")}…`; };
 // On a narrow phone a long word and "and nearby" would take a line each.
 const shortName = (name, first) => [name, `${first} and nearby`, first].find((n) => n.length <= ROOM && !/\S{12,} and nearby$/.test(n)) || cut(first);
+const THE = /^\d+(st|nd|rd|th) |\b(District|Quarter)$/;
 // Best first: what the place is known for, then the ones there is a photo of.
 const bestFirst = (a, b) => (b.weight || 5) - (a.weight || 5) || !a.mapPhoto - !b.mapPhoto || a.number - b.number;
 export function districts(places, from, { least = 4, reach = 3000, city = "" } = {}) {
@@ -51,8 +53,8 @@ export function districts(places, from, { least = 4, reach = 3000, city = "" } =
   const far = groups.filter((g) => !g.names.size || g.places.length < 2), near = groups.filter((g) => !far.includes(g));
   const parts = near.map((g) => {
     const names = [...g.names].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
-    const name = names.length < 3 ? names.join(" and ") : `${names[0]} and nearby`;
-    return { name, short: shortName(name, names[0]), places: g.places, area: g.places.length >= 3 && g.places.length < places.length && normalizeName(names[0]) !== normalizeName(city), at: middle(g.places) };
+    const name = names.length < 3 ? names.join(" and ") : `${names[0]} and nearby`, short = shortName(name, names[0]);
+    return { name, short, within: `${THE.test(names[0]) ? "the " : ""}${short}`, places: g.places, area: g.places.length >= 3 && g.places.length < places.length && normalizeName(names[0]) !== normalizeName(city), at: middle(g.places) };
   });
   if (far.length) parts.push({ name: parts.length ? "Further out" : "", places: far.flatMap((g) => g.places) });
   return inOrder(parts.map((part) => ({ ...part, places: [...part.places].sort(bestFirst) })), from);

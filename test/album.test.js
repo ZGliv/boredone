@@ -121,6 +121,7 @@ test("a part of town to finish has a name, three places or more, and is the same
   const joined = (name) => districts(TOWN.map((p, i) => ({ ...p, district: i < 5 ? name : i < 13 ? "Elsewhere" : `Bit ${i}`, lat: (i < 5 || i > 12 ? 40.44 : 40.48) + i * 0.0001 })), TOWN[0])[0];
   assert.deepEqual([joined("7th Arrondissement").name, joined("7th Arrondissement").short], ["7th Arrondissement and nearby", "7th Arrondissement"]);
   assert.deepEqual([joined("Strip District").short, joined("Samphanthawong").short], ["Strip District and nearby", "Samphanthawong"], "a long word leaves no room for the rest");
+  assert.deepEqual(["7th Arrondissement", "Strip District", "French Quarter", "Old Town"].map((name) => joined(name).within), ["the 7th Arrondissement", "the Strip District and nearby", "the French Quarter and nearby", "Old Town and nearby"], "as a sentence has it");
   assert.deepEqual(["Centro Storico Nord e Est", "Centro Storico Sud e Est"].map((name) => joined(name).short), ["Centro Storico Nord e Est", "Centro Storico Sud e Est"], "a name that fits is never cut");
   assert.equal(long(["Charlottenburg-Wilmersdorf-Nord", "Charlottenburg-Wilmersdorf-Nord"]), "Charlottenburg-Wilmersdorf…");
   assert.equal(long(["Historischer Ortskern - Centro Storico", "Historischer Ortskern - Centro Storico"]), "Historischer Ortskern…");
@@ -279,4 +280,11 @@ test("each list credits where it came from", () => {
   assert.equal(wiki.sourceUrl, "https://en.wikipedia.org/wiki/Botero_Plaza");
   const entry = albumPlaces({ id: "m", source: "wikidata", spares: [], places: [{ ...stamp(1), i: "Q42", w: "Sassi di Matera" }] })[0];
   assert.deepEqual([entry.source, entry.sourceUrl, entry.title], ["Wikidata", "https://www.wikidata.org/wiki/Q42", "Sassi di Matera"]);
+});
+
+test("the last two of a set are said in plain words", () => {
+  const sights = [1, 2, 3].map((n) => ({ id: `s${n}`, name: `Sight ${n}`, set: "sights", weight: 5, number: n, ...at(n) }));
+  const why = (done) => nextStamps(sights, new Map(done.map((id) => [id, "done"])))[0].why;
+  assert.equal(why(["s1"]), "One of the last two sights");
+  assert.equal(why(["s1", "s2"]), "The last of the sights");
 });
