@@ -147,6 +147,7 @@ async function steps(browser, [width, height], out, full) {
       await page.getByRole("button", { name: "Loved it", exact: true }).click();
       if (say) { await page.locator(".went .versus").waitFor(); await record(`which was better than ${name}`); await button(say).click(); }
       await page.locator(".went .is-slot").waitFor();
+      if (say) await page.waitForTimeout(500); // what an answer brings up hears nothing at first
       for (let i = 0; i < moves; i++) await button("Move up").click();
       await page.waitForTimeout(300);
       await record(`typed ${name}`);
@@ -241,7 +242,7 @@ async function steps(browser, [width, height], out, full) {
     let asked = 0;
     for (; asked < 12 && await page.locator(".sort .versus").count(); asked++) {
       await page.locator(".sort .versus-card").first().click();
-      await page.waitForTimeout(400); // the answer is held a moment
+      await page.waitForTimeout(700); // the answer is held a moment, and the next pair hears nothing at first
     }
     await layer(".sort", false);
     check(asked >= 2, `two places took ${asked} questions`);

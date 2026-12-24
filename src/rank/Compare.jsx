@@ -14,12 +14,19 @@ import PlaceThumb from "../place/PlaceThumb";
 import { Button } from "../ui";
 import "./rank.css";
 
-const HOLD = 150;
+const HOLD = 150, SETTLE = 350;
+// What an answer brings up stands where the cards were, so the second tap of a
+// hurried pair would land on something nobody has read: the next question, a row
+// of the ranking, the page below. For a moment nothing but the foot hears it.
+function settle() {
+  const deaf = (event) => { if (!event.target.closest?.(".panel-foot")) { event.preventDefault(); event.stopPropagation(); } };
+  window.addEventListener("click", deaf, true);
+  setTimeout(() => window.removeEventListener("click", deaf, true), SETTLE);
+}
 
 export default function Compare({ place, own = "", rivals, look, onPlaced, onSkip }) {
   const [state, setState] = useState(() => start(rivals.map((o) => ({ kind: normalizeKind(o.place.category) })), normalizeKind(place.category)));
-  // The one you pressed keeps its outline for a moment before the next pair, so
-  // a second press in a hurry is not an answer to a question you have not seen.
+  // The one you pressed keeps its outline for a moment before the next pair.
   const [liked, setLiked] = useState(""), timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
   const rival = rivals[state.ask], name = place.name || "This place";
@@ -28,6 +35,7 @@ export default function Compare({ place, own = "", rivals, look, onPlaced, onSki
     setLiked(which);
     timer.current = setTimeout(() => {
       setLiked("");
+      settle();
       const next = answer(state, which);
       if (next.at == null) setState(next); else onPlaced(next.at);
     }, HOLD);
@@ -51,7 +59,7 @@ export default function Compare({ place, own = "", rivals, look, onPlaced, onSki
       </div>
       <div className="versus-out">
         <Button kind="text" onClick={() => press("close")}>Too close to call</Button>
-        <Button kind="text" onClick={onSkip}>Skip</Button>
+        <Button kind="text" onClick={() => { settle(); onSkip(); }}>Skip</Button>
       </div>
       <span className="sr-only" role="status">{`${name}, or ${rival.place.name}?`}</span>
     </div>
