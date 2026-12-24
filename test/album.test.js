@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { albumPlaces, albumRowFor, albumRowNear, albumView, mergePlaces, nearbyAlbumPlaces, nextStamps, spareFor, stampEffect, stampVisits } from "../src/album/album.js";
+import { albumPlaces, albumRowFor, albumRowNear, albumView, mergePlaces, morePlaces, nearbyAlbumPlaces, nextStamps, spareFor, stampEffect, stampVisits } from "../src/album/album.js";
 import { likedSets, openingSpot, placeAt, rankOrder, rankRows, verdictAt } from "../src/album/ranks.js";
 import { districts } from "../src/album/districts.js";
 import { ALBUM_KINDS, SETS, setOf } from "../src/album/kinds.js";
@@ -39,6 +39,21 @@ test("swapping keeps the slot number, offers the same kind first and never repea
   assert.equal(spareFor(album, twice, after[3]), null);
   // A damaged swap record cannot hang or lose a slot.
   assert.equal(albumPlaces(album, { p1: "p2", p2: "p1", p3: "gone" }).length, 4);
+  // A spare put in before it joined the list itself does not stand on it twice.
+  const ids = (swaps) => albumPlaces(album, swaps).map((p) => p.id.slice(-2)).join(" ");
+  assert.equal(ids({ p1: "p3" }), "p1 p2 p3 p4");
+  assert.equal(ids({ p1: "p3", p3: "p8" }), "p8 p2 p3 p4");
+  assert.equal(ids({ p1: "p8", p2: "p8" }), "p8 p2 p3 p4");
+});
+
+test("a place listed under one name counts for every entry it stands for", () => {
+  const joined = { ...album, places: [{ ...stamp(1), i: "Q1", also: ["Q7", "Q9"] }, stamp(2)] }, stamps = albumPlaces(joined);
+  const more = morePlaces([["Q7", "Museum of Art", "gallery", 40.6, -80, ["a/ab/A.jpg"], ""], ["Q3", "Elsewhere", "park", 40.7, -80, ["a/ab/B.jpg"], ""], ["Q1", "Place 1", "museum", 40.8, -80, ["a/ab/C.jpg"], ""]]);
+  assert.deepEqual(mergePlaces(stamps, more).map((p) => p.name), ["Place 1", "Place 2", "Elsewhere"]);
+  for (const id of ["wd:Q1", "wd:Q7", "wd:Q9"]) assert.deepEqual([...stampVisits(stamps, [visit("v1", { id, name: "Museum of Art", lat: 40.6, lng: -80 })]).keys()], ["al:town:Q1"], id);
+  assert.equal(stampVisits(stamps, [visit("v1", { id: "wd:Q3", name: "Elsewhere", lat: 40.7, lng: -80 })]).size, 0);
+  // Two museums in one entry are two visits, and one place ticked off.
+  assert.equal(stampVisits(stamps, [visit("v1", { id: "wd:Q7", name: "Museum of Art", lat: 40.6, lng: -80 }), visit("v2", { id: "wd:Q9", name: "Museum of Bones", lat: 40.6, lng: -80 })]).size, 1);
 });
 
 test("a stamp survives being saved and read back, and fills by id or as the same venue", () => {
@@ -184,4 +199,6 @@ test("each list credits where it came from", () => {
   const wiki = albumPlaces({ id: "m", source: "wikipedia", spares: [], places: [{ ...stamp(1), n: "Plaza Botero", w: "Botero Plaza" }] })[0];
   assert.equal(wiki.source, "Wikipedia");
   assert.equal(wiki.sourceUrl, "https://en.wikipedia.org/wiki/Botero_Plaza");
+  const entry = albumPlaces({ id: "m", source: "wikidata", spares: [], places: [{ ...stamp(1), i: "Q42", w: "Sassi di Matera" }] })[0];
+  assert.deepEqual([entry.source, entry.sourceUrl, entry.title], ["Wikidata", "https://www.wikidata.org/wiki/Q42", "Sassi di Matera"]);
 });
