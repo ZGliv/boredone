@@ -17,7 +17,7 @@ function harness(initial=cached(),cityId=initial.id,renew=async()=>{}){
 }
 test('failed refresh keeps exact retained places, coverage/storage metadata and partial-photo retry state',async()=>{
   const original=cached(),h=harness(original);await h.fail();
-  assert.equal(h.data.status,'ready');assert.match(h.data.error,/unavailable/);
+  assert.equal(h.data.status,'ready');assert.equal(h.data.error,"Places didn't load.");
   for(const field of ['places','pack','guide','board'])assert.equal(h.data[field],original[field]);
   assert.equal(h.data.pack.persisted,false);assert.equal(h.photoStatus,'partial');assert.equal(h.dataRef.current,h.data);assert.deepEqual(h.imageCalls,[]);
 });

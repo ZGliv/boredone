@@ -97,9 +97,10 @@ export default function useCityData(waiting = false) {
       if(city.guide&&city.guide.made!==GUIDE_MADE)await renew(cityId,controller.signal);
       const guide=active&&dataRef.current.guide;
       if(guide&&(!guide.imagesAt||!guide.coverChecked))images(cityId,guide.areas[0],{cover:!guide.cityPhoto});
-    },error=>{
+    },()=>{
       if(!active)return;
-      const message=error.message||"Places didn't load";
+      // The browser's own words ("Failed to fetch") are not for the screen.
+      const message="Places didn't load.";
       if(retained?.guide) {
         const next={...retained,status:'ready',error:message};dataRef.current=next;setData(next);
         setPhotoStatus(retained.guide.imagesPartial?'partial':retained.guide.imagesAt&&retained.guide.coverChecked?'ready':'unavailable');
@@ -135,7 +136,7 @@ export default function useCityData(waiting = false) {
       publish(id,guide,rememberGuide(guide));
       const added=dataRef.current.places.length-before;setAreaStatus('ready');setAreaMessage(added?`${added} more places added`:'No new mapped places here');
       images(id,addition.areas[0],{cover:!guide.cityPhoto});
-    }catch(error){if(!controller.signal.aborted&&idRef.current===id){setAreaStatus('error');setAreaMessage(error.message||'This area could not be loaded. Your places are still available.');}}
+    }catch{if(!controller.signal.aborted&&idRef.current===id){setAreaStatus('error');setAreaMessage('This area could not be loaded. Your places are still available.');}}
   }
   const current=data.id===cityId?data:{},places=current.places||EMPTY;
   const choices=useMemo(()=>withGuideAvailability(worldCities,cachedCities),[worldCities,cachedCities]);
