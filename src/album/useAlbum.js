@@ -3,6 +3,7 @@ import { matchVisits } from "../cityBoard.js";
 import { placeStates } from "../city/cityPlaces.js";
 import { forgetLooks, rememberLooks, yoursIn } from "../place/looks.js";
 import { albumPlaces, albumRowFor, atStamps, mergePlaces, morePlaces, nearbyAlbumPlaces, spareFor, sparePlaces, stampKey, stampVisits, visitedBeyond } from "./album.js";
+import { countParts, districts } from "./districts.js";
 import { loadAlbum, loadAlbumIndex, loadMore, mergeSwaps, readSwaps, watchSwaps, writeSwaps } from "./albumData.js";
 
 // The open city's list ("album" in code), and the one set of places every
@@ -48,6 +49,9 @@ export default function useAlbum(city, outings) {
   // Every place by its own records, then the list's with their branches.
   const states = useMemo(() => new Map([...placeStates(places, outings), ...placeStates(stamps, atStamps(stamps, outings))]), [places, stamps, outings]);
   const visits = useMemo(() => stampVisits(stamps, outings), [stamps, outings]);
+  // The parts of town it falls into, the same ones on every screen.
+  const grouped = useMemo(() => (stamps.length ? districts(stamps, stamps[0], { city: row?.[1] }) : []), [stamps, row]);
+  const parts = useMemo(() => countParts(grouped, visits), [grouped, visits]);
   const visitedElsewhere = useMemo(() => visitedBeyond(stamps, places, outings), [stamps, places, outings]);
   const status = album ? "ready" : nearby.length ? "nearby" : !index && !failed || (id && !failed) || city.status === "loading" ? "loading" : failed || city.status === "error" ? "error" : "empty";
   // Your places here keep their photo and line for when another city is open.
@@ -64,7 +68,7 @@ export default function useAlbum(city, outings) {
     standIn: status === "nearby" && !!failed,
     // Whether the sights beyond the list are in, and whether they failed to come.
     settled: !id || beyond.id === id, beyondFailed: beyond.id === id && !beyond.rows,
-    index, status, stamps, visits, visitedElsewhere, places, placeById, states, swaps,
+    index, status, stamps, parts, visits, visitedElsewhere, places, placeById, states, swaps,
     retry: () => { setAttempt((n) => n + 1); if (city.status === "error") city.retry(); },
     // Takes a place off the list for the next spare. Returns the new place's
     // name and an undo, or null when there is nothing left to swap in.

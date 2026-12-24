@@ -22,6 +22,10 @@ test("why it is next: near somewhere you have been, then near you, then its own 
   assert.equal(say({ why: "You saved this one" }), "You saved this one");
   assert.equal(say({ stamp: { ...next, line: "Craft ales brewed on site." } }), "Craft ales brewed on site.");
   assert.equal(say({}), "Bar");
+  assert.equal(say({ km: 3, part: "3 left in Strip District" }, been), "3 left in Strip District");
+  // What was just said of another is not said again.
+  const row = { part: "3 left in Strip District", stamp: { ...next, line: "Craft ales." } };
+  assert.equal(nextWhy({ km: null, why: "", ...row }, { stamps: [next, near, far], visits: been, miles: true, said: ["3 left in Strip District", "Half a mile from Primanti Brothers"] }), "Craft ales.");
   // A plan is the reason, wherever else you have been.
   assert.equal(say({ km: 3, planned: true }, been), "You planned this one");
 });

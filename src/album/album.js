@@ -5,6 +5,7 @@
 import { distanceM, matchVisits, normalizeName, sameVenue, venueKey } from "../cityBoard.js";
 import { normalizeKind, venueGroup } from "../venues.js";
 import { commonsPhoto, sitePhoto } from "../city/placePhotos.js";
+import { countParts, partOf } from "./districts.js";
 import { SETS, setOf } from "./kinds.js";
 
 const km = (a, b) => distanceM(a, b) / 1000;
@@ -42,7 +43,9 @@ export function albumRowNear(point, index, within = 30) {
 const wikiUrl = (site, title) => `https://en.${site}.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
 // A district the map names only in the script used there is left out: the app is
 // in English, and a heading nobody can read says nothing.
-const LATIN = /\p{Script=Latin}/u;
+// One it has in both keeps the words there are to read.
+const OTHER = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
+const readable = (name = "") => { const left = name.split(" ").filter((word) => !OTHER.test(word)).join(" ").replace(/^[\s/–-]+|[\s/–-]+$/g, ""); return /\p{L}/u.test(left) ? left : ""; };
 // So is a numbered block ("Barangay 12"), which is no name for a part of town.
 const BLOCK = /^(Tổ dân phố|Khu phố|(Poblacion )?Barangay|Poblacion|Purok) [\dⅠ-Ⅻ]+(-\w)?$/i;
 const entryUrl = (q) => `https://www.wikidata.org/wiki/${q}`;
@@ -52,7 +55,7 @@ const alsoOf = (stamp) => [stamp.i, ...(stamp.also || [])].filter((q) => /^Q\d+$
 const stampPlace = (album, stamp) => ({
   id: `al:${album.id}:${stamp.i}`, name: stamp.n, category: stamp.k, kind: stamp.k, set: setOf(stamp.k),
   lat: stamp.lat, lng: stamp.lng, address: stamp.a || "", website: stamp.u || "", line: stamp.t || "", weight: stamp.s || 5,
-  ...(stamp.p ? { mapPhoto: commonsPhoto(stamp.p) } : stamp.v && { mapPhoto: sitePhoto(stamp.v, stamp.u, stamp.n) }), district: LATIN.test(stamp.h || "") && !BLOCK.test(stamp.h) ? stamp.h : "",
+  ...(stamp.p ? { mapPhoto: commonsPhoto(stamp.p) } : stamp.v && { mapPhoto: sitePhoto(stamp.v, stamp.u, stamp.n) }), district: BLOCK.test(stamp.h || "") ? "" : readable(stamp.h),
   also: alsoOf(stamp), ...(stamp.w && { title: stamp.w }),
   // A Wikipedia list credits each place's own article, a Wikidata list its
   // entry; a guide list its guide.
@@ -191,15 +194,29 @@ export function mergePlaces(stamps, guide) {
   return [...mine, ...guide.filter((p) => !taken.has(p.id) && !ids.has(p.id))];
 }
 
-// What a visit does to the list: which place it ticks off and the count after.
-export function stampEffect(stamps, outings, visit) {
+// What a visit does to the list: which place it ticks off and the count after,
+// of the list, of its set and of the part of town it is in, if that has a name.
+export function stampEffect(stamps, outings, visit, parts = []) {
   const others = outings.filter((o) => o.id !== visit.id);
   const before = stampVisits(stamps, others), after = stampVisits(stamps, [...others, visit]);
   const id = [...after.keys()].find((key) => !before.has(key));
   if (!id) return null;
   const stamp = stamps.find((s) => s.id === id), inSet = stamps.filter((s) => s.set === stamp.set);
-  return { stamp, before: before.size, done: after.size, total: stamps.length,
+  const [part] = countParts([partOf(parts, id)].filter(Boolean), after);
+  return { stamp, before: before.size, done: after.size, total: stamps.length, part, left: part ? part.places.filter((p) => !after.has(p.id)) : [],
     set: { ...SETS.find((s) => s.id === stamp.set), done: inSet.filter((s) => after.has(s.id)).length, total: inSet.length } };
+}
+// The one line said after a visit, and the place to offer with it: the last one
+// left in that part of town.
+export function visitNews(stamps, outings, visit, parts, name) {
+  const effect = stampEffect(stamps, outings, visit, parts);
+  if (!effect) return { text: stampVisits(stamps, [visit]).size ? "Saved" : "In your journal" };
+  const { done, total, part, left } = effect;
+  if (done === total) return { text: `That is all ${total} in ${name}` };
+  if (part && !left.length) return { text: `That is all ${part.done} in ${part.short}` };
+  if (part && left.length === 1) return { text: `One left in ${part.short}`, see: left[0] };
+  if (part?.done > 1) return { text: `${part.done} of ${part.places.length} in ${part.short}` };
+  return { text: `${done} of ${total} in ${name}` };
 }
 function setCounts(stamps, states) {
   return SETS.map((set) => {
@@ -210,24 +227,34 @@ function setCounts(stamps, states) {
 
 // Where to go next: what the city is known for, how close it is, what
 // you saved, what you have liked, and sets nearly finished. `why` names the
-// strongest reason in plain words.
-export function nextStamps(stamps, states, { here = null, liked = new Map(), skip = [] } = {}) {
+// strongest reason in plain words. The best one left in each part of town you
+// have begun comes before the rest, and says how many are left there (`part`);
+// only that one, so asking for another leads on to somewhere else.
+const BEGUN = 9;
+export function nextStamps(stamps, states, { here = null, liked = new Map(), skip = [], parts = [] } = {}) {
   const sets = new Map(setCounts(stamps, states).map((set) => [set.id, set]));
   const rows = stamps.filter((s) => states.get(s.id) !== "done" && !skip.includes(s.id)).map((stamp) => {
     const set = sets.get(stamp.set), left = set.total - set.done, away = here ? km(here, stamp) : null;
     const saved = states.get(stamp.id);
     const reasons = [
-      [saved ? 7 : 0, saved === "planned" ? "You planned this one" : "You saved this one"],
+      [saved ? 12 : 0, saved === "planned" ? "You planned this one" : "You saved this one"],
       [away == null ? 0 : Math.max(0, 5 - away * 2), "Close to you"],
       [set.done > 0 && left <= 2 ? 4.5 - left : 0, left === 1 ? `The last of ${set.all}` : `One of the last two of ${set.all}`],
-      [Math.max(0, stamp.weight - 6), "One the city is known for"],
+      // Its own line says more, where it has one.
+      [Math.max(0, stamp.weight - 6), stamp.line ? "" : "One the city is known for"],
       [Math.max(0, (liked.get(stamp.set)?.share || 0) * 2), `Because you loved ${liked.get(stamp.set)?.name}`],
     ];
     const best = reasons.reduce((a, b) => (b[0] > a[0] ? b : a));
     const score = reasons.reduce((sum, [n]) => sum + n, 0) + stamp.weight * 0.4 - (away == null ? 0 : Math.min(away, 12) * 0.25);
     return { stamp, score, why: best[0] > 0 ? best[1] : "", km: away, planned: saved === "planned" };
   });
-  return rows.sort((a, b) => b.score - a.score || a.stamp.number - b.stamp.number);
+  const byScore = (a, b) => b.score - a.score || a.stamp.number - b.stamp.number;
+  rows.sort(byScore);
+  for (const part of parts) {
+    const left = part.places.length - part.done, first = part.area && part.done && rows.find((row) => part.places.some((p) => p.id === row.stamp.id));
+    if (first) { first.score += BEGUN + part.done / part.places.length; first.part = `${left === 1 ? "One" : left} left in ${part.short}`; }
+  }
+  return rows.sort(byScore);
 }
 
 // Where to point a phone-size map so most of the list is on it: the middle
@@ -238,5 +265,5 @@ export function albumView(stamps) {
   const center = { lat: middle(stamps.map((s) => s.lat)), lng: middle(stamps.map((s) => s.lng)) };
   const reach = Math.max(0.5, stamps.map((s) => km(center, s)).sort((a, b) => a - b)[Math.floor(stamps.length * 0.6)]);
   const zoom = Math.log2((78271.5 * Math.cos((center.lat * Math.PI) / 180) * 165) / (reach * 1000));
-  return { center, zoom: Math.min(14, Math.max(9, zoom)) };
+  return { center, reach, zoom: Math.min(14, Math.max(9, zoom)) };
 }

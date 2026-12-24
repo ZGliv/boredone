@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { albumPlaces, albumRowFor, albumRowNear, albumView, mergePlaces, morePlaces, nearbyAlbumPlaces, nextStamps, spareFor, stampEffect, stampVisits } from "../src/album/album.js";
+import { albumPlaces, albumRowFor, albumRowNear, albumView, mergePlaces, morePlaces, nearbyAlbumPlaces, nextStamps, spareFor, stampEffect, stampVisits, visitNews } from "../src/album/album.js";
 import { likedSets, openingSpot, placeAt, rankOrder, rankRows, verdictAt } from "../src/album/ranks.js";
-import { districts } from "../src/album/districts.js";
+import { countParts, districts, finishedParts, inOrder } from "../src/album/districts.js";
 import { ALBUM_KINDS, SETS, setOf } from "../src/album/kinds.js";
 import { placeStates } from "../src/city/cityPlaces.js";
 import { validateOuting } from "../src/model.js";
@@ -101,9 +101,62 @@ test("a list falls into named parts that together hold every place once", () => 
   assert.deepEqual(districts(places.slice(0, 5), { lat: 40.44, lng: -80 }).map((p) => p.name), [""]);
 });
 
+// Eight places in Old Town, five in North and two far out on their own.
+const TOWN = Array.from({ length: 15 }, (_, i) => ({ id: `t${i}`, name: `Spot ${i}`, number: i + 1, set: "eat", category: "bar", weight: 5, district: i < 8 ? "Old Town" : i < 13 ? "North" : `Island ${i}`, lat: (i < 8 ? 40.44 : i < 13 ? 40.48 : 41 + i) + i * 0.0001, lng: -80 }));
+const went = (n, from = 0) => TOWN.slice(from, from + n).map((place) => visit(`v-${place.id}`, place));
+const partsAfter = (outings) => countParts(districts(TOWN, TOWN[0]), stampVisits(TOWN, outings));
+
+test("a part of town to finish has a name, three places or more, and is the same wherever you stand", () => {
+  const parts = districts(TOWN, TOWN[0]), from = districts(TOWN, TOWN[12]);
+  assert.deepEqual(parts.map((p) => [p.name, !!p.area]), [["Old Town", true], ["North", true], ["Further out", false]]);
+  assert.deepEqual(from.map((p) => p.name), ["North", "Old Town", "Further out"]);
+  const held = (list) => Object.fromEntries(list.map((p) => [p.name, p.places.map((x) => x.id)]));
+  assert.deepEqual(held(parts), held(from));
+  assert.ok(districts(TOWN.map((p) => ({ ...p, district: "" })), TOWN[0]).every((p) => !p.area), "kinds are no part of town");
+  assert.deepEqual(districts(TOWN.slice(0, 6), TOWN[0]).map((p) => [p.name, !!p.area]), [["", false]]);
+  const long = (name) => districts(TOWN.map((p) => ({ ...p, district: name[+(p.number > 6)], lat: 40.44 })), TOWN[0])[0].short;
+  assert.equal(long(["Lawrenceville", "Lawrenceville"]), "Lawrenceville");
+  assert.equal(long(["Charlottenburg-Wilmersdorf-Nord", "Charlottenburg-Wilmersdorf-Nord"]), "Charlottenburg-Wilmersdorf…");
+  assert.equal(long(["Historischer Ortskern - Centro Storico", "Historischer Ortskern - Centro Storico"]), "Historischer Ortskern…");
+  assert.equal(districts(TOWN, TOWN[0], { city: "Old Town" })[0].area, false, "the city's own name is the whole list's");
+});
+
+test("in a part the best known come first, and a photo only settles ties", () => {
+  const [part] = districts(TOWN.slice(0, 5).map((p, i) => ({ ...p, weight: [5, 9, 5, 9, 7][i], ...((i === 2 || i === 3) && { mapPhoto: {} }) })), TOWN[0]);
+  assert.deepEqual(part.places.map((p) => p.id), ["t3", "t1", "t4", "t2", "t0"]);
+});
+
+test("finished parts come after the rest, unless all is done", () => {
+  const parts = partsAfter(went(8)), folded = finishedParts(parts);
+  assert.deepEqual([...folded], ["Old Town"]);
+  assert.deepEqual(inOrder(parts, TOWN[0], folded).map((p) => `${p.name} ${p.done}`), ["North 0", "Further out 0", "Old Town 8"]);
+  assert.equal(finishedParts(partsAfter(went(15))).size, 0);
+});
+
+test("after a visit: how far the part of town is, else the list", () => {
+  const after = (n, from = 0) => { const all = went(n, from); return visitNews(TOWN, all, all.at(-1), partsAfter([]), "Testville"); };
+  assert.equal(after(1).text, "1 of 15 in Testville");
+  assert.equal(after(2).text, "2 of 8 in Old Town");
+  assert.deepEqual([after(7).text, after(7).see.id], ["One left in Old Town", "t7"]);
+  assert.deepEqual(after(8), { text: "That is all 8 in Old Town" });
+  assert.equal(after(15).text, "That is all 15 in Testville");
+  assert.equal(after(2, 13).text, "2 of 15 in Testville", "further out is no part");
+  const again = visit("again", TOWN[0]);
+  assert.equal(visitNews(TOWN, went(3), again, partsAfter(went(3)), "Testville").text, "Saved");
+  assert.equal(visitNews(TOWN, [], visit("x", { id: "x", name: "Diner", lat: 0, lng: 0 }), partsAfter([]), "Testville").text, "In your journal");
+});
+
+test("up next leads on in a part begun, one from each", () => {
+  const outings = [...went(3), ...went(4, 8)], states = placeStates(TOWN, outings);
+  const rows = nextStamps(TOWN.map((p) => (p.id === "t13" ? { ...p, weight: 9 } : p)), states, { parts: partsAfter(outings) });
+  assert.deepEqual(rows.slice(0, 4).map((r) => [r.stamp.id, r.part]), [["t12", "One left in North"], ["t3", "5 left in Old Town"], ["t13", undefined], ["t4", undefined]]);
+  assert.ok(nextStamps(TOWN, new Map(), { parts: partsAfter([]) }).every((r) => !r.part), "none begun");
+});
+
 test("a district named only in another script is left out", () => {
   const named = (h) => albumPlaces({ ...album, places: [{ ...album.places[0], h }] })[0].district;
   assert.deepEqual(["Polish Hill", "Þingholt", "智德社区", undefined].map(named), ["Polish Hill", "Þingholt", "", ""]);
+  assert.deepEqual(["新口岸填海區 Zona de Aterros", "Orangers ⵉⵍⵍⵉⵎⵓⵏ الليمون", "Sector 7 - 第七"].map(named), ["Zona de Aterros", "Orangers", "Sector 7"]);
 });
 
 test("places joined under one district are near each other", () => {

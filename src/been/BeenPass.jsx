@@ -6,7 +6,7 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../app/AppContext";
 import Panel from "../app/Panel";
-import { districts } from "../album/districts.js";
+import { finishedParts, inOrder } from "../album/districts.js";
 import { kindLabel } from "../city/placeText";
 import { VERDICTS } from "../done/boardView";
 import PlaceThumb from "../place/PlaceThumb";
@@ -20,10 +20,9 @@ const middle = (places) => { const mid = (key) => places.map((p) => p[key]).sort
 export default function BeenPass({ from, onClose, onSave }) {
   const { album } = useApp(), confirm = useConfirm(), { stamps, visits } = album;
   const [ticks, setTicks] = useState({}), [rating, setRating] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
-  // The order it opened with holds, so no row moves under your finger.
-  const [start] = useState(() => from || middle(stamps));
-  // In each part, the ones there is a photo of first: the list's own order.
-  const parts = useMemo(() => districts(stamps, start).map((part) => ({ ...part, places: [...part.places].sort((a, b) => !a.mapPhoto - !b.mapPhoto) })), [stamps, start]);
+  // The list's own order. The one it opened with holds, so no row moves under your finger.
+  const [start] = useState(() => from || middle(stamps)), [finished] = useState(() => finishedParts(album.parts));
+  const parts = useMemo(() => inOrder(album.parts, start, finished), [album.parts, start, finished]);
   const ticked = parts.flatMap((part) => part.places).filter((p) => p.id in ticks && !visits.has(p.id));
   const total = visits.size + ticked.length, many = `${ticked.length} ${ticked.length === 1 ? "place" : "places"}`;
 

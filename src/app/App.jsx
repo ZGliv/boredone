@@ -1,5 +1,5 @@
 import React, { Component, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { stampEffect } from "../album/album.js";
+import { stampEffect, visitNews } from "../album/album.js";
 import { readRanks, watchRanks, writeRanks } from "../album/albumData.js";
 import { mergeRanks } from "../album/ranks.js";
 import useAlbum from "../album/useAlbum";
@@ -119,16 +119,16 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   useEffect(() => { if (album.placeById.size) setPinned((now) => (now && album.placeById.get(now.id)) || null); }, [album.placeById]);
   useEffect(() => { if (openPlaceRecord) setPinned((now) => now && (album.placeById.get(openPlaceRecord.id) || null)); }, [openPlaceRecord?.id]);
   // After a new visit: back on the page it was begun from, as you left it; from
-  // the map, there, on the place, now green. And the new count.
+  // the map, there, on the place, now green. And how far that part of town is,
+  // with the last one left in it to look at.
   const visited = (outing) => {
-    const effect = stampEffect(album.stamps, journal.libraryRef.current.outings, outing);
-    const id = effect?.stamp.id || outing.place.id, onMap = album.placeById.has(id);
-    const news = effect ? `${effect.done} of ${effect.total} in ${album.name}` : onMap ? "In your journal" : `${outing.place.name} is in your journal`;
+    const now = journal.libraryRef.current.outings, id = stampEffect(album.stamps, now, outing)?.stamp.id || outing.place.id, onMap = album.placeById.has(id);
+    const { text, see } = visitNews(album.stamps, now, outing, album.parts, album.name);
     // Said once it is on its way: what a page leaves behind goes with it.
     leaveSteps(() => {
       if (under.current === "map") navigate(onMap ? targetHash("map", id) : "map");
       else if (pageFromHash() === "place") closePlace();
-      leaveSteps(() => toast(news));
+      leaveSteps(() => toast(text, see && { action: { label: "See\u00a0it", run: () => openPlace(see) } }));
     });
   };
   const actions = useOutingActions({ journal, account, setEditor, toast, confirm, visited });
