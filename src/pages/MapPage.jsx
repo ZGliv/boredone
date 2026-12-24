@@ -198,10 +198,11 @@ export default function MapPage() {
   }
 
   // Tonight's picks are a snapshot; planFromPick re-reads the save, so one
-  // done or deleted elsewhere since is never overwritten.
+  // done or deleted elsewhere since is never overwritten. A "Not tonight" still
+  // on the screen would read as said of this one.
   async function go(pick) {
     if (saving.current || !canEdit) return;
-    saving.current = true; setPendingPick({ id: pick.id, action: "plan" });
+    saving.current = true; setPendingPick({ id: pick.id, action: "plan" }); toast(null);
     try {
       const plan = planFromPick(pick, { outings: app.journal.libraryRef.current.outings, now: new Date(), places, placeById });
       if (!plan) { toast("No longer saved"); return; }
@@ -212,7 +213,7 @@ export default function MapPage() {
 
   async function savePick(pick) {
     if (saving.current || !canEdit) return;
-    saving.current = true; setPendingPick({ id: pick.id, action: "save" });
+    saving.current = true; setPendingPick({ id: pick.id, action: "save" }); toast(null);
     try {
       const record = saveFromPick(pick, { outings: app.journal.libraryRef.current.outings, places, placeById });
       if (record) await actions.put(record);
@@ -254,8 +255,11 @@ export default function MapPage() {
       return { title: `All ${part.done} done in ${part.short}`, detail: on ? `Next: ${on.short}, ${on.places.length - on.done} left` : `See the rest of the ${name} list`, run: () => (on ? showPart(on) : showAll()) };
     }
     if (stamps.length) return { title: `All ${stamps.length} done`, detail: `You have been everywhere on the ${name} list. Pick another city.`, run: openCities };
+    // The places around can fail while the list is still on its way.
+    const loading = { title: name, detail: "Loading the list" };
+    if (album.status === "loading") return loading;
     if (album.status === "error" || cityStatus === "error") return { title: "Try again", detail: `The ${name} list didn't load.`, run: album.retry };
-    if (album.status === "loading" || !cityReady) return { title: name, detail: "Loading the list" };
+    if (!cityReady) return loading;
     return { title: "Pick another city", detail: `Nothing is mapped in ${name} yet.`, run: openCities };
   }
 
