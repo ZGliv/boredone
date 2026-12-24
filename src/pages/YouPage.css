@@ -6,6 +6,15 @@
 .you-group + .you-group { margin-top: 24px; }
 .sort-row + .you-group { margin-top: 20px; }
 .you-group .btn { margin-top: 8px; }
+/* The cities of the ranking: one row, which goes on past the edge. */
+.page-you .choice { margin-top: 14px; }
+.page-you .choice + .you-group { margin-top: 18px; }
+.page-you .choice-label { display: none; }
+.page-you .chips { flex-wrap: nowrap; margin: 0 calc(var(--gutter) * -1); padding: 4px var(--gutter); overflow-x: auto; scrollbar-width: none; }
+.page-you .chips::-webkit-scrollbar { display: none; }
+.page-you .chip { flex: none; min-height: 44px; }
+@media (hover: hover) and (pointer: fine) { .page-you .chips { flex-wrap: wrap; } }
+.you-send { margin-top: 20px; }
 .page-you .empty .btn-text { margin: -6px 0 -14px; }
 /* What you said of the ones under it, quiet between the rows. */
 .you-said { margin-top: 12px; color: var(--muted); font-size: 14px; font-weight: 600; letter-spacing: 0; }

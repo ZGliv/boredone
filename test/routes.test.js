@@ -10,6 +10,10 @@ test("pageFromHash lands linked pages and old links on a real page", () => {
   assert.equal(pageFromHash("#board"), "list");
   assert.equal(pageFromHash("#passport"), "you");
   assert.equal(pageFromHash("#place/al:pittsburgh:x"), "place");
+  // A friend's list: the page keeps the whole of it, a damaged one too.
+  assert.equal(pageFromHash("#with/1.eJw-_0"), "with");
+  assert.equal(hashTarget("#with/1.eJw-_0"), "1.eJw-_0");
+  assert.equal(pageFromHash("#with"), "with");
   assert.equal(pageFromHash("#nowhere/x"), "map");
   assert.equal(pageFromHash(""), "map");
   for (const name of ["constructor", "toString", "__proto__"]) assert.equal(pageFromHash(`#${name}`), "map");

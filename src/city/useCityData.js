@@ -10,6 +10,8 @@ const KEY = "boredone.city", CHOICE = "boredone.city.choice", loaded = new Map()
 export function storedChoice() {
   try { const city = JSON.parse(localStorage.getItem(CHOICE)); return validCity(city) && city.id === localStorage.getItem(KEY) ? city : null; } catch { return null; }
 }
+// Whether a city was ever picked here, rather than the first one shown.
+export const hasChosen = () => { try { return localStorage.getItem(KEY) != null; } catch { return false; } };
 function storedCity() {
   try { const id = localStorage.getItem(KEY); return packById(id) || savedGuide(id) || storedChoice() ? id : DEFAULT_CITY; } catch { return DEFAULT_CITY; }
 }
@@ -41,7 +43,8 @@ export function loadCity(id, { city, signal, refresh = false } = {}) {
   return loaded.get(id);
 }
 
-export default function useCityData() {
+// waiting: a link is about to say which city to open, so none loads yet.
+export default function useCityData(waiting = false) {
   const [cityId,setCityIdState]=useState(storedCity),[attempt,setAttempt]=useState(0);
   const [cachedCities,setCachedCities]=useState(savedCities);
   const [worldCities,setWorldCities]=useState(()=>{const choice=storedChoice();return choice&&!cachedCities.some(city=>city.id===choice.id)?[choice,...cachedCities]:cachedCities;});
@@ -81,6 +84,7 @@ export default function useCityData() {
     }catch{/* It stands as it is, and is asked for again next time. */}
   }
   useEffect(()=>{
+    if(waiting)return;
     let active=true;const controller=new AbortController();
     const retained=dataRef.current.id===cityId?dataRef.current:null;
     areaJob.current?.abort();photoJob.current?.abort();setAreaStatus('idle');setAreaMessage('');setPhotoStatus('idle');
@@ -102,7 +106,7 @@ export default function useCityData() {
       } else setData({id:cityId,status:'error',error:message});
     });
     return()=>{active=false;controller.abort();areaJob.current?.abort();photoJob.current?.abort();};
-  },[cityId,attempt]);
+  },[cityId,attempt,waiting]);
   function setCityId(value) {
     // Availability is a picker projection, never part of stored geographic metadata.
     if(value&&typeof value==='object'){const {guideAvailability,...choice}=value;value=choice;}
@@ -114,6 +118,7 @@ export default function useCityData() {
     if(!packById(id))setWorldCities(previous=>[choice,...previous.filter(city=>city.id!==id)].slice(0,12));
     setAttempt(0);try{localStorage.setItem(KEY,id);if(!packById(id)){const {name,detail,center,radiusKm}=choice;localStorage.setItem(CHOICE,JSON.stringify({id,name,detail,center,radiusKm,nearby:true}));}}catch{}
     setCityIdState(id);
+    return id;
   }
   async function searchArea(center) {
     const current=dataRef.current,id=idRef.current;

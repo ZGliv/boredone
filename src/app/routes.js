@@ -2,8 +2,9 @@ import { localDate, MAX_BACKUP_BYTES } from "../model.js";
 
 // The map is home. The others are pages over it; Saved, Journal and Settings
 // are reached from You. "place" is one place's page, over whichever page
-// opened it. Old links still land.
-export const PAGES = ["map", "list", "you", "pile", "journal", "settings", "place"];
+// opened it; "with" is a friend's list, all of it in the address. Old links
+// still land.
+export const PAGES = ["map", "list", "you", "pile", "journal", "settings", "place", "with"];
 const OLD = { find: "map", board: "list", passport: "you", plans: "journal", memories: "journal" };
 // "#pile/<id>" lands on Saved with <id> as its target (a place on the Map or
 // the List, a save on Saved, a visit in the Journal).

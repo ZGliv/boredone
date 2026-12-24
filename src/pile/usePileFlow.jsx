@@ -4,13 +4,14 @@
 // as a note; and finding the place for a save without one, or a better one.
 // Adding stores the save first, then asks POST /api/resolve-save and matches
 // the answer against the city's places; whatever the resolver does, the save
-// is already kept.
+// is already kept. A pasted link to a friend's list opens that instead.
 //   position: {lat, lng} of the person, or null (never asks for it)
 // Returns { open(sheet), element, dates(save, change), tonight(save),
 // goLabel(save) }: open({type: "add"}), open({type: "save", id, finding?});
 // render `element` once.
 import React, { useRef, useState } from "react";
 import { useApp } from "../app/AppContext";
+import { linkIn } from "../friends/link.js";
 import { validateOuting } from "../model";
 import { clipText } from "../saveSource";
 import { attachPlace, findDuplicate, makeSave } from "../saves";
@@ -33,7 +34,7 @@ function goLabel(save, now) {
 const DUPLICATE = { saved: "Already saved", planned: "Already planned", visited: "You have been there" };
 
 export default function usePileFlow(position = null) {
-  const { outings, places, placeById, album, city, cityStatus, actions, canEdit, toast } = useApp();
+  const { outings, places, placeById, album, city, cityStatus, actions, canEdit, toast, navigate } = useApp();
   const [sheet, setSheet] = useState(null);
   const [busy, setBusy] = useState(false);
   const flow = useRef(0);
@@ -83,7 +84,17 @@ export default function usePileFlow(position = null) {
     setSheet(null);
   }
 
+  // A friend's list opens as one, and is never looked up.
+  function isList(value) {
+    const link = linkIn(value);
+    if (link == null) return false;
+    close();
+    navigate(`with/${link}`);
+    return true;
+  }
+
   async function add(value) {
+    if (isList(value)) return;
     const { url, text } = readInput(value);
     const save = makeSave({ url, text });
     const twin = findDuplicate(outings, save);
@@ -113,6 +124,7 @@ export default function usePileFlow(position = null) {
   }
 
   async function caption(save, text) {
+    if (isList(text)) return;
     const next = withSource(save, { text: clipText(text) });
     try { await store(next); } catch { return; }
     await lookUp(next);
