@@ -17,7 +17,7 @@ import "./tonight.css";
 // Back, or a swipe down on its top, for the map.
 //   tonight: useTonight(); openId/setOpenId: the pick that is open
 //   placeOf(pick): the place to draw for it, or null; planOf(pick): the plan standing for the pick's venue, or null
-//   onGo(pick), onSave(pick), onDone(plan), onHeight(px), onClose()
+//   onGo(pick), onSave(pick), onRefuse(pick), onDone(plan), onHeight(px), onClose()
 const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const weekdayOf = (day) => WEEKDAY[new Date(`${day}T12:00:00`).getDay()];
 const when = (d) => `${WEEKDAY[d.getDay()]}, ${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")} ${d.getHours() < 12 ? "am" : "pm"}`;
@@ -29,8 +29,8 @@ function Went({ place, disabled }) {
   return visit ? null : <Button kind="plain" disabled={disabled} onClick={went}>I went</Button>;
 }
 
-export default function TonightPanel({ tonight, openId, setOpenId, placeOf, planOf, canEdit, states, pendingPick, miles, onSave, onGo, onDone, onHeight, onClose }) {
-  const root = useRef(null), drag = useRef(null);
+export default function TonightPanel({ tonight, openId, setOpenId, placeOf, planOf, canEdit, states, pendingPick, miles, onSave, onGo, onRefuse, onDone, onHeight, onClose }) {
+  const root = useRef(null), body = useRef(null), drag = useRef(null);
   const [offset, setOffset] = useState(0), [choosing, setChoosing] = useState(false);
   const { picks } = tonight, today = sessionDate(tonight.now), busy = !canEdit || !!pendingPick;
   useBackStep(onClose);
@@ -72,9 +72,9 @@ export default function TonightPanel({ tonight, openId, setOpenId, placeOf, plan
         <h2>Tonight</h2>
         <IconButton icon="close" label="Close" onClick={onClose} />
       </header>
-      <div className="tn-body">
+      <div ref={body} className="tn-body">
         <div className="tn-bar">
-          <p>{when(tonight.now)}</p>
+          <p>{when(tonight.now)}. Hours not checked.</p>
           <Button kind="text" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}><Icon name="filter" size={18} />{chosen || "Filter"}</Button>
         </div>
         {choosing && <div className="tn-ask">
@@ -82,7 +82,7 @@ export default function TonightPanel({ tonight, openId, setOpenId, placeOf, plan
           <Choice label="Energy" options={ENERGY} value={energy} onChange={tonight.setEnergy} />
           <Choice label="Kind of thing" options={types} value={family} onChange={tonight.setFamily} />
         </div>}
-        {!picks.length && <div className="empty" role="status"><p>{family !== "all" ? "Nothing of that kind left for tonight." : "Nothing left to suggest here tonight."}</p></div>}
+        {!picks.length && <div className="empty" role="status"><p>{tonight.pool ? "That is everything for tonight." : family !== "all" ? "Nothing of that kind left for tonight." : "Nothing left to suggest here tonight."}</p></div>}
         <ol className="tn-list">
           {picks.map((pick) => {
             const open = pick.id === openId, plan = planOf(pick);
@@ -94,9 +94,12 @@ export default function TonightPanel({ tonight, openId, setOpenId, placeOf, plan
             const said = planLine || (state === "done" ? "Been" : state === "saved" || pick.save ? "Saved" : "");
             const spot = placeOf(pick), away = pick.km == null ? "" : `${awayText(pick.km, miles)} away`;
             const kind = pick.event ? "Event" : kindLabel(pick.place?.category);
-            // Closed, one reason. Open, all there is to say.
-            const reasons = [...pick.reasons.map((r) => r.text), !pick.event && pick.place?.line].filter(Boolean);
-            const lines = open ? [(pick.event || away) && pick.line, ...reasons] : [reasons[0] || (away && pick.line)];
+            // Closed, one reason, else the place's own line. Open, all there is
+            // to say, with how long ago you saved it last.
+            const why = pick.reasons.map((r) => r.text), age = (text) => /^Saved /.test(text);
+            const reasons = [...why.filter((text) => !age(text)), !pick.event && pick.place?.line, ...why.filter(age)].filter(Boolean);
+            const lines = [...(open ? [(pick.event || away) && pick.line, ...reasons] : [reasons[0] || (away && pick.line)]), pick.beyond && !said && "Not on the list"];
+            const way = pick.spot && directions({ ...pick.spot, name: pick.place?.name || pick.event?.venueName || pick.title, address: pick.place?.address || "" });
             return (
               <li key={pick.id} className={`card${open ? " is-open" : ""}`}>
                 <button type="button" className="tn-pick" aria-expanded={open} onClick={() => setOpenId(open ? null : pick.id)}>
@@ -108,21 +111,21 @@ export default function TonightPanel({ tonight, openId, setOpenId, placeOf, plan
                   </span>
                 </button>
                 {open && <div className="actions">
+                  {/* Once it is the plan, the way there is what you need next. */}
                   {onDay
-                    ? !later && <Button disabled={busy} onClick={() => onDone(plan)}>I went</Button>
+                    ? <>{way && <Button href={way}>Directions</Button>}{!later && <Button kind={way ? "plain" : "main"} disabled={busy} onClick={() => onDone(plan)}>I went</Button>}</>
                     : <Button disabled={busy} onClick={() => onGo(pick)}>{doing === "plan" ? "Planning" : later ? `Go ${weekdayOf(day)}` : "Go tonight"}</Button>}
                   {pick.place && !pick.event && !onDay && <Went place={pick.place} disabled={busy} />}
                   {canSave && <Button kind="plain" disabled={busy} onClick={() => onSave(pick)}>{doing === "save" ? "Saving" : "Save"}</Button>}
-                  {pick.spot && <Button kind="plain" href={directions({ ...pick.spot, name: pick.place?.name || pick.event?.venueName || pick.title, address: pick.place?.address || "" })}>Directions</Button>}
+                  {way && !onDay && <Button kind="plain" href={way}>Directions</Button>}
                   {pick.event?.url ? <Button kind="plain" href={pick.event.url}>Event page</Button> : !pick.spot && pick.save?.source?.url && <Button kind="plain" href={pick.save.source.url}>Open link</Button>}
-                  <Button kind="plain" onClick={() => { tonight.notTonight(pick.id); setOpenId(null); root.current.focus({ preventScroll: true }); }}>Not tonight</Button>
+                  <Button kind="plain" disabled={!!pendingPick} onClick={() => { onRefuse(pick); root.current.focus({ preventScroll: true }); }}>Not tonight</Button>
                 </div>}
               </li>
             );
           })}
         </ol>
-        {(picks.length > 0 || tonight.pool > 0) && <Button kind="plain" className="wide" disabled={!tonight.pool} onClick={() => { tonight.more(); setOpenId(null); }}><Icon name="shuffle" size={18} />{picks.length < 3 ? "More" : "Three others"}</Button>}
-        {picks.length > 0 && <p className="note">Opening hours are not checked, so look before you go.</p>}
+        {tonight.pool > picks.length && <Button kind="plain" className="wide" onClick={() => { tonight.more(); setOpenId(null); body.current.scrollTop = 0; }}><Icon name="shuffle" size={18} />{tonight.left > 2 ? "Three others" : tonight.left ? "Others" : "Start again"}</Button>}
       </div>
     </section>
   );

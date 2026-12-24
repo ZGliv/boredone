@@ -4,8 +4,8 @@ import { sameVenue } from "../cityBoard.js";
 import { placeForOuting } from "../city/cityPlaces.js";
 import { placeLine } from "../city/placeText.js";
 import { distance } from "../recommendations.js";
-import { makeOuting, validateOuting, nightDate } from "../model.js";
-import { makeSave, saveToPlan } from "../saves.js";
+import { localDate, makeOuting, validateOuting, nightDate } from "../model.js";
+import { beganAsSave, makeSave, planToSave, saveToPlan } from "../saves.js";
 import { normalizeKind } from "../venues.js";
 
 const RESET_HOURS = 5;
@@ -132,10 +132,11 @@ export function pickView(pick, { location = null, placeOf = null } = {}) {
     .filter((r) => !/ away$/.test(r))
     .filter((r) => !kindLine || r.toLowerCase() !== kindLine)
     .filter((r) => !(event && r === `At ${event.venueName}`))
-    // "Guide entry updated 2024-12-22" is bookkeeping about the old guide, not a reason to go.
-    .filter((r) => !/^Guide entry updated/.test(r))
-    .map((text) => ({ text, tone: /^Saved|^Already in your plans|^At a place you saved/.test(text) ? "blue" : "" }));
-  return { id: pick.id, kind: pick.kind, title, line, km, reasons, place, event, save, spot };
+    // "Guide entry updated 2024-12-22" is bookkeeping about the old guide, not a
+    // reason to go; a plan, or a save from today, is said in the card's corner.
+    .filter((r) => !/^Guide entry updated|^Already in your plans$|^Saved today$/.test(r))
+    .map((text) => ({ text, tone: /^Saved|^At a place you saved/.test(text) ? "blue" : "" }));
+  return { id: pick.id, kind: pick.kind, title, line, km, reasons, place, event, save, spot, beyond: !!pick.beyond };
 }
 
 // The plan already standing for this pick's venue, if any. A plan saved
@@ -194,4 +195,38 @@ export function planFromPick(pick, { outings = [], now = new Date(), places = []
 export function saveForPlace(place, saves, places, placeById) {
   if (!place) return null;
   return saves.find((save) => save.place && placeForOuting(save, places, placeById)?.id === place.id) || null;
+}
+
+// A pick you passed by, as decide.js looks for it again: by its place too, for
+// a save comes back as a plan. An event is only ever itself.
+export const passedPick = ({ id, place, event }) => ({ id, place: event || !place ? null : { id: place.id, name: place.name, lat: place.lat, lng: place.lng } });
+
+// The picks in the order they stood in (ids), new ones in the gaps.
+export function inPlace(picks, ids) {
+  const news = picks.filter((pick) => !ids.includes(pick.id));
+  return [...ids.map((id) => picks.find((pick) => pick.id === id) || news.shift()), ...news].filter(Boolean);
+}
+
+// "Not tonight" on tonight's plan: the journal without it. One that began as a
+// save goes back to being one.
+export function planOff(outings, plan, now = new Date()) {
+  const gone = (o) => o.id === plan.id && o.status === "planned";
+  return beganAsSave(plan) ? outings.map((o) => (gone(o) ? planToSave(o, now) : o)) : outings.filter((o) => !gone(o));
+}
+// And back on. A record once deleted cannot return to the account under its
+// old id (syncQueue.js), so that one is made anew.
+export const planBack = (plan, now = new Date()) => validateOuting({ ...plan, ...(!beganAsSave(plan) && { id: crypto.randomUUID() }), updatedAt: now.toISOString() });
+
+// Yesterday's plan here that nothing came of yet, for the map to ask about
+// once: {plan, place}, or null. asked: ids of the plans already asked about.
+export function planToAsk(outings, { now = new Date(), asked = [], places = [], placeById = new Map() } = {}) {
+  const day = new Date(`${sessionDate(now)}T12:00:00`);
+  day.setDate(day.getDate() - 1);
+  const yesterday = localDate(day);
+  for (const plan of outings) {
+    if (plan.status !== "planned" || plan.planDate !== yesterday || asked.includes(plan.id)) continue;
+    const place = placeForOuting(plan, places, placeById);
+    if (place) return { plan, place };
+  }
+  return null;
 }
