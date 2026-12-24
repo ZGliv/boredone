@@ -8,24 +8,30 @@ import { placeForOuting } from "../city/cityPlaces";
 import { kindLabel } from "../city/placeText";
 import MapCredit from "../album/MapCredit";
 import PlaceLine from "../album/PlaceLine";
-import { RANK_GROUPS, standings } from "../album/ranks.js";
+import { RANK_GROUPS } from "../album/ranks.js";
 import { useOpenTown, useTowns } from "../album/useTowns.js";
 import { VERDICTS } from "../done/boardView";
+import { renumber } from "../friends/cityRanks.js";
+import SendSheet, { sendable } from "../friends/SendSheet";
+import useCityRanks from "../friends/useCityRanks.js";
 import PlaceThumb from "../place/PlaceThumb";
 import { useLooks } from "../place/looks.js";
 import { SortRow } from "../rank/SortRanking";
-import { Button, Icon, PageHead, Row } from "../ui";
+import { Button, Choice, Icon, PageHead, Row } from "../ui";
 import "./YouPage.css";
 
 const TOP = 10;
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export default function YouPage() {
-  const { account, album, actions, canEdit, outings, done, saves, plans, ranks, places, placeById, ready, navigate, openPlace } = useApp();
+  const { account, album, actions, canEdit, outings, done, saves, plans, places, placeById, ready, navigate, openPlace } = useApp();
   const { towns, settled } = useTowns(), openTown = useOpenTown(), been = towns.filter((t) => t.places.length);
   const drawn = useMemo(() => new Map(towns.flatMap((t) => t.places.map((p) => [p.id, p]))), [towns]);
   const townOf = useMemo(() => new Map(towns.flatMap((t) => t.visitIds.map((id) => [id, t.name]))), [towns]);
-  const { groups } = useMemo(() => standings(ranks, outings), [ranks, outings]), ranked = RANK_GROUPS.filter(({ id }) => groups[id].length);
+  // All of it, or one city's, numbered on its own.
+  const { groups: all, towns: ranksIn, keyOf } = useCityRanks(), [only, setOnly] = useState(""), [sending, setSending] = useState(false);
+  const cities = ranksIn.length > 1 ? ranksIn : [], chosen = cities.some((town) => town.key === only) ? only : "", canSend = sendable(ranksIn).filter((town) => !chosen || town.key === chosen);
+  const groups = useMemo(() => (chosen ? Object.fromEntries(RANK_GROUPS.map(({ id }) => [id, renumber(all[id], ({ outing }) => keyOf.get(outing.id) === chosen)])) : all), [all, keyOf, chosen]), ranked = RANK_GROUPS.filter(({ id }) => groups[id].length);
   const [whole, setWhole] = useState({});
   const lookOf = useLooks(done);
   const here = (outing) => placeForOuting(outing, places, placeById);
@@ -61,6 +67,7 @@ export default function YouPage() {
       {done.length > 0 && <section aria-label="Your ranking">
         <h2 className="group-title">Your ranking</h2>
         <SortRow />
+        {cities.length > 0 && <Choice label="City" options={[{ value: "", label: "All" }, ...cities.map(({ key, name }) => ({ value: key, label: name }))]} value={chosen} onChange={setOnly} />}
         {!ranked.length && <p className="empty-line">Say how a place was when you add a visit, and your ranking starts here.</p>}
         {ranked.map(({ id, name }) => {
           const list = groups[id], more = list.length > TOP && !whole[id];
@@ -85,6 +92,7 @@ export default function YouPage() {
             </div>
           );
         })}
+        {canSend.length > 0 && <Button kind="plain" className="wide you-send" onClick={() => setSending(true)}>Send to a friend</Button>}
       </section>}
 
       <nav className="you-more" aria-label="More">
@@ -97,6 +105,7 @@ export default function YouPage() {
         </ul>
       </nav>
       <MapCredit className="note" />
+      {sending && <SendSheet town={chosen} onClose={() => setSending(false)} />}
     </>
   );
 }

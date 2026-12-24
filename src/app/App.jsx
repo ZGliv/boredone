@@ -16,6 +16,9 @@ import BeenPass from "../been/BeenPass";
 import SortRanking from "../rank/SortRanking";
 import JournalPage from "../pages/JournalPage";
 import SettingsPage from "../pages/SettingsPage";
+import { forgetName } from "../friends/SendSheet";
+import WithPage from "../friends/WithPage";
+import { useFriendList, useListCity } from "../friends/useFriendList.js";
 import { Button, ConfirmProvider, Icon, ToastProvider, useConfirm, useToast } from "../ui";
 import { leaveSteps } from "../ui/useBackStep.js";
 import useWide from "../ui/useWide.js";
@@ -31,7 +34,7 @@ import useBackup from "./useBackup";
 import "./shell.css";
 
 // The map is always there; these open over it.
-const PAGES = { list: ListPage, you: YouPage, pile: PilePage, journal: JournalPage, settings: SettingsPage };
+const PAGES = { list: ListPage, you: YouPage, pile: PilePage, journal: JournalPage, settings: SettingsPage, with: WithPage };
 const NAMES = { map: "Map", list: "List", you: "You", pile: "Saved", journal: "Journal", settings: "Settings" };
 
 // A page that breaks says so and offers a way on, instead of a blank screen.
@@ -59,7 +62,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   const journal = useJournal(store, account);
   const { library, ready, canEdit, drafts, storageError, setStorageError, load } = journal;
   const outings = library.outings;
-  const city = useCityData();
+  const friend = useFriendList(), city = useCityData(friend.waiting);
   const album = useAlbum(city, outings);
   const [ranks, setRanks] = useState(readRanks);
   const rerank = useCallback((change) => setRanks((now) => { const next = change(now); writeRanks(next); return next; }), []);
@@ -100,6 +103,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
   const [placeId, setPlaceId] = useState(() => (pageFromHash() === "place" ? hashTarget() : "")), opened = useRef(null);
   const under = useRef(page === "place" ? history.state?.over || "map" : page);
   if (page !== "place") under.current = page;
+  const cityBefore = useListCity(friend, city, under.current === "with");
   const openPlace = useCallback((place) => leaveSteps(() => { opened.current = place; toast(null);
     // One place after another takes the first one's step in the history.
     history[pageFromHash() === "place" ? "replaceState" : "pushState"]({ over: under.current }, "", `#${targetHash("place", place.id)}`); setPlaceId(place.id); setPage("place"); }), []);
@@ -143,8 +147,9 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
     cityStatus: city.status, cityError: city.error, retryCity: city.retry,
     searchArea:city.searchArea,areaStatus:city.areaStatus,areaMessage:city.areaMessage,photoStatus:city.photoStatus,retryPhotos:city.retryPhotos,
     places: album.places, placeById: album.placeById, states: album.states, album, ranks,
-    // Rank order and swapped places go with "Delete everything".
-    forgetAlbums: () => { rerank(() => ({})); album.forgetSwaps(); },
+    friend: { ...friend, cityBefore },
+    // Rank order, swapped places and your name on a list go with "Delete everything".
+    forgetAlbums: () => { rerank(() => ({})); album.forgetSwaps(); forgetName(); },
     outings, saves, plans, done, ready, canEdit, drafts,
     actions: { put: actions.put, remove: actions.remove, addPlan: actions.addPlan, saveVisit: actions.saveVisit, visit: actions.visit, edit: actions.edit, manual: actions.manual, openEditor: setEditor,
       // Over everything: ticking off places you have been, putting the unranked in order.
@@ -152,7 +157,7 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
     justTicked,
     toast, confirm, account, backup, store, journal,
   };
-  const Page = PAGES[under.current], overlaid = page === "place", name = NAMES[under.current];
+  const Page = PAGES[under.current], overlaid = page === "place", name = under.current === "with" ? friend.title : NAMES[under.current];
   const standing = overlaid ? openPlaceRecord : page === "map" ? pinned : null, peek = !overlaid && !wide;
   const title = overlaid ? openPlaceRecord?.name || "" : page === "map" ? "" : name;
   useEffect(() => { document.title = title ? `${title}, Boredone` : "Boredone"; }, [title]);

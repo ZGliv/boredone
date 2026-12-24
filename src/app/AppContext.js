@@ -3,7 +3,8 @@ import { createContext, useContext } from "react";
 // Everything a screen needs, from one hook: const app = useApp().
 //
 // Navigation
-//   page                  "map" | "list" | "you" | "pile" | "journal" | "settings" | "place"
+//   page                  "map" | "list" | "you" | "pile" | "journal" | "settings" | "place" | "with"
+//   friend                the list a friend's link opened (src/friends/useFriendList.js)
 //   navigate(page)        change page (also updates the URL hash)
 //   openPlace(place)      its own page, over the one you are on
 // City (one set of places everywhere; see src/city/cityPlaces.js)
