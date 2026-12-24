@@ -11,5 +11,6 @@
 .city-panel .row-trail { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .city-panel .row-trail .icon { color: var(--green); }
 .city-none { padding: 10px 0; color: var(--muted); }
+.city-found .rows + .btn { margin-top: 12px; }
 .city-map { display: grid; gap: 16px; }
 .city-photo .photo-frame { height: 160px; }

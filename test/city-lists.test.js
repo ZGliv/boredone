@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CITY_ALIASES, cityFromList, findCities, validCity } from "../src/city/worldCities.js";
+import { CITY_ALIASES, cityFromList, closeCities, findCities, validCity } from "../src/city/worldCities.js";
 import { storedChoice } from "../src/city/useCityData.js";
 import { albumRowFor } from "../src/album/album.js";
 import { normalizeName } from "../src/cityBoard.js";
@@ -53,4 +53,23 @@ test("the chosen city is kept until its guide downloads, and only while it is th
   values.set("boredone.city", "columbus");
   assert.equal(storedChoice(), null);
   for (const broken of ["{", "null", JSON.stringify({ id: "columbus" })]) { values.set("boredone.city.choice", broken); assert.equal(storedChoice(), null); }
+});
+
+test("a city found before the directory is in is the same one after", () => {
+  for (const name of ["Lisbon", "Cologne", "New York", "nyc", "Tokyo", "Pittsburgh", "Songdo"]) {
+    const [early] = findCities([null, null], index, name), [late] = findCities([cities, null], index, name);
+    assert.deepEqual([early?.id, early?.name], [late.id, late.name], name);
+  }
+});
+
+test("a small slip gets a suggestion, and letters in the middle of a name do not count when better is there", () => {
+  const near = (query) => { assert.deepEqual(findCities([cities], index, query), [], query); return closeCities([cities], index, query).map((city) => city.name); };
+  assert.deepEqual(near("Bozemen"), ["Bozeman"]);
+  assert.equal(near("Mattera")[0], "Matera");
+  assert.equal(near("Lisbno")[0], "Lisbon");
+  assert.equal(near("San Fransisco")[0], "San Francisco");
+  assert.deepEqual(near("Zzyxville"), []);
+  const erie = findCities([cities], index, "Erie").map((city) => city.name);
+  assert.ok(erie.includes("Fort Erie") && !erie.some((name) => /scierie|frameries|bougeries/i.test(name)), erie.join());
+  assert.ok(findCities([cities], index, "ittsburg").length, "the middle still finds what nothing else does");
 });

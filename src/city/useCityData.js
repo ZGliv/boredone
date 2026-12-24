@@ -101,7 +101,9 @@ export default function useCityData() {
   function setCityId(value) {
     // Availability is a picker projection, never part of stored geographic metadata.
     if(value&&typeof value==='object'){const {guideAvailability,...choice}=value;value=choice;}
-    const id=typeof value==='string'?value:value.id;
+    // A city found before the directory was in may go by another id after it.
+    const known=typeof value==='object'&&worldCities.find(city=>city.name===value.name&&city.center.lat===value.center?.lat&&city.center.lng===value.center?.lng);
+    const id=typeof value==='string'?value:(known||value).id;
     const choice=packById(id)||worldCities.find(city=>city.id===id)||(typeof value==='object'&&value);
     if(!choice)return;
     if(!packById(id))setWorldCities(previous=>[choice,...previous.filter(city=>city.id!==id)].slice(0,12));
