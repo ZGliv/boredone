@@ -19,9 +19,11 @@
 .list-tick { margin-top: 16px; }
 .list-tick + .list-more { margin-top: 10px; }
 .page-list .group-title { margin-bottom: 2px; }
-/* A part of town: the whole line is the button, a finished one's to open it. As
-   high as a finger needs, and the line stands where a plain one does. */
-.page-list .group-title > button { position: relative; z-index: 1; margin: -12px 0 -11px; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+/* A part of town: the whole line is the button, a finished one's to open it. It
+   stands where a plain heading does, however many lines its name takes; what a
+   finger needs beyond that reaches over the space around it. */
+.page-list .group-title > button { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.page-list .group-title > button::after { content: ""; position: absolute; top: 50%; left: 0; right: 0; height: max(100%, 44px); transform: translateY(-50%); }
 .page-list .group-title > button > span { flex: 1; min-width: 0; }
 .page-list .group-title > button svg { color: var(--green); }
 .page-list .group-title .is-all { color: var(--green); font-weight: 700; }
