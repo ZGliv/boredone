@@ -385,8 +385,8 @@ async function steps(browser, [width, height], out, full) {
   await record("tonight");
   await page.locator(".tn-pick", { hasText: "Primanti" }).click();
   await button("Go tonight").click();
-  await page.locator(".tn .is-open").getByRole("button", { name: /I went/ }).waitFor();
-  check(/^Directions$/.test(await page.locator(".tn .is-open .btn-main").innerText()), "Directions is not the main button once it is the plan");
+  // Once it is the plan, the way there is the main button.
+  await page.locator(".tn .is-open .btn-main", { hasText: /^Directions$/ }).waitFor();
   await record("on tonight's plan");
   // "Not tonight" takes it off, also for a second look; Undo puts it back.
   await page.locator(".tn .is-open").getByRole("button", { name: "Not tonight" }).click();
