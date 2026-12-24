@@ -70,6 +70,7 @@ export default function useAlbum(city, outings) {
     settled: !id || beyond.id === id, beyondFailed: beyond.id === id && !beyond.rows,
     index, status, stamps, parts, visits, visitedElsewhere, places, placeById, states, swaps,
     retry: () => { setAttempt((n) => n + 1); if (city.status === "error") city.retry(); },
+    canSwap: (place) => !!album && !!spareFor(album, swaps[id] || {}, place),
     // Takes a place off the list for the next spare. Returns the new place's
     // name and an undo, or null when there is nothing left to swap in.
     swap(place) {

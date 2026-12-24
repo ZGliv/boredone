@@ -66,7 +66,7 @@ function Place({ place: record, back, peek, onBack, onClose, onExpand, onPeekHei
   const planned = plan && (plan.planDate === tonightDate() ? "On tonight's plan" : `Planned: ${planDay(plan.planDate, tonightDate())}`);
   function swap() {
     const done = album.swap(place);
-    if (!done) { toast("No other place left to swap in"); return; }
+    if (!done) return;
     (back ? onBack : onClose)();
     toast(`${done.name} is on your list instead`, { action: { label: "Undo", run: done.undo } });
   }
@@ -124,7 +124,7 @@ function Place({ place: record, back, peek, onBack, onClose, onExpand, onPeekHei
             : elsewhere?.city ? <button type="button" onClick={showThere}><span>Show on map</span><small>{elsewhere.name}</small><Icon name="map" size={18} /></button>
             : street && <div><span>Address</span><small>{street}</small></div>}
           {place.website && <a href={place.website} target="_blank" rel="noreferrer"><span>Website</span><Icon name="out" size={18} /></a>}
-          {!visit && album.status === "ready" && album.stamps.some((s) => s.id === place.id) && <button type="button" onClick={swap}><span>Swap it for another place</span><Icon name="shuffle" size={18} /></button>}
+          {!visit && album.status === "ready" && album.stamps.some((s) => s.id === place.id) && album.canSwap(place) && <button type="button" onClick={swap}><span>Swap it for another place</span><Icon name="shuffle" size={18} /></button>}
         </div>
         {written && place.sourceUrl && !(about && written === "Wikipedia") && <p className="note"><a href={place.sourceUrl} target="_blank" rel="noreferrer">Read on {written}</a>. {place.line ? "The line at the top is shortened from it" : "Most of this list is picked from it"}, by its volunteer writers, under <a href={CC} target="_blank" rel="noreferrer">CC BY-SA 4.0</a>.</p>}
         {articleUrl && !about && written !== "Wikipedia" && <p className="note"><a href={articleUrl} target="_blank" rel="noreferrer">Read on Wikipedia</a></p>}
