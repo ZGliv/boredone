@@ -12,8 +12,9 @@
 import { validCity } from "../city/worldCities.js";
 import { normalizeKind } from "../venues.js";
 
-export const MOST = 100, MAX_LINK = 8000;
-const MAX_TEXT = 65536, MAX_BY = 40, MAX_NAME = 180;
+// A name of MAX_BY letters leaves the title room for the city.
+export const MOST = 100, MAX_LINK = 8000, MAX_BY = 24;
+const MAX_TEXT = 65536, MAX_NAME = 180;
 // A place's name in its list's file (stampKey), which is one of plain letters.
 const KEY = /^[\p{L}\p{M}\p{N}-]{1,120}$/u;
 const no = (why) => Object.assign(new Error(why), { why });

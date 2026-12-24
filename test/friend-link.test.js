@@ -60,7 +60,7 @@ test("a link made by hand is held to the same rules", async () => {
   assert.equal(await why(await forge(ok)), "read");
   const long = "n".repeat(181);
   for (const text of ["", "pittsburgh", "pittsburgh\nZack", "pittsburgh\nZack\n", "pittsburgh\nZack\n4heinz-hall", "pittsburgh\nZack\n5", "pittsburgh\nZack\n5a b", "pittsburgh\nZack\n5https://x.example", "../x\nZack\n5a",
-    `pittsburgh\n${"Z".repeat(41)}\n5a`, "pittsburgh\nZ\tk\n5a", "pittsburgh\nZack\u202e\n5a", `pittsburgh\nZack\n5!${long}\tbar`, "pittsburgh\nZack\n5!\tbar", "pittsburgh\nZack\n5!Bar\tBar!", "pittsburgh\nZack\n5!Bar",
+    `pittsburgh\n${"Z".repeat(25)}\n5a`, "pittsburgh\nZ\tk\n5a", "pittsburgh\nZack\u202e\n5a", `pittsburgh\nZack\n5!${long}\tbar`, "pittsburgh\nZack\n5!\tbar", "pittsburgh\nZack\n5!Bar\tBar!", "pittsburgh\nZack\n5!Bar",
     "pittsburgh\nZack\n5!Bar\tbar\t91.0000\t0.0000", "pittsburgh\nZack\n5!Bar\tbar\t1.0000\t181.0000", "pittsburgh\nZack\n5!Bar\tbar\t1.0000", "pittsburgh\nZack\n5!Bar\tbar\tNaN\t1.0000", "pittsburgh\nZack\n5!Bar\tbar\t1.0000\t1.0000\thttps://x.example",
     "!geonames-1\tX\t\t1.0000\t1.0000\nZack\n5a", "!evil\tX\t\t1.0000\t1.0000\nZack\n5!Bar\tbar", "!geonames-1\tX\t\nZack\n5!Bar\tbar", `pittsburgh\nZack${"\n5a".repeat(101)}`])
     assert.equal(await why(await forge(text)), "damaged", JSON.stringify(text.slice(0, 60)));

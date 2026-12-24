@@ -11,7 +11,7 @@ import { verdictLabel } from "../done/boardView";
 import { lookOf } from "../place/looks.js";
 import { Button, Icon, IconButton, Row, Sheet } from "../ui";
 import { isTyped, LEAST, toSend } from "./cityRanks.js";
-import { cleanName, linkTo, MOST, pack, whose } from "./link.js";
+import { cleanName, linkTo, MAX_BY, MOST, pack, whose } from "./link.js";
 import useCityRanks from "./useCityRanks.js";
 import "./friends.css";
 
@@ -68,8 +68,9 @@ function Sending({ town, groups, keyOf, onSent }) {
     if (why) { setMade({ inside, why }); return; }
     if (shares) {
       try { await navigator.share({ text: `${by.trim() ? whose(cleanName(by), town.name) : `My ${town.name}`}, ${count(rows.length)}`, url }); onSent(); }
-      // Called off, there is nothing to say. Refused, there is still the link.
-      catch (error) { if (error.name !== "AbortError") setShares(false); }
+      // Called off, or pressed twice and open already, there is nothing to say.
+      // Refused, there is still the link.
+      catch (error) { if (!["AbortError", "InvalidStateError"].includes(error.name)) setShares(false); }
       return;
     }
     try { await navigator.clipboard.writeText(url); setCopied(true); } catch { setByHand(url); }
@@ -96,8 +97,8 @@ function Sending({ town, groups, keyOf, onSent }) {
   return (
     <div ref={body} className="send-body" tabIndex={-1}>
       <label className="field"><span>Your name, if you like</span>
-        <input className="input" value={by} maxLength={40} autoComplete="given-name" onChange={(event) => { setBy(event.target.value); writeName(cleanName(event.target.value)); }} /></label>
-      <p className="note">Only the names, order and how you liked them are sent. No dates, notes, photos or who you were with. A sent link cannot be taken back.</p>
+        <input className="input" value={by} maxLength={MAX_BY} autoComplete="given-name" onChange={(event) => { setBy(event.target.value); writeName(cleanName(event.target.value)); }} /></label>
+      <p className="note">Only the places, their order and how you liked them are sent. No dates, notes, photos or who you were with. A sent link cannot be taken back.</p>
       {regretted && <Row className="send-switch" role="switch" aria-checked={again} title="Include places you would not go back to" trail={<span className={`tick${again ? " is-on" : ""}`}>{again && <Icon name="check" size={16} />}</span>} onClick={() => setAgain(!again)} />}
       {going.map((group) => (
         <section key={group.id} aria-label={group.name}>
