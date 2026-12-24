@@ -107,6 +107,8 @@ function Visit({ people = [], ranks, onRanks, preserveDate = false, ...props }) 
     update({ rating: verdict });
   }
 
+  // Said aloud in place of a number, so the arrows are still heard to move it.
+  const beside = at > 0 ? `, below ${rows[at - 1].outing.place.name}` : rows.length ? `, above ${rows[0].outing.place.name}` : "";
   const save = busy ? "Saving" : rank ? `Save as ${rank}` : at >= 0 ? "Save" : unsettled ? "Save, rank later" : "Just save it";
   // The rest of the visit waits behind one row, open when there is something in it.
   const [details, setDetails] = useState(!!(draft.photos.length || draft.with || draft.notes)), open = details || !draft.visitDate;
@@ -158,7 +160,7 @@ function Visit({ people = [], ranks, onRanks, preserveDate = false, ...props }) 
               {!own && <p className="note">Its number comes when the ones you liked more are in order.</p>}
               {(from > 0 || to < rows.length) && <Button kind="text" onClick={() => { remember(true); setWhole(true); }}>Show all {rows.length + 1}</Button>}
             </>}
-            <span className="sr-only" role="status">{at < 0 ? "" : `${rank || at + 1} of ${rows.length + 1}`}</span>
+            <span className="sr-only" role="status">{at < 0 ? "" : own ? `${rank} of ${rows.length + 1}` : `No number yet${beside}`}</span>
           </section>}
 
           <Row className="went-more" title="Date, photos, who with, a note" aria-expanded={open} trail={<>{shortVisitDay(draft.visitDate)}<Icon name={open ? "up" : "down"} size={18} /></>} onClick={unfold} />
