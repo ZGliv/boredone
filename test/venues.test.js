@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {isVenue,matchesVenueMood} from '../src/venues.js';
+import {cityFromPack} from '../src/city/cityPlaces.js';
+import {isVenue,matchesVenueMood,withoutDocks} from '../src/venues.js';
 import {selectAreaPlaces} from '../server/offline-area.js';
 import {normalizePlaces,buildQuery} from '../server/discovery.js';
 import {preloadedDiscovery,DEFAULT_AREA} from '../src/preloaded.js';
@@ -172,4 +173,14 @@ test('sports filters active outings without mixing restaurants or creative activ
  }
  for(const category of ['restaurant','pub','art_studio','tabletop_gaming','gym']) assert.equal(matchesVenueMood({category},'sports'),false);
  assert.ok(matchesVenueMood({category:'art_studio'},'play'));
+});
+
+test('bike docks are no places to go; a rental shop with its own website is',()=>{
+ const rental=(id,name,website='')=>({id,name,category:'bicycle rental',lat:35.6+Number(id)/1000,lng:139.7,website});
+ const docks=[rental('1','HELLO CYCLING'),rental('2','HELLO CYCLING'),rental('3','Ecobici Reforma'),...[4,5,6].map(n=>rental(String(n),'Docomo','https://docomo.example/')),rental('7','Station 12','https://share.example/')];
+ const shop=rental('8','Tokyo Bike Tours','https://tours.example/'),cafe={...rental('9','HELLO CYCLING'),category:'cafe'};
+ assert.deepEqual(withoutDocks([...docks,shop,cafe]).map(p=>p.id),['8','9']);
+ const plain=[cafe];assert.equal(withoutDocks(plain),plain);
+ const {places,board}=cityFromPack({slug:'tokyo',shortName:'Tokyo',release:'x',places:[...docks,shop,cafe].map(p=>({...p,address:'',source:'x'}))});
+ assert.deepEqual(places.map(p=>p.id),['8','9']);assert.equal(board.total,2);
 });
