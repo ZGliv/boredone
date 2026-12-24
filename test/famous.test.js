@@ -38,6 +38,24 @@ test("no place is on a list twice, counted wrong, or shown with a picture that e
   assert.deepEqual(wrong, []);
 });
 
+// A sight can stand on its list already under another id, some way off if it is
+// a stream or a mountain. Only what was added or put right is held to this.
+test("no sight was added next to itself, or with another's picture or a credit that names nobody", () => {
+  const towns = new Set(JSON.parse(readFileSync(new URL("../scripts/albums/sights.json", import.meta.url))).map((town) => town.id)), wrong = [];
+  const plain = (name) => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\(.*?\)|\bthe\b|[^\p{L}\p{N}]/gu, "");
+  for (const [id, { places }] of albums) {
+    const ours = new Set([...keys(famous.add[id] || []), ...(famous.promote[id] || []), ...Object.keys(famous.fix[id] || {}), ...(towns.has(id) ? keys(places) : [])]);
+    places.forEach((a, i) => {
+      if (ours.has(a.i) && a.p && /public domain|you may select|@|mail:/i.test(a.p[1])) wrong.push(`${id} ${a.n}: photo by ${a.p[1]}`);
+      for (const b of places.slice(i + 1)) if (ours.has(a.i) || ours.has(b.i)) {
+        if (plain(a.n) === plain(b.n) || (a.w && a.w === b.w)) wrong.push(`${id} has ${a.n} twice`);
+        if (a.p && a.p[0] === b.p?.[0]) wrong.push(`${id} shows ${a.n} and ${b.n} with one picture`);
+      }
+    });
+  }
+  assert.deepEqual(wrong, []);
+});
+
 // Visits, ranks and swaps are kept under a place's id, so an id once given must
 // stay on its city's file, on the list or among the spares.
 const SINCE = "9d1d99d0";

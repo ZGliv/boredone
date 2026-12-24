@@ -2,11 +2,12 @@
 //   node scripts/albums/sights.mjs           towns in sights.json without a list
 //   node scripts/albums/districts.mjs <id>   then their districts
 // sights.json names each town and its places, in the order they stand on the
-// list: [Wikidata id, kind, name, photo when the entry's own won't do]. They
-// were picked and read by a person from the sights Wikidata knows near the
-// town, most widely known first, at most six of a kind. The rest comes from
-// Wikidata and Commons. A place without a free photo is left out, and so is a
-// town with fewer than eight places.
+// list: [Wikidata id, kind, name, photo when the entry's own won't do], or in
+// the photo's place { photo, at, title } when the entry's point or its English
+// article is wrong too. They were picked and read by a person from the sights
+// Wikidata knows near the town, most widely known first, at most six of a kind.
+// The rest comes from Wikidata and Commons. A place without a free photo is
+// left out, and so is a town with fewer than eight places.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { cityFiles } from "./cities.mjs";
 import { fileInfo, request, wait } from "./commons.mjs";
@@ -24,13 +25,14 @@ for (let i = 0; i < ids.length; i += 50) {
   }
   await wait(500);
 }
-const photoOf = ([q, , , photo]) => photo || entries.get(q)?.photo;
+const own = ([, , , own]) => (typeof own === "string" ? { photo: own } : own || {});
+const photoOf = (row) => own(row).photo || entries.get(row[0])?.photo;
 await fileInfo(wanted.flatMap((town) => town.places.map(photoOf)), cache, () => writeFileSync(CACHE, JSON.stringify(cache)));
 let kept = 0;
 for (const { places, geonames, ...town } of wanted) {
   const stamps = places.map((row) => {
-    const [i, k, n] = row, { at, title, known } = entries.get(i) || {}, p = cache.file[photoOf(row)];
-    return at && p ? { i, n, k, s: known >= 15 ? 9 : known >= 8 ? 8 : known >= 4 ? 7 : 6, lat: Number(at.latitude.toFixed(5)), lng: Number(at.longitude.toFixed(5)), ...(title && { w: title }), p } : null;
+    const [i, k, n] = row, entry = entries.get(i) || {}, { known } = entry, { at = entry.at && [entry.at.latitude, entry.at.longitude], title = entry.title } = own(row), p = cache.file[photoOf(row)];
+    return at && p ? { i, n, k, s: known >= 15 ? 9 : known >= 8 ? 8 : known >= 4 ? 7 : 6, lat: Number(at[0].toFixed(5)), lng: Number(at[1].toFixed(5)), ...(title && { w: title }), p } : null;
   }).filter(Boolean);
   if (stamps.length < LEAST) { console.log(`${town.id}: only ${stamps.length}, no list`); continue; }
   // From nine down as the list goes on, never more than its fame says, and

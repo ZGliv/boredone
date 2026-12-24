@@ -64,7 +64,7 @@
     "bangkok": [
       {"i":"Q724970","n":"Wat Arun","k":"worship","s":9,"lat":13.74369,"lng":100.48892,"w":"Wat Arun","h":"Wat Arun","p":["b/bd/Wat_Arun_from_Chao_Phraya_River.jpg","Diliff","CC BY 2.5"]},
       {"i":"Q1059910","n":"Wat Pho","k":"worship","s":9,"lat":13.74639,"lng":100.49361,"w":"Wat Pho","h":"Tha Tien Community","p":["4/41/Altar_at_Wat_Pho.jpg","Muhammad Fridho Damora Harahap","CC BY-SA 4.0"]},
-      {"i":"Q1518029","n":"Yaowarat Road (Chinatown)","k":"neighborhood","s":9,"lat":13.7388,"lng":100.51218,"w":"Yaowarat Road","h":"Samphanthawong","p":["d/d8/2016_Bangkok%2C_Dystrykt_Samphanthawong%2C_Ulica_Yaowarat_%2805%29.jpg","Photo: Marcin Konsek / Wikimedia Commons","CC BY-SA 4.0"]}
+      {"i":"Q1518029","n":"Yaowarat Road (Chinatown)","k":"neighborhood","s":9,"lat":13.7388,"lng":100.51218,"w":"Yaowarat Road","h":"Samphanthawong","p":["d/d8/2016_Bangkok%2C_Dystrykt_Samphanthawong%2C_Ulica_Yaowarat_%2805%29.jpg","Marcin Konsek / Wikimedia Commons","CC BY-SA 4.0"]}
     ],
     "banja-luka": [
       {"i":"Q2784755","n":"Museum of Contemporary Art","k":"gallery","s":9,"lat":44.7723,"lng":17.1897,"w":"Museum of Modern Art of Republika Srpska","h":"Centar","p":["c/cb/%D0%9C%D1%83%D0%B7%D0%B5%D1%98_%D1%81%D0%B0%D0%B2%D1%80%D0%B5%D0%BC%D0%B5%D0%BD%D0%B5_%D1%83%D0%BC%D1%98%D0%B5%D1%82%D0%BD%D0%BE%D1%81%D1%82%D0%B8_%D0%A0%D0%B5%D0%BF%D1%83%D0%B1%D0%BB%D0%B8%D0%BA%D0%B5_%D0%A1%D1%80%D0%BF%D1%81%D0%BA%D0%B52.jpg","Rade Nagraisalovic","CC BY-SA 4.0"]}
@@ -158,7 +158,7 @@
       {"i":"Q15271","n":"Monte Generoso","k":"viewpoint","s":9,"lat":45.93129,"lng":9.01998,"w":"Monte Generoso","p":["6/63/31MonteGeneroso.jpg","MarkusMark","CC BY-SA 3.0"]}
     ],
     "canberra": [
-      {"i":"Q1642390","n":"Lake Burley Griffin","k":"landmark","s":8,"lat":-35.29333,"lng":149.11389,"w":"Lake Burley Griffin","h":"Acton","p":["2/23/Lake_Burley_Griffin_From_Black_Mountain_Tower_%28cropped%29.jpg","JJ Harrison ( jjharrison89@facebook.com )","CC BY-SA 3.0"]}
+      {"i":"Q1642390","n":"Lake Burley Griffin","k":"landmark","s":8,"lat":-35.29333,"lng":149.11389,"w":"Lake Burley Griffin","h":"Acton","p":["2/23/Lake_Burley_Griffin_From_Black_Mountain_Tower_%28cropped%29.jpg","JJ Harrison","CC BY-SA 3.0"]}
     ],
     "canggu": [
       {"i":"Q515253","n":"Tanah Lot","k":"worship","s":9,"lat":-8.62114,"lng":115.08675,"w":"Tanah Lot","p":["2/2b/Bali_-_Pura_Tanah_Lot%2C_20220827_1005_1141.jpg","Jakub Hałun","CC BY-SA 4.0"]}
@@ -246,9 +246,6 @@
       {"i":"Q931733","n":"City Walls","k":"landmark","s":9,"lat":42.64,"lng":18.108,"w":"Walls of Dubrovnik","h":"Grad","p":["c/c4/Dubrovnik_Stadtmauer.jpg","JSB","CC BY-SA 3.0"]},
       {"i":"Q1818100","n":"Stradun","k":"landmark","s":9,"lat":42.6414,"lng":18.1081,"w":"Stradun (street)","h":"Grad","p":["f/f6/Main_street-Dubrovnik-2.jpg","I, Beyond silence","CC BY-SA 3.0"]}
     ],
-    "dujiangyan": [
-      {"i":"Q905536","n":"Mount Qingcheng","k":"landmark","s":9,"lat":31.002,"lng":103.605,"w":"Mount Qingcheng","p":["c/cd/%E9%9D%92%E5%9F%8E%E5%B1%B1_Mount_Qingcheng_2017.jpg","JianEn Yu","CC BY 2.0"]}
-    ],
     "edinburgh": [
       {"i":"Q712311","n":"Arthur's Seat","k":"viewpoint","s":9,"lat":55.94417,"lng":-3.16194,"w":"Arthur's Seat","h":"Prestonfield","p":["9/9c/Edinburgh_Arthur_Seat_dsc06165.jpg","David Monniaux","CC BY-SA 3.0"]},
       {"i":"Q852908","n":"Royal Mile","k":"landmark","s":9,"lat":55.95056,"lng":-3.18556,"w":"Royal Mile","h":"Old Town","p":["8/8d/High_Street%2C_Edinburgh.JPG","Kim Traynor","CC BY-SA 3.0"]}
@@ -331,7 +328,7 @@
       {"i":"Q9504937","n":"Ariel Sharon Park","k":"park","s":9,"lat":32.02692,"lng":34.82409,"w":"Ariel Sharon Park","h":"Yitzhak Sadeh","p":["a/a6/Hiria.jpg","דובב","CC BY 2.5"]}
     ],
     "honfleur": [
-      {"i":"Q504710","n":"Pont de Normandie","k":"landmark","s":9,"lat":49.43222,"lng":0.27389,"w":"Pont de Normandie","p":["6/65/Sandouville_-_76430_-_2024.07.04_-_Johnsons_-_Yutong_TC9_%C2%A9_Anthony_Levrot.jpg","Anthony Levrot","CC BY-SA 4.0"]}
+      {"i":"Q504710","n":"Pont de Normandie","k":"landmark","s":9,"lat":49.43222,"lng":0.27389,"w":"Pont de Normandie","p":["e/ed/FR-Honfleur-bruecke-normandie-2.jpg","Balou46","CC BY-SA 4.0"]}
     ],
     "hong-kong": [
       {"i":"Q17541","n":"Victoria Peak","k":"viewpoint","s":9,"lat":22.27547,"lng":114.14383,"w":"Victoria Peak","h":"Victoria Peak","p":["7/7d/High_West_and_Victoria_Peak_from_Victoria_Gap_%28crop1%29.jpg","Daniel Case","CC BY-SA 3.0"]}
@@ -359,7 +356,7 @@
       {"i":"Q668641","n":"Spice Bazaar","k":"market","s":8,"lat":41.01639,"lng":28.97056,"w":"Spice Bazaar","h":"Rüstempaşa","p":["6/68/Spice_Bazaar_Istanbul_Feb_2020%2C_img_2.jpg","Robot8A","CC BY-SA 4.0"]}
     ],
     "izmir": [
-      {"i":"Q3696052","n":"İzmir Clock Tower","k":"landmark","s":9,"lat":38.41886,"lng":27.12867,"w":"İzmir Clock Tower","h":"Konak","p":["2/2e/Izmir_square_clock_tower.jpg","User:Sailko","CC BY-SA 3.0"]}
+      {"i":"Q3696052","n":"İzmir Clock Tower","k":"landmark","s":9,"lat":38.41886,"lng":27.12867,"w":"İzmir Clock Tower","h":"Konak","p":["2/2e/Izmir_square_clock_tower.jpg","Sailko","CC BY-SA 3.0"]}
     ],
     "jericho": [
       {"i":"Q60305","n":"Tower of Jericho","k":"landmark","s":9,"lat":31.8708,"lng":35.4439,"w":"Tower of Jericho","h":"Ain Al Soltan","p":["0/03/Tower_of_Jericho.jpg","Reinhard Dietrich","Public domain"]}
@@ -370,7 +367,7 @@
       {"i":"Q947597","n":"Damascus Gate","k":"landmark","s":9,"lat":31.78164,"lng":35.2305,"w":"Damascus Gate","h":"Muslim Quarter","p":["8/82/Damascus_Gate_IMG_3146.jpg","بدارين","CC BY-SA 4.0"]}
     ],
     "junagadh": [
-      {"i":"Q1747217","n":"Mount Girnar","k":"landmark","s":9,"lat":21.51696,"lng":70.53154,"w":"Girnar","p":["8/89/Dattatreya_Temple_of_Girnar.JPG","Sachinvenga","CC BY-SA 4.0"]}
+      {"i":"Q1747217","n":"Mount Girnar","k":"landmark","s":9,"lat":21.49472,"lng":70.50556,"w":"Girnar","p":["8/89/Dattatreya_Temple_of_Girnar.JPG","Sachinvenga","CC BY-SA 4.0"]}
     ],
     "kamakura": [
       {"i":"Q989803","n":"Enoshima","k":"landmark","s":9,"lat":35.29933,"lng":139.48091,"w":"Enoshima","h":"Enoshima 1","p":["7/7d/Enoshima_06.jpg","Σ64","CC BY 4.0"]}
@@ -386,7 +383,7 @@
       {"i":"Q2528801","n":"Märcani Mosque","k":"worship","s":9,"lat":55.77972,"lng":49.1175,"w":"Märcani Mosque","p":["4/40/Old_Tatar_Sloboda_in_Kazan_%28April_2025%29_-_0_4.jpg","Vyacheslav Bukharov","CC BY-SA 4.0"]}
     ],
     "kharkiv-706483": [
-      {"i":"Q4369380","n":"Intercession Cathedral","k":"worship","s":9,"lat":49.99169,"lng":36.22885,"w":"Intercession Cathedral, Kharkiv","h":"University Hill","p":["1/14/Intercession_Cathedral%2C_Kharkiv_2010_-_03.jpg","Photo: Sergiy Bobok . From Wikimedia Commons . License CC BY-SA 4.0 . Фото:…","CC BY-SA 4.0"]}
+      {"i":"Q4369380","n":"Intercession Cathedral","k":"worship","s":9,"lat":49.99169,"lng":36.22885,"w":"Intercession Cathedral, Kharkiv","h":"University Hill","p":["1/14/Intercession_Cathedral%2C_Kharkiv_2010_-_03.jpg","Sergiy Bobok","CC BY-SA 4.0"]}
     ],
     "kichijoji": [
       {"i":"Q947907","n":"Ghibli Museum","k":"museum","s":9,"lat":35.69623,"lng":139.57043,"w":"Ghibli Museum","h":"Shimo-Renjaku 1","p":["f/f8/%E3%82%B8%E3%83%96%E3%83%AA%E7%BE%8E%E8%A1%93%E9%A4%A8_-_panoramio_%282%29.jpg","伊部リコ","CC BY 3.0"]}
@@ -429,7 +426,7 @@
       {"i":"Q1563071","n":"Le Mans Cathedral","k":"worship","s":9,"lat":48.00917,"lng":0.19889,"w":"Le Mans Cathedral","h":"Cité Plantagenêt","p":["8/81/Le_Mans_1.JPG","Pepijntje","Public domain"]}
     ],
     "lisbon": [
-      {"i":"Q985517","n":"Alfama","k":"neighborhood","s":8,"lat":38.71066,"lng":-9.13238,"w":"Alfama","h":"Sé","p":["b/b3/MiradouroSantaLuzia.JPG","","Public domain"]}
+      {"i":"Q985517","n":"Alfama","k":"neighborhood","s":8,"lat":38.71066,"lng":-9.13238,"w":"Alfama","h":"Sé","p":["3/3f/12_2016_Miradouro_das_Portas_do_Sol_Lisbon_9699.jpg","Mariordo (Mario Roberto Durán Ortiz)","CC BY-SA 4.0"]}
     ],
     "liverpool": [
       {"i":"Q45671","n":"Anfield","k":"sports_venue","s":10,"lat":53.43083,"lng":-2.96083,"w":"Anfield","h":"Anfield","p":["f/f8/Liverpool_anfield_road_stadium.jpg","Arne Müseler / www.arne-mueseler.com","CC BY-SA 3.0 de"]}
@@ -464,7 +461,7 @@
       {"i":"Q947912","n":"Fort Eben-Emael","k":"landmark","s":9,"lat":50.79722,"lng":5.68083,"w":"Fort Ében-Émael","p":["b/b5/Fort_Eben-Emael_Blok_I_7-06-2024_15-07-54.jpg","Paul Hermans","CC BY-SA 4.0"]}
     ],
     "madinah-109223": [
-      {"i":"Q1436040","n":"Mount Uhud","k":"landmark","s":9,"lat":24.51028,"lng":39.61389,"w":"Mount Uhud","p":["7/74/Mount_Uhud.JPG","Adiput ( talk )","Public domain"]}
+      {"i":"Q1436040","n":"Mount Uhud","k":"landmark","s":9,"lat":24.51028,"lng":39.61389,"w":"Mount Uhud","p":["7/74/Mount_Uhud.JPG","Adiput","Public domain"]}
     ],
     "madrid": [
       {"i":"Q1326261","n":"Plaza de España","k":"landmark","s":8,"lat":40.42339,"lng":-3.71223,"w":"Plaza de España, Madrid","h":"Universidad","p":["f/fb/Plaza_de_Espa%C3%B1a_de_Madrid_-_02.jpg","Carlos Delgado","CC BY-SA 3.0"]},
@@ -484,11 +481,11 @@
       {"i":"Q622500","n":"Château d'If","k":"landmark","s":9,"lat":43.27986,"lng":5.32514,"w":"Château d'If","p":["7/70/Ch%C3%A2teau_d%27If_%40_Baie_de_Marseille_01.jpg","Rémih","CC BY-SA 4.0"]}
     ],
     "maspalomas": [
-      {"i":"Q1929363","n":"Playa del Inglés","k":"beach","s":9,"lat":27.75,"lng":-15.58056,"w":"Playa del Inglés","h":"Campo de Golf","p":["0/0f/Playa_des_ingles_shoppingbeach.jpg","Wouter Hagens","Public domain"]}
+      {"i":"Q1929363","n":"Playa del Inglés","k":"beach","s":9,"lat":27.75948,"lng":-15.57408,"w":"Playa del Inglés","h":"Playa del Inglés","p":["0/0f/Playa_des_ingles_shoppingbeach.jpg","Wouter Hagens","Public domain"]}
     ],
     "mecca": [
       {"i":"Q189476","n":"Abraj Al Bait","k":"landmark","s":10,"lat":21.41889,"lng":39.82639,"w":"The Clock Towers","h":"Ajyad","p":["f/f4/Abraj-al-Bait-Towers.JPG","King Eliot","CC BY-SA 3.0"]},
-      {"i":"Q1033157","n":"Jabal al-Nour","k":"landmark","s":9,"lat":21.45806,"lng":39.86139,"w":"Jabal al-Nour","h":"Jabal An Noor","p":["9/95/Jabal_Nur.JPG","Adiput ( talk )","Public domain"]}
+      {"i":"Q1033157","n":"Jabal al-Nour","k":"landmark","s":9,"lat":21.45806,"lng":39.86139,"w":"Jabal al-Nour","h":"Jabal An Noor","p":["9/95/Jabal_Nur.JPG","Adiput","Public domain"]}
     ],
     "melbourne": [
       {"i":"Q829338","n":"Carlton Gardens","k":"park","s":9,"lat":-37.8061,"lng":144.97,"w":"Carlton Gardens","h":"Carlton","p":["2/27/Aerial_Photo_of_Royal_Exhibition_Building%2C_Melbourne.jpg","Andrew Lukaris","CC BY-SA 2.0"]}
@@ -518,14 +515,14 @@
       {"i":"Q260223","n":"Englischer Garten","k":"park","s":9,"lat":48.15278,"lng":11.59194,"w":"Englischer Garten","h":"Kleinhesselohe","p":["b/bc/Aerial_image_of_Englischer_Garten_in_Munich_%28view_from_the_southwest%29.jpg","Carsten Steger","CC BY-SA 4.0"]},
       {"i":"Q252648","n":"Marienplatz","k":"landmark","s":9,"lat":48.13722,"lng":11.57528,"w":"Marienplatz","h":"Old Town","p":["7/79/Marienplatz_und_Rathaus_M%C3%BCnchen.jpg","Burkhard Mücke","CC BY-SA 4.0"]},
       {"i":"Q383296","n":"Olympiapark","k":"park","s":8,"lat":48.17,"lng":11.55167,"w":"Olympiapark (Munich)","h":"Oberwiesenfeld Süd","p":["9/94/Olympiapark_M%C3%BCnchen.jpg","Tobi 87","CC BY-SA 4.0"]},
-      {"i":"Q686629","n":"Viktualienmarkt","k":"market","s":8,"lat":48.1353,"lng":11.5761,"w":"Viktualienmarkt","h":"Old Town","p":["7/7c/Viki-Markt.Maibaum.JPG","User:Mattes","Public domain"]},
+      {"i":"Q686629","n":"Viktualienmarkt","k":"market","s":8,"lat":48.1353,"lng":11.5761,"w":"Viktualienmarkt","h":"Old Town","p":["7/7c/Viki-Markt.Maibaum.JPG","Mattes","Public domain"]},
       {"i":"Q264691","n":"Hellabrunn Zoo","k":"zoo","s":8,"lat":48.09722,"lng":11.55417,"w":"Hellabrunn Zoo","h":"Harlaching","p":["8/86/Hellabrunn_elefantenhaus.jpg","Maxl","Public domain"]}
     ],
     "nagoya": [
       {"i":"Q648629","n":"Nagoya Castle","k":"landmark","s":9,"lat":35.18556,"lng":136.89861,"w":"Nagoya Castle","h":"Honmaru","p":["4/45/Nagoya_Castle%28Larger%29.jpg","Base64","CC BY-SA 3.0"]}
     ],
     "nanjing": [
-      {"i":"Q833990","n":"Purple Mountain","k":"park","s":9,"lat":32.08333,"lng":118.8,"w":"Purple Mountain (Nanjing)","h":"Suojincun","p":["f/fc/PurpleMountain01.JPG","Farm","CC BY-SA 3.0"]}
+      {"i":"Q833990","n":"Purple Mountain","k":"park","s":9,"lat":32.0702,"lng":118.845,"w":"Purple Mountain (Nanjing)","p":["f/fc/PurpleMountain01.JPG","Farm","CC BY-SA 3.0"]}
     ],
     "nara": [
       {"i":"Q1186358","n":"Nara Park","k":"park","s":9,"lat":34.68545,"lng":135.84341,"w":"Nara Park","h":"Kasuganochō","p":["6/69/Five-storied_Pagoda%2C_Kofuku-ji_-_Nara%2C_Japan_-_DSC07497.jpg","Daderot","CC0"]}
@@ -539,7 +536,7 @@
     "new-york-city": [
       {"i":"Q160409","n":"Central Park","k":"park","s":10,"lat":40.7825,"lng":-73.96611,"w":"Central Park","h":"Upper West Side","p":["0/05/Southwest_corner_of_Central_Park%2C_looking_east%2C_NYC.jpg","Ed Yourdon from New York City, USA","CC BY-SA 2.0"]},
       {"i":"Q11274","n":"Chrysler Building","k":"landmark","s":10,"lat":40.75143,"lng":-73.97572,"w":"Chrysler Building","h":"Murray Hill","p":["8/8b/New_York_City%2C_United_States_June_21%2C_2014_%2849468045188%29.jpg","Fernando Lozano from Donostia/San Sebastián, Basque Country","CC BY-SA 2.0"]},
-      {"i":"Q219555","n":"New York Public Library","k":"books","s":9,"lat":40.71278,"lng":-74.00597,"w":"New York Public Library","h":"Lower Manhattan","p":["e/ee/New_York_Public_Library_-_Main_Branch_%2851396225599%29.jpg","ajay_suresh","CC BY 2.0"]},
+      {"i":"Q7013887","n":"New York Public Library","k":"landmark","s":9,"lat":40.75306,"lng":-73.98194,"w":"New York Public Library Main Branch","h":"Midtown","also":["Q219555"],"p":["e/ee/New_York_Public_Library_-_Main_Branch_%2851396225599%29.jpg","ajay_suresh","CC BY 2.0"]},
       {"i":"Q843869","n":"High Line","k":"park","s":8,"lat":40.7483,"lng":-74.005,"w":"High Line","h":"Chelsea","p":["1/1a/Highline_02.jpg","Wil Fyfordy","CC BY-SA 4.0"]}
     ],
     "newcastle-upon-tyne": [
@@ -581,7 +578,7 @@
       {"i":"Q844926","n":"Munch Museum","k":"gallery","s":9,"lat":59.90575,"lng":10.75531,"w":"Munch Museum","h":"Grønland","p":["5/56/MUNCH_Museum_front_%282020%29_4.jpg","Premeditated","CC BY-SA 4.0"]},
       {"i":"Q1063209","n":"Oslo Cathedral","k":"worship","s":8,"lat":59.91232,"lng":10.74696,"w":"Oslo Cathedral","h":"Kvadraturen","p":["d/d4/00_7720_Oslo_-_Domkirche.jpg","W. Bulach","CC BY-SA 4.0"]},
       {"i":"Q373850","n":"Oslo City Hall","k":"landmark","s":8,"lat":59.91167,"lng":10.73361,"w":"Oslo City Hall","h":"Vika","p":["e/e3/Oslo_R%C3%A5dhus_-_Oslo_City_Hall_-_Oslo%2C_Norway_2020-09-16.jpg","Ryan Hodnett","CC BY-SA 4.0"]},
-      {"i":"Q1415972","n":"Kon-Tiki Museum","k":"museum","s":8,"lat":59.90361,"lng":10.69806,"w":"Kon-Tiki Museum","p":["2/22/KonTiki_Museum.jpg","Photo: Philip Gabrielsen","CC BY-SA 4.0"]}
+      {"i":"Q1415972","n":"Kon-Tiki Museum","k":"museum","s":8,"lat":59.90361,"lng":10.69806,"w":"Kon-Tiki Museum","p":["2/22/KonTiki_Museum.jpg","Philip Gabrielsen","CC BY-SA 4.0"]}
     ],
     "oswiecim": [
       {"i":"Q819729","n":"Auschwitz-Birkenau State Museum","k":"museum","s":9,"lat":50.03583,"lng":19.17833,"w":"Auschwitz-Birkenau State Museum","p":["c/c4/Museum_Auschwitz.jpg","Air-Quad UG","CC BY-SA 3.0 de"]}
@@ -645,7 +642,7 @@
       {"i":"Q677478","n":"Orangery Palace","k":"landmark","s":9,"lat":52.405,"lng":13.0296,"w":"Orangery Palace","h":"Bornstedt","p":["8/8c/Orangerieschloss_November_2013_07.jpg","Arild Vågen","CC BY-SA 3.0"]}
     ],
     "prague": [
-      {"i":"Q438026","n":"Old Jewish Cemetery","k":"landmark","s":8,"lat":50.08972,"lng":14.41722,"w":"Old Jewish Cemetery, Prague","h":"Josefov","p":["f/ff/Praha_Jewish_Cemetery_2003.jpg","Photo: Andreas Praefcke","CC BY 3.0"]},
+      {"i":"Q438026","n":"Old Jewish Cemetery","k":"landmark","s":8,"lat":50.08972,"lng":14.41722,"w":"Old Jewish Cemetery, Prague","h":"Josefov","p":["f/ff/Praha_Jewish_Cemetery_2003.jpg","Andreas Praefcke","CC BY 3.0"]},
       {"i":"Q1100429","n":"Clementinum","k":"landmark","s":8,"lat":50.08667,"lng":14.41639,"w":"Clementinum","h":"Old Town","p":["0/0f/Klementinum_z_Mari%C3%A1nsk%C3%A9ho_n%C3%A1m_1.jpg","VitVit","CC BY-SA 4.0"]},
       {"i":"Q2420392","n":"St Nicholas Church","k":"worship","s":8,"lat":50.08778,"lng":14.40361,"w":"St. Nicholas Church (Malá Strana)","h":"Lesser Town","p":["f/ff/Mal%C3%A1_Strana_kostel_sv._Mikul%C3%A1%C5%A1e_z_Pet%C5%99%C3%ADna-3.jpg","VitVit","CC BY-SA 4.0"]},
       {"i":"Q2334312","n":"Municipal House","k":"landmark","s":8,"lat":50.08762,"lng":14.42824,"w":"Municipal House","h":"Josefov","p":["6/67/Casa_municipal%2C_Praga%2C_Rep%C3%BAblica_Checa%2C_2022-07-02%2C_DD_09.jpg","Diego Delso","CC BY-SA 4.0"]}
@@ -714,7 +711,7 @@
       {"i":"Q2720154","n":"La Concha Beach","k":"beach","s":9,"lat":43.3152,"lng":-1.9915,"w":"Beach of La Concha","h":"Miraconcha","p":["4/40/Donostia_Kontxa_Loretope_gainetik2.JPG","Josugoni","Public domain"]}
     ],
     "sandusky": [
-      {"i":"Q859230","n":"Cedar Point","k":"activity","s":9,"lat":41.48,"lng":-82.6825,"w":"Cedar Point","p":["d/d6/CedarPoint_Overview_BackHalf_DSCN9502_%28cropped%29.JPG","Larry Pieniazek, User:Lar , en:User:Lar (primary)","CC BY 2.5"]}
+      {"i":"Q859230","n":"Cedar Point","k":"activity","s":9,"lat":41.48,"lng":-82.6825,"w":"Cedar Point","p":["d/d6/CedarPoint_Overview_BackHalf_DSCN9502_%28cropped%29.JPG","Larry Pieniazek","CC BY 2.5"]}
     ],
     "santander": [
       {"i":"Q2625319","n":"Palacio de la Magdalena","k":"historic_house","s":9,"lat":43.46917,"lng":-3.76611,"w":"Palacio de la Magdalena","p":["f/f9/Palacio_de_la_Magdalena.jpg","Fernandopascullo","CC BY 3.0"]}
@@ -726,7 +723,7 @@
       {"i":"Q971299","n":"Instituto Butantan","k":"museum","s":9,"lat":-23.56757,"lng":-46.71834,"w":"Instituto Butantan","h":"Butantã","p":["3/3f/Instituto_Butantan01.jpg","I, Rhcastilhos","CC BY-SA 3.0"]}
     ],
     "saqqara": [
-      {"i":"Q1478801","n":"Pyramid of Unas","k":"landmark","s":9,"lat":29.86833,"lng":31.21472,"w":"Pyramid of Unas","p":["1/11/Sakkara_C02-29.jpg","User:Roweromaniak","CC BY-SA 2.5 pl"]},
+      {"i":"Q1478801","n":"Pyramid of Unas","k":"landmark","s":9,"lat":29.86833,"lng":31.21472,"w":"Pyramid of Unas","p":["1/11/Sakkara_C02-29.jpg","Roweromaniak","CC BY-SA 2.5 pl"]},
       {"i":"Q131820","n":"Pyramid of Sahure","k":"landmark","s":9,"lat":29.89778,"lng":31.20333,"w":"Pyramid of Sahure","p":["d/d8/Abousir_Sahoure_01.jpg","Neithsabes","Public domain"]}
     ],
     "sarajevo": [
@@ -737,7 +734,6 @@
       {"i":"Q244947","n":"Aqueduct of Segovia","k":"landmark","s":10,"top":true,"lat":40.94789,"lng":-4.11781,"w":"Aqueduct of Segovia","h":"Santa Columba","p":["f/f4/Aqueduct_of_Segovia_08.jpg","Bernard Gagnon","CC BY-SA 3.0"]}
     ],
     "seoul": [
-      {"i":"Q495437","n":"Cheonggyecheon","k":"park","s":8,"lat":37.56902,"lng":126.97771,"w":"Cheonggyecheon","h":"Mugyo-dong","p":["6/67/Cheonggyecheon_evening_2.jpg","kallerna This photo was taken with Fujifilm X-T30","CC BY-SA 4.0"]},
       {"i":"Q482852","n":"Changgyeonggung","k":"landmark","s":8,"lat":37.57843,"lng":126.99598,"w":"Changgyeonggung","h":"Yeongeon-dong","p":["e/e6/Korea-Seoul-Changgyeonggung-Myeongjeongjeon-01.jpg","d'n'c (a flickr user)","CC BY-SA 2.0"]},
       {"i":"Q486449","n":"National Folk Museum of Korea","k":"museum","s":8,"lat":37.58163,"lng":126.97909,"w":"National Folk Museum of Korea","h":"Sogyeok-dong","p":["9/9c/Seoul%2C_Jongno_District%2C_National_Folk_Museum_of_Korea.jpg","Dr. Thomas Liptak","CC BY-SA 4.0"]}
     ],
@@ -812,7 +808,7 @@
       {"i":"Q216059","n":"Mount Tai","k":"landmark","s":10,"top":true,"lat":36.26667,"lng":117.1,"w":"Mount Tai","p":["7/74/%E6%B3%B0%E5%B1%B1_%E5%8D%97%E5%A4%A9%E9%97%A8.jpg","Charlie fong","Public domain"]}
     ],
     "tallinn": [
-      {"i":"Q568214","n":"Alexander Nevsky Cathedral","k":"worship","s":9,"lat":59.43583,"lng":24.73944,"w":"Alexander Nevsky Cathedral, Tallinn","h":"Toompea","p":["1/1f/Alexander-Newski-Kathedrale_full_pc.jpg","Georg Mittenecker , perspektivisch entzerrt von User:Ikiwaner","CC BY-SA 2.5"]}
+      {"i":"Q568214","n":"Alexander Nevsky Cathedral","k":"worship","s":9,"lat":59.43583,"lng":24.73944,"w":"Alexander Nevsky Cathedral, Tallinn","h":"Toompea","p":["1/1f/Alexander-Newski-Kathedrale_full_pc.jpg","Georg Mittenecker , perspektivisch entzerrt von Ikiwaner","CC BY-SA 2.5"]}
     ],
     "tbilisi": [
       {"i":"Q155453","n":"Narikala Fortress","k":"landmark","s":8,"lat":41.68778,"lng":44.80861,"w":"Narikala","h":"Kala","p":["5/51/Narikala%2C_Tiflis%2C_Georgia%2C_2016-09-29%2C_DD_91.jpg","Diego Delso","CC BY-SA 4.0"]},
@@ -864,7 +860,7 @@
       {"i":"Q19826","n":"Palazzo Madama","k":"museum","s":9,"lat":45.07094,"lng":7.68578,"w":"Palazzo Madama, Turin","h":"Centro","p":["1/1b/Luce_di_fine_settembre_su_Palazzo_Madama%2C_Torino.jpg","Andbog","CC BY-SA 4.0"]}
     ],
     "udaipur": [
-      {"i":"Q2187746","n":"Lake Palace","k":"landmark","s":9,"lat":24.57507,"lng":73.68022,"w":"Lake Palace","p":["3/32/Udaipur_Lake_Palace.jpg","user:Flicka","CC BY-SA 3.0"]}
+      {"i":"Q2187746","n":"Lake Palace","k":"landmark","s":9,"lat":24.57507,"lng":73.68022,"w":"Lake Palace","p":["3/32/Udaipur_Lake_Palace.jpg","Flicka","CC BY-SA 3.0"]}
     ],
     "umea": [
       {"i":"Q4348256","n":"Umeå City Church","k":"worship","s":9,"lat":63.82361,"lng":20.26778,"w":"Umeå City Church","h":"Öst på stan","p":["a/a4/Ume%C3%A5_stads_kyrka.jpg","Dag Lindgren","CC BY-SA 3.0"]},
@@ -879,7 +875,7 @@
     ],
     "venice": [
       {"i":"Q217527","n":"Piazza San Marco","k":"landmark","s":9,"lat":45.434,"lng":12.338,"w":"Piazza San Marco","p":["1/17/Piazza_San_Marco_%28Venice%29_at_night-msu-2021-6449-.jpg","Matthias Süßen","CC BY-SA 4.0"]},
-      {"i":"Q226221","n":"Lido","k":"beach","s":9,"lat":45.38333,"lng":12.35,"w":"Venice Lido","p":["4/48/Lido_Aug_2020_1.jpg","Kasa Fue","CC BY-SA 4.0"]},
+      {"i":"Q226221","n":"Lido","k":"beach","s":9,"lat":45.40062,"lng":12.36059,"w":"Venice Lido","p":["4/48/Lido_Aug_2020_1.jpg","Kasa Fue","CC BY-SA 4.0"]},
       {"i":"Q830807","n":"Il Redentore","k":"worship","s":8,"lat":45.42499,"lng":12.33245,"w":"Il Redentore","p":["5/55/Chiesa_del_Redentore_%28Venice%29.jpg","Didier Descouens","CC BY-SA 4.0"]},
       {"i":"Q533680","n":"Santa Maria dei Miracoli","k":"worship","s":8,"lat":45.43943,"lng":12.3392,"w":"Santa Maria dei Miracoli, Venice","p":["9/97/Santa_Maria_dei_Miracoli_%28facciata%29.jpg","Didier Descouens","CC BY-SA 4.0"]}
     ],
@@ -946,8 +942,7 @@
       {"i":"Q1523423","n":"Giewont","k":"landmark","s":9,"lat":49.25056,"lng":19.93389,"w":"Giewont","p":["8/8d/Giewont_mist.jpg","Mgiganteus","CC BY 2.5"]}
     ],
     "zhangjiajie": [
-      {"i":"Q3895620","n":"Zhangjiajie National Forest Park","k":"park","s":10,"top":true,"lat":29.3274,"lng":110.416,"w":"Zhangjiajie National Forest Park","p":["a/ac/Yangjiajie.jpg","Yoo Chung","CC BY-SA 2.5"]},
-      {"i":"Q3861073","n":"Tianmen Mountain","k":"landmark","s":9,"lat":29.0528,"lng":110.483,"w":"Tianmen Mountain","p":["4/45/Tianmen_38330-Zhangjiajie_%2849047525877%29.jpg","xiquinhosilva","CC BY 2.0"]}
+      {"i":"Q3895620","n":"Zhangjiajie National Forest Park","k":"park","s":10,"top":true,"lat":29.3274,"lng":110.416,"w":"Zhangjiajie National Forest Park","p":["a/ac/Yangjiajie.jpg","Yoo Chung","CC BY-SA 2.5"]}
     ],
     "zurich": [
       {"i":"Q661745","n":"Cabaret Voltaire","k":"bar","s":9,"lat":47.37167,"lng":8.54389,"w":"Cabaret Voltaire (Zurich)","h":"Rathaus","p":["4/4f/Cabaret_Voltaire_Veranstaltung.JPG","Adrian Michael","CC BY-SA 3.0"]}
@@ -1059,6 +1054,9 @@
     },
     "dawson-city": {
       "jack-london-museum-and-cabin": {"also":["Q106576370"]}
+    },
+    "dujiangyan": {
+      "qingcheng-mountain-hiking": {"w":"Mount Qingcheng","also":["Q905536"],"p":["c/cd/%E9%9D%92%E5%9F%8E%E5%B1%B1_Mount_Qingcheng_2017.jpg","JianEn Yu","CC BY 2.0"]}
     },
     "edmonton": {
       "mineralogy-and-petrology-museum": {"also":["Q141678138"]}
@@ -1193,7 +1191,7 @@
     },
     "oslo": {
       "Q1126911": {"also":["Q7460945"]},
-      "Q644464": {"also":["Q86661962"]},
+      "Q644464": {"also":["Q86661962"],"p":["8/8a/OSLO-NO-02_05_ubt.jpeg","Tomasz Sienicki","CC BY 2.5"]},
       "rockefeller-john-dee-and-sentrum-scene": {"also":["Q4586279"]}
     },
     "ostroda": {
@@ -1272,6 +1270,9 @@
     "santiago": {
       "san-francisco-church-and-museum": {"also":["Q7413975"]}
     },
+    "seoul": {
+      "cheonggyecheon": {"w":"Cheonggyecheon","also":["Q495437"],"p":["6/67/Cheonggyecheon_evening_2.jpg","kallerna","CC BY-SA 4.0"]}
+    },
     "shkoder": {
       "museum-of-witness-and-memory": {"also":["Q123669771"]}
     },
@@ -1343,7 +1344,7 @@
       "castro-de-elvina": {"s":6,"t":null}
     },
     "agra": {
-      "mausoleum": {"n":"Taj Mahal","w":"Taj Mahal","also":["Q9141"],"p":["b/bd/Taj_Mahal%2C_Agra%2C_India_edit3.jpg","This file is not in the public domain. Therefore you are requested to use the…","CC BY-SA 3.0"]}
+      "mausoleum": {"n":"Taj Mahal","w":"Taj Mahal","also":["Q9141"],"p":["5/56/Taj_Mahal%2C_Agra%2C_Uttar_Pradesh%2C_India_%282018%29_a2.jpg","Somil gupta","CC BY-SA 4.0"]}
     },
     "luxor": {
       "Q1306397": {"n":"Karnak Temple","also":["Q522862"]}
@@ -1365,7 +1366,7 @@
       "mer-de-glace": {"also":["Q583591"],"p":["a/a1/Mer_de_Glace_Glacier_in_France_-_2009-08-06.jpg","SNappa2006 ( https://www.flickr.com/people/snappa2006/ )","CC BY 2.0"]}
     },
     "warsaw": {
-      "łazienki-park": {"also":["Q345279"],"p":["e/ec/Warszawa_-_Pa%C5%82ac_%C5%81azienkowski_%2813%29.jpg","Fred Romero from Paris, France","CC BY 2.0"]}
+      "łazienki-park": {"also":["Q345279"],"p":["8/82/Poland._Warsaw._%C5%9Ar%C3%B3dmie%C5%9Bcie._Royal_Baths_Park_117.JPG","Albertyanks","CC BY-SA 3.0"]}
     },
     "hong-kong": {
       "cheung-chau": {"also":["Q137563"],"p":["2/21/Blick_%C3%BCber_Cheung_Chau.JPG","Man77","CC BY-SA 3.0"]}
@@ -1375,6 +1376,9 @@
     },
     "colchester": {
       "Q26416692": {"also":["Q630604"],"p":["c/c0/The_Roman_Town_Wall%2C_Head_Street_to_the_Balkerne_Gate_3.JPG","Maria","CC BY-SA 3.0"]}
+    },
+    "zhangjiajie": {
+      "tianmen-mountain": {"w":"Tianmen Mountain","also":["Q3861073"],"p":["4/45/Tianmen_38330-Zhangjiajie_%2849047525877%29.jpg","xiquinhosilva","CC BY 2.0"]}
     }
   }
 }

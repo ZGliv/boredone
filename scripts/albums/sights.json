@@ -23,7 +23,7 @@
     ["Q3272665","museum","Sheikh Zayed Palace Museum"],
     ["Q20400204","landmark","Sheikh Sultan Bin Zayed Fort, Al-Ain"],
     ["Q20401399","landmark","Al-Murabba Fort"],
-    ["Q62018908","landmark","Jebel Hafeet beehive tombs"]
+    ["Q62018908","landmark","Jebel Hafeet beehive tombs",{"at":[24.04472,55.79944]}]
   ]},
   {"id":"amalfi","name":"Amalfi","region":"Campania","country":"IT","lat":40.63333,"lng":14.60278,"geonames":"6537391","places":[
     ["Q686306","worship","Amalfi Cathedral"],
@@ -43,7 +43,7 @@
     ["Q389908","landmark","Château d'Amboise"],
     ["Q1122731","landmark","Clos Lucé"],
     ["Q2968948","landmark","Château-Gaillard"],
-    ["Q2859186","zoo","Grand Aquarium de Touraine"],
+    ["Q2859186","zoo","Grand Aquarium de Touraine","European Catfish (Silurus glanis) (13532570755).jpg"],
     ["Q3581448","worship","Église Saint-Florentin"],
     ["Q23571290","museum","Musée de l'Hôtel de Ville"],
     ["Q22941082","worship","Église Saint-Denis"],
@@ -75,7 +75,7 @@
     ["Q3929494","worship","Lankarama","A view of Anuradhapura 2.JPG"],
     ["Q19862342","park","Ranmasu Uyana"],
     ["Q20640029","museum","Anuradhapura Museum"],
-    ["Q20823327","landmark","Tissa Wewa"],
+    ["Q20823327","landmark","Tissa Wewa",{"title":""}],
     ["Q16938356","landmark","Vessagiri"]
   ]},
   {"id":"aosta","name":"Aosta","region":"Aosta Valley","country":"IT","lat":45.73764,"lng":7.31722,"geonames":"3182997","places":[
@@ -95,7 +95,7 @@
     ["Q3662824","landmark","Quart Castle"],
     ["Q18753887","landmark","Bailiff's Tower"],
     ["Q3053755","landmark","Ancient Roman walls"],
-    ["Q48835915","activity","Aosta-Pila gondola"]
+    ["Q48835915","activity","Aosta-Pila gondola","Télécabine Aoste-Pila 1.jpg"]
   ]},
   {"id":"arusha","name":"Arusha","region":"Arusha","country":"TZ","lat":-3.36667,"lng":36.68333,"geonames":"161325","places":[
     ["Q309098","viewpoint","Mount Meru"],
@@ -283,7 +283,7 @@
     ["Q1993619","worship","Assumption of Mary Church"],
     ["Q7589916","worship","St. Mark's Church, Vrba","Cerkev sv. Marka zima01.jpg"],
     ["Q19937895","landmark","Lake Završnica"],
-    ["Q50179542","museum","Museum of Apiculture, Radovljica"],
+    ["Q50179542","museum","Museum of Apiculture, Radovljica","BeekeepingMuseumRadovljica (5).jpg"],
     ["Q60357720","historic_house","Radovljica Mansion"]
   ]},
   {"id":"blois","name":"Blois","region":"Centre-Val de Loire","country":"FR","lat":47.59432,"lng":1.32912,"geonames":"3032213","places":[
@@ -294,7 +294,7 @@
     ["Q576569","landmark","Château de Beauregard"],
     ["Q2103623","landmark","Pont Jacques-Gabriel"],
     ["Q810097","worship","Notre-Dame de la Trinité Basilica"],
-    ["Q3279781","museum","Maison de la Magie"],
+    ["Q3279781","museum","Maison de la Magie","Blois Maison de la Magie 1.jpg"],
     ["Q3583350","worship","Saint Nicholas Church"],
     ["Q16773563","worship","Blois-Vienne Church"],
     ["Q3584638","worship","Église Saint-Vincent de Blois"],
@@ -321,7 +321,6 @@
     ["Q78355363","worship","Temple of Baalat Gebal"],
     ["Q78355364","landmark","Temple of the Obelisks"],
     ["Q21777986","museum","Bird's Nest"],
-    ["Q5003956","museum","Byblos Fossil Museum"],
     ["Q5003959","museum","Byblos Wax Museum"],
     ["Q56195497","landmark","Roman Theatre of Byblos"]
   ]},
@@ -340,7 +339,7 @@
   ]},
   {"id":"cali","name":"Cali","region":"Valle del Cauca","country":"CO","lat":3.43054,"lng":-76.5199,"geonames":"3687925","places":[
     ["Q5019807","zoo","Cali Zoo"],
-    ["Q805445","landmark","Christ the King statue"],
+    ["Q805445","landmark","Christ the King statue",{"at":[3.43639,-76.56512]}],
     ["Q5758387","worship","Metropolitan Cathedral"],
     ["Q5822005","landmark","El Gato del Rio"],
     ["Q20017473","museum","Calima Gold Museum"],
@@ -470,7 +469,7 @@
     ["Q11859845","museum","Fortezza del Girifalco"],
     ["Q25561128","landmark","Palazzo Casali"],
     ["Q16679006","landmark","Tanella di Pitagora"],
-    ["Q55686349","museum","Sodo archaeologic area and Camucia's tomb"],
+    ["Q55686349","museum","Sodo archaeologic area and Camucia's tomb",{"at":[43.28062,11.96636]}],
     ["Q93458318","museum","Castello di Montecchio Vesponi"]
   ]},
   {"id":"cuenca","name":"Cuenca","region":"Castille-La Mancha","country":"ES","lat":40.06667,"lng":-2.13333,"geonames":"3124132","places":[
@@ -579,9 +578,8 @@
   ]},
   {"id":"flores","name":"Flores","region":"Petén","country":"GT","lat":16.92258,"lng":-89.89941,"geonames":"3595725","places":[
     ["Q6063031","park","Tikal National Park"],
-    ["Q1347461","landmark","Lake Petén Itzá"],
+    ["Q1347461","landmark","Lake Petén Itzá","Lago de Peten Itza - panoramio.jpg"],
     ["Q1540906","landmark","Yaxha","Acropolis Norte.jpg"],
-    ["Q1534212","landmark","Seibal"],
     ["Q1438240","landmark","Topoxte"],
     ["Q383634","landmark","Ixlu"],
     ["Q4677861","landmark","Actún Can"],
@@ -706,7 +704,7 @@
     ["Q665089","viewpoint","Wetterhorn"],
     ["Q117417","viewpoint","Männlichen"],
     ["Q690976","landmark","Bachalpsee","2258-Bachsee.jpg"],
-    ["Q680772","park","Giessbach"],
+    ["Q680772","park","Giessbach",{"at":[46.73528,8.02056]}],
     ["Q29652106","worship","Reformed Church"],
     ["Q55412386","worship","Bruderklausen Church"]
   ]},
@@ -742,7 +740,7 @@
   {"id":"ha-long","name":"Hạ Long","region":"Quảng Ninh","country":"VN","lat":20.95045,"lng":107.07336,"geonames":"1580410","places":[
     ["Q190128","landmark","Hạ Long Bay"],
     ["Q993402","landmark","Cát Bà Island","Cat Ba 02.JPG"],
-    ["Q1537215","park","Cat Ba National Park"],
+    ["Q1537215","park","Cat Ba National Park",{"at":[20.795,107.01056]}],
     ["Q7857335","landmark","Tuần Châu"],
     ["Q10765376","landmark","Sung Sot Cave"],
     ["Q16481033","landmark","Titov Island"],
@@ -783,7 +781,7 @@
     ["Q1396840","worship","Five Pagoda Temple of Hohhot"],
     ["Q1179294","worship","Dazhao Temple"],
     ["Q4150024","landmark","Zhaojun Tomb"],
-    ["Q13410768","museum","Inner Mongolia Museum"],
+    ["Q13410768","museum","Inner Mongolia Museum",{"at":[40.8383,111.73111]}],
     ["Q116922478","worship","Cathedral of the Sacred Heart of Jesus","呼和浩特天主堂正面.jpg"],
     ["Q3874325","worship","Shiretu Juu"],
     ["Q8039363","worship","Wusutu Zhao Monastery"]
@@ -1135,13 +1133,12 @@
     ["Q1073616","museum","Chinati Foundation"],
     ["Q3909800","landmark","Prada Marfa"],
     ["Q1536779","activity","McDonald Observatory"],
-    ["Q380176","viewpoint","Marfa lights"],
-    ["Q5471027","landmark","Fort Davis National Historic Site"],
+    ["Q380176","viewpoint","Marfa lights",{"at":[30.27501,-103.88283]}],
+    ["Q5471027","landmark","Fort Davis National Historic Site",{"at":[30.59917,-103.89278]}],
     ["Q5241938","park","Davis Mountains State Park"],
     ["Q5351732","landmark","El Paisano Hotel"],
     ["Q7241528","landmark","Presidio County Courthouse","Marfa courthouse.jpg"],
-    ["Q110000306","historic_house","Blackwell School"],
-    ["Q5097312","park","Chihuahuan Desert Nature Center and Botanical Gardens"]
+    ["Q110000306","historic_house","Blackwell School"]
   ]},
   {"id":"matera","name":"Matera","region":"Basilicate","country":"IT","lat":40.66599,"lng":16.60463,"geonames":"3173721","places":[
     ["Q2350404","landmark","Sassi di Matera"],
@@ -1368,7 +1365,7 @@
     ["Q12204333","worship","Sa'al Mosque"]
   ]},
   {"id":"novi-pazar","name":"Novi Pazar","region":"Central Serbia","country":"RS","lat":43.13667,"lng":20.51222,"geonames":"787595","places":[
-    ["Q1142337","worship","Sopoćani monastery"],
+    ["Q1142337","worship","Sopoćani monastery",{"at":[43.11806,20.37389]}],
     ["Q592512","worship","Đurđevi stupovi"],
     ["Q1559411","worship","Church of Saint Apostles Peter and Paul"],
     ["Q446102","worship","Altun-Alem Mosque"],
@@ -1426,7 +1423,7 @@
     ["Q59330112","landmark","Rinpung Dzong"],
     ["Q4315025","museum","National Museum of Bhutan"],
     ["Q1795009","worship","Kyichu Lhakhang"],
-    ["Q1261212","landmark","Drukgyal Dzong"],
+    ["Q1261212","landmark","Drukgyal Dzong",{"at":[27.50306,89.3225]}],
     ["Q6154126","worship","Jangtsa Dumtseg Lhakhang"],
     ["Q60793018","viewpoint","Chele La"],
     ["Q107363135","landmark","Ta Dzong"]
@@ -1471,7 +1468,7 @@
     ["Q4011956","museum","Villa Durazzo"]
   ]},
   {"id":"portree","name":"Portree","region":"Scotland","country":"GB","lat":57.41306,"lng":-6.19361,"geonames":"2640006","places":[
-    ["Q2130456","viewpoint","The Storr"],
+    ["Q2130456","viewpoint","Old Man of Storr"],
     ["Q969065","landmark","Isle of Raasay"],
     ["Q1266330","landmark","Dunvegan Castle"],
     ["Q278","activity","Talisker distillery"],
@@ -1481,8 +1478,7 @@
     ["Q958388","landmark","Loch Coruisk"],
     ["Q7376342","landmark","Loch Mealt"],
     ["Q601058","landmark","Dun Beag"],
-    ["Q2689024","landmark","Loch Fada"],
-    ["Q104578769","landmark","Old Man of Storr"],
+    ["Q2689024","landmark","Loch Fada",{"at":[57.46536,-6.18211]}],
     ["Q24993835","landmark","Fairy Pools"]
   ]},
   {"id":"positano","name":"Positano","region":"Campania","country":"IT","lat":40.62778,"lng":14.48194,"geonames":"6538827","places":[
@@ -1794,7 +1790,7 @@
   ]},
   {"id":"sharm-el-sheikh","name":"Sharm el-Sheikh","region":"South Sinai","country":"EG","lat":27.91582,"lng":34.32995,"geonames":"349340","places":[
     ["Q1028367","park","Ras Muhammad National Park","Group Snorkel Ras Mohammed - panoramio.jpg"],
-    ["Q3869768","beach","Na'ama Bay"],
+    ["Q3869768","beach","Na'ama Bay",{"at":[27.91053,34.33242]}],
     ["Q29513942","worship","Al-Sahaba Mosque"],
     ["Q14218642","beach","Ras Nasrani"],
     ["Q14215969","beach","Nabq Bay","Sharm el-Sheikh, Nabq Bay, South Sinai, Egypt. April 2013. - panoramio (1).jpg"],
@@ -1811,7 +1807,6 @@
     ["Q19708159","park","Dimitrie Ghica Park"],
     ["Q43094807","historic_house","Florescu-Știrbei palace"],
     ["Q43095144","landmark","George Enescu House"],
-    ["Q43094989","worship","Church of the Assumption of Mary at Sinaia monastery"],
     ["Q112873928","worship","St. Elijah church"]
   ]},
   {"id":"sirmione","name":"Sirmione","region":"Lombardy","country":"IT","lat":45.49744,"lng":10.60507,"geonames":"3166499","places":[
@@ -1990,7 +1985,7 @@
     ["Q13846598","park","Grape Valley"]
   ]},
   {"id":"ubeda","name":"Úbeda","region":"Andalusia","country":"ES","lat":38.01328,"lng":-3.3705,"geonames":"2510116","places":[
-    ["Q5911869","worship","Iglesia de Santa María de los Reales Alcázares"],
+    ["Q5911869","worship","Iglesia de Santa María de los Reales Alcázares",{"at":[38.00705,-3.36838]}],
     ["Q5690257","worship","Holy Chapel of the Savior"],
     ["Q6058558","landmark","Palacio del Deán Ortega"],
     ["Q9054412","landmark","Palacio Vela de los Cobos"],

@@ -31,10 +31,13 @@ const WRAPPED = [
   /^No machine-readable author provided\. (.+?)(?:~\w+)? assumed/i, /^[\s.]*(?:The )?original uploader was (.+?) at /i,
   /^(?:This )?(?:photo|photograph|image|picture|illustration|file)(?: or media)? (?:was )?(?:taken|made|created)(?: or created)? by (.+?) ?(?:\.(?: |$)|$)/i,
   /^Please attribute as:? ["“]([^"”]+)/i, /^https?:\/\/www\.flickr\.com\/(?:people|photos)\/([^/]+)\/?$/i,
+  /^Photo ©(?: \d{4})? by ([^[(]+?) *(?:[[(]|$)/i, /^me \( ?w:User:(\S+) ?\)/i,
 ];
-const NOBODY = /^((own work|see above|self|anonymous|author unknown|unknown( author)?)[ .]*)+$|^(I would appreciate|feel free)\b/i;
-function credit(html) {
-  const text = plain(html), name = (WRAPPED.map((form) => form.exec(text)?.[1]).find(Boolean) || text).trim();
+// What comes with a name but is no part of it: "User:", "( talk ) 16:29, 18 June 2008", an address, a note on the camera.
+const TRIMMED = /^photo: |\b(?:\w\w:)?user: ?|\s*\( ?talk\b.*$|\s*\( ?\S+@\S+ ?\)|\s+this photo was taken\b.*$/gi;
+const NOBODY = /^((own work|see above|self|anonymous|author unknown|unknown( author)?( or not provided)?)[ .]*)+$|^(I would appreciate|feel free|you may select|this file is not in the public domain)\b/i;
+export function credit(html) {
+  const text = plain(html), name = (WRAPPED.map((form) => form.exec(text)?.[1]).find(Boolean) || text).replace(TRIMMED, "").trim();
   if (NOBODY.test(name)) return "";
   return name.length > 80 ? `${name.slice(0, 79).replace(/\s+\S*$/, "")}…` : name;
 }
