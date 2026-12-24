@@ -36,8 +36,13 @@
 /* A place's page. Its photo runs to the sheet's edges, the X stands on it, and
    over the sheet's handle (shell.css). */
 .place .panel-scroll { padding-bottom: calc(var(--safe-bottom) + 28px); }
-.place-bar { position: sticky; z-index: 4; top: 0; display: flex; justify-content: space-between; height: 0; margin: 0 calc(12px - var(--gutter)); }
-.place-bar .icon-btn { width: 44px; height: 44px; margin-top: 12px; border-color: transparent; border-radius: 50%; box-shadow: 0 1px 6px rgb(16 39 29 / 0.22); }
+.place-bar { position: sticky; z-index: 4; top: 0; display: flex; height: 0; margin: 0 calc(12px - var(--gutter)); }
+.place-bar::before { content: ""; position: absolute; top: 0; left: -12px; right: -12px; height: 56px; border-bottom: 1px solid var(--line); background: var(--sheet); opacity: 0; pointer-events: none; transition: opacity var(--t-fast) var(--ease); }
+.place-bar.is-solid::before { opacity: 1; pointer-events: auto; }
+.place-bar.is-solid .icon-btn:not(:active, :hover) { background: none; }
+.place-bar.is-solid .icon-btn { box-shadow: none; }
+.place-bar-name { position: relative; flex: 1; min-width: 0; height: 44px; margin-top: 12px; padding: 0 8px; overflow: hidden; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; line-height: 44px; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.place-bar .icon-btn { position: relative; width: 44px; height: 44px; margin-top: 12px; border-color: transparent; border-radius: 50%; box-shadow: 0 1px 6px rgb(16 39 29 / 0.22); }
 .place-photo { margin: 0 calc(var(--gutter) * -1); }
 .place-photo .photo-frame { height: clamp(130px, 25dvh, 230px); border-radius: 0; }
 .place-photo figcaption { position: absolute; right: 8px; bottom: 8px; max-width: calc(100% - 16px); margin: 0; padding: 2px 7px; border-radius: 6px; background: rgb(255 252 241 / 0.94); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -85,10 +90,12 @@
 @media (max-width: 899px) {
   .panel.is-peek { transform: translateY(calc(100% - var(--peek, 300px))); touch-action: none; }
   .is-peek .panel-scroll { overflow: hidden; }
-  .panel.from-foot { animation-name: from-foot; }
   .place .panel-grab::after { box-shadow: 0 0 0 1px rgb(255 252 241 / 0.7); background: rgb(23 56 43 / 0.4); }
+  /* The solid bar covers the handle, so it has one too. */
+  .place-bar.is-solid::after { content: ""; position: absolute; top: 9px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--edge); }
 }
-@keyframes from-foot { from { transform: translateY(100%); } }
+/* No handle on a wide screen, so what is on the solid bar moves up to its middle. */
+@media (min-width: 900px) { .place-bar > * { transition: transform var(--t-fast) var(--ease); } .place-bar.is-solid > * { transform: translateY(-6px); } }
 /* A phone on its side: no photo, so the map shows. */
 @media (max-height: 480px) { .is-peek .place-photo { display: none; } .is-peek .place-name { padding-right: 48px; } .is-peek .place-text { padding-top: 24px; } .is-peek .place-line { display: none; } }
 /* Narrow, or zoomed in: a button that does not fit goes to the next line. */
