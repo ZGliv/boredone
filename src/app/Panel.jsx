@@ -1,6 +1,7 @@
 import React, { forwardRef, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import { sheetDragAction } from "../sheetGesture.js";
-import useSlide, { fade, hold, takeOver } from "../ui/slide.js";
+import useSlide, { fade, goOn, hold, takeOver } from "../ui/slide.js";
 import useWide from "../ui/useWide.js";
 
 // How far down each page was, for Back to return to. Opened afresh, a page
@@ -52,7 +53,7 @@ export default forwardRef(function Panel({ label, className = "", modal = false,
     if (document.activeElement === section.current) section.current.blur();
   }, [page]);
   // Lowered, or pulled up, it goes there from under the finger.
-  useLayoutEffect(() => { if (stood.current !== peek) { stood.current = peek; setDy(0); } }, [peek]);
+  useLayoutEffect(() => { if (stood.current !== peek) { stood.current = peek; setDy(0); goOn(section.current); } }, [peek]);
   const dy = stood.current === peek ? pulled : 0;
 
   const settle = (dx, down, elapsed) => {
@@ -86,10 +87,11 @@ export default forwardRef(function Panel({ label, className = "", modal = false,
       if (touch.ours == null && Math.max(Math.abs(dx), Math.abs(moved)) < 8) return;
       touch.ours ??= Math.abs(moved) > Math.abs(dx) && (peek || (moved > 0 && (touch.bar || scroller.current.scrollTop <= 0)));
       if (!touch.ours) { touch = null; return; }
-      touch.from ??= hold(el);
       if (event.cancelable) event.preventDefault();
       touch.dx = dx; touch.dy = moved;
-      setDy(touch.from + moved);
+      // At once when it is caught: a frame later it would show where it rests.
+      if (touch.from == null) { touch.from = hold(el); flushSync(() => setDy(touch.from + moved)); }
+      else setDy(touch.from + moved);
     };
     const up = () => { if (touch?.ours) latest.current(touch.dx, touch.dy, performance.now() - touch.t); touch = null; };
     const cancel = () => { if (touch?.ours) setDy(0); touch = null; };

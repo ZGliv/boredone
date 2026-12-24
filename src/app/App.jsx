@@ -85,10 +85,14 @@ function Shell({ store = guestStore, account = null, accountError = "" }) {
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
+  const known = useRef(album.placeById);
+  known.current = album.placeById;
   // Whatever is open over the page closes first. Going to the page you are on,
   // or in place of this one (instead), adds nothing for Back to step through.
   const navigate = useCallback((next, instead = false) => leaveSteps(() => {
-    const to = pageFromHash(`#${next}`);
+    const to = pageFromHash(`#${next}`), spot = to === "map" && known.current.get(hashTarget(`#${next}`));
+    // To a place on the map: its pin at once, so an open page of it is only lowered.
+    if (spot) setPinned(spot);
     leave(); setJustTicked(false);
     forgetScroll(to);
     if (instead || pageFromHash() === to) { history.replaceState(null, "", `#${next}`); window.dispatchEvent(new Event("hashchange")); }

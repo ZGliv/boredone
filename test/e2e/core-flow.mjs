@@ -117,7 +117,7 @@ async function steps(browser, [width, height], out, full) {
   const inside = async (name) => { await go("you"); await page.locator(".you-more button", { hasText: name }).click(); await page.locator(".page-title", { hasText: name }).waitFor(); };
   const beenCount = async () => { await page.locator(".list-progress b").waitFor(); return Number(/(\d+) of \d+/.exec(await page.locator(".list-progress b").innerText())[1]); };
   const card = (name) => page.locator(".spot", { hasText: name });
-  const dock = (text) => page.locator(".dock, .place", { hasText: text }).waitFor();
+  const dock = (text) => page.locator(".dock, .place:not([inert])", { hasText: text }).waitFor();
 
   // What both sizes do last.
   async function both() {
@@ -285,7 +285,7 @@ async function steps(browser, [width, height], out, full) {
     await record("saved in another city");
     await page.locator(".pile-row button", { hasText: "Fort Pitt Block House" }).click();
     await page.locator(".place-more button", { hasText: "Show on map" }).filter({ hasText: "Pittsburgh" }).click();
-    await page.locator(".place.is-peek, .place", { hasText: "Fort Pitt Block House" }).waitFor();
+    await dock("Fort Pitt Block House");
     await page.locator(".home-city", { hasText: "Pittsburgh" }).waitFor();
     await record("back on the Pittsburgh map");
 
@@ -383,7 +383,11 @@ async function steps(browser, [width, height], out, full) {
   check(/saved/i.test(await card("Primanti").innerText()), "the list does not show the save");
   await record("list with a save");
   await card("Primanti").click();
+  await page.waitForTimeout(450); // until it covers the list
   await button("Show on map", false).click();
+  await page.locator(".place.is-peek").waitFor();
+  // The page itself is lowered; the list it covered is not seen again.
+  check(await page.locator(".is-leaving").count() === 0, "something slides off as a place is lowered to the map");
   await dock("Saved");
   await record("map with it picked");
   // It stands low; pulled up it is the whole page, and Back lowers it again.
