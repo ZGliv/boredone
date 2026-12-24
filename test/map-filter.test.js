@@ -111,15 +111,19 @@ test("a kind asked for by its own word leads; the words people use for other kin
   const town = [spot("house", "restaurant", "The Park House"), spot("hurst", "restaurant", "Parkhurst Dining"), spot("pnc", "sports_venue", "PNC Park"), spot("frick", "park", "Frick Park"), spot("green", "park", "Mellon Green"),
     spot("row", "cinema", "Row House"), spot("set", "restaurant", "Joe's", { line: "Seen in a movie." }), spot("white", "books", "White Whale"), spot("joe", "cafe", "Joe & Co")];
   const ids = (query) => findPlaces(town, query, { listed: new Set(["pnc", "frick"]) }).map((hit) => hit.place.id);
-  for (const typed of ["park", "Parks"]) assert.deepEqual(ids(typed).slice(0, 4), ["pnc", "frick", "green", "house"], typed);
+  for (const typed of ["park", "Parks"]) assert.deepEqual(ids(typed).slice(0, 4), ["frick", "pnc", "green", "house"], typed);
   assert.deepEqual(ids("park h"), ["house"], "more of a name is a name again");
   assert.deepEqual(ids("parkh"), ["hurst"]);
-  for (const typed of ["movies", "movie theater", "movie theaters", "films", "cinema"]) assert.equal(ids(typed)[0], "row", typed);
+  for (const typed of ["movies", "movie theater", "movie theaters", "movie theatre", "films", "cinema"]) assert.equal(ids(typed)[0], "row", typed);
   assert.deepEqual(ids("movie"), ["row", "set"], "a kind before a mention");
-  for (const typed of ["bookstore", "bookstores", "book store", "bookshop"]) assert.deepEqual(ids(typed), ["white"], typed);
+  for (const typed of ["bookstore", "bookstores", "book store", "bookshop", "book shop"]) assert.deepEqual(ids(typed), ["white"], typed);
   assert.deepEqual(ids("coffee shops"), ["joe"]);
   const cafes = [spot("chain", "coffee_shop", "Starbucks"), spot("ours", "cafe", "La Prima", { mapPhoto: {} })];
   for (const typed of ["cafe", "coffee shop"]) assert.deepEqual(findPlaces(cafes, typed).map((hit) => hit.place.id), ["ours", "chain"], typed);
+  const animals = [spot("aviary", "zoo", "National Aviary", { mapPhoto: {} }), spot("zoo", "zoo", "Pittsburgh Zoo and PPG Aquarium")];
+  assert.deepEqual(findPlaces(animals, "zoo", { listed: new Set(["aviary", "zoo"]) }).map((hit) => hit.place.id), ["zoo", "aviary"], "the zoo itself before the aviary");
+  const eats = [spot("pub", "pub", "Social Restaurant and Bar"), spot("grill", "restaurant", "Tessaro's")];
+  assert.equal(findPlaces(eats, "restaurant", { listed: new Set(["pub", "grill"]) })[0].place.id, "grill", "but not a pub called a restaurant");
 });
 test("every word people type for a kind leads to a kind that exists", () => {
   const source = readFileSync(new URL("../src/map/mapFilter.js", import.meta.url), "utf8").match(/const CAFES[\s\S]+?shrine: [^\n]+/)[0];

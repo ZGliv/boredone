@@ -24,6 +24,8 @@ const EVENING = 17 * 60, LATE = 21 * 60 + 30;
 const DAYTIME = new Set(['museum','gallery','art_gallery','arts_centre','library','books','market','activity','amusement_park','factory_tour','horseback_riding','bicycle_rental','cat_lounge','art_studio']);
 const MORNING = new Set(['cafe','coffee_shop','bakery']);
 const OPEN_LATE = new Set(['bar','pub','biergarten','brewery','nightclub','music_venue','comedy_club']);
+// As good after dark as by day: city lights, and streets to walk and eat in.
+const AFTER_DARK = new Set(['viewpoint','neighborhood']);
 const UP_LATE = new Set(['restaurant','bowling_alley','amusement_arcade']);
 // What a place's own words give away: a pancake house, a concert hall (shut
 // once the concert is over, unlike a club), a night market.
@@ -310,8 +312,8 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
   const facts=placeFacts(place, true);if(!facts)continue;
   const reasons=[];let score=100+timing.boost+facts.score;
   // Yours come first, but not a park at 8:30 pm or a museum at 11 pm: those
-  // wait with their kind, as if they were not saved.
-  const hour=place&&selectedFamily==='all'&&!timing.today&&!facts.settled?atHour(placeById.get(idOf(place))||place, minutes):null, shut=!!hour?.shut, waits=hour?.points<=-30;
+  // wait with their kind, as if they were not saved. A view does not, until late.
+  const hour=place&&selectedFamily==='all'&&!timing.today&&!facts.settled?atHour(placeById.get(idOf(place))||place, minutes):null, shut=!!hour?.shut, waits=shut||hour?.points<=-30&&!AFTER_DARK.has(kindOf(place));
   if(waits)score+=hour.points-100;
   if(timing.reason)reasons.push(timing.reason);
   const savedMs=Date.parse(save.source?.savedAt);

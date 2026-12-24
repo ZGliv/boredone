@@ -65,8 +65,8 @@ export default function ListPage() {
   // Been to, but not on the list.
   const others = album.visitedElsewhere;
   const more = album.places.length > places.length, all = more && view === "all";
-  // A list of sights sends you on for food only when there is some to find there.
-  const food = more && album.places.some((place) => kindGroup(place.category) === "food");
+  // A list of sights sends you on for food only when there is more of it there.
+  const food = more && album.places.some((place) => kindGroup(place.category) === "food" && !places.some((p) => p.id === place.id));
   const see = (next) => { setView(next); top.current?.closest(".panel-scroll")?.scrollTo({ top: 0 }); };
   // The button goes with the list it stands under: on from the page's name.
   const seeAll = () => { see("all"); requestAnimationFrame(() => top.current?.querySelector(".page-title")?.focus({ preventScroll: true })); };

@@ -589,6 +589,14 @@ test('in the evening a saved park or palace waits behind somewhere to eat, but l
     assert.equal(at(night, saved, {places: sights, outings: [visit(sights.find(p => p !== park), '2026-09-01', 5)]})[0].kind, 'save');
   }
 });
+test('a saved view or a part of town to walk in still leads after dark, until late', () => {
+  for (const category of ['viewpoint', 'neighborhood']) {
+    const spot = {id: 'spot', name: 'The Overlooks', category, lat: 40.4383, lng: -80.0193};
+    const at = now => decideTonight({...PGH, places: [...PGH.places, spot], saves: [save(spot, {savedAt: '2026-11-10T12:00:00Z'})], context: ctx({now, location: null}), seed: 1}).picks;
+    assert.equal(at('2026-11-13T20:30:00-05:00')[0].place.id, 'spot', category);
+    assert.ok(!at(LATE).some(p => p.kind === 'save'), category);
+  }
+});
 test('another door of a place you loved is not "like" it', () => {
   const brewery = (id, name, lat) => ({id, name, category: 'brewery', lat, lng: -79.99}), old = brewery('a', 'Penn Brewery', 40.45), branch = brewery('b', 'Penn Brewery', 40.44), other = brewery('c', 'Hop Farm', 40.47);
   const {picks} = decideTonight({places: [old, branch, other], saves: [save(branch)], outings: [visit(old, '2026-09-01', 5)], context: ctx({location: null}), seed: 1});

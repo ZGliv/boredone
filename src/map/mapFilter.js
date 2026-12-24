@@ -74,7 +74,7 @@ export function showing(shown, filter = NO_FILTER) {
 const CAFES = ["cafe", "coffee_shop"], FILMS = ["cinema"], BOOKS = ["books"], SPORTS = ["sports_venue"], MUSIC = ["music_venue"], RINKS = ["ice_rink"];
 const WORDS = { pub: ["pub", "bar", "biergarten"], drink: ["bar", "pub"], cocktail: ["bar"], beer: ["pub", "brewery", "biergarten"], taproom: ["brewery"], wine: ["winery"], club: ["nightclub"], "night club": ["nightclub"],
   coffee: CAFES, cafe: CAFES, "coffee shop": CAFES, "coffee house": CAFES, dessert: ["ice_cream", "bakery"], market: ["market"], "farmers market": ["market"],
-  theatre: ["theatre"], theater: ["theatre"], movie: FILMS, "movie theater": FILMS, film: FILMS, bookstore: BOOKS, "book store": BOOKS, art: ["gallery", "art_gallery", "arts_centre"], "art gallery": ["gallery", "art_gallery"], "arts center": ["arts_centre"],
+  theatre: ["theatre"], theater: ["theatre"], movie: FILMS, "movie theater": FILMS, "movie theatre": FILMS, film: FILMS, bookstore: BOOKS, "book store": BOOKS, "book shop": BOOKS, art: ["gallery", "art_gallery", "arts_centre"], "art gallery": ["gallery", "art_gallery"], "arts center": ["arts_centre"],
   concert: MUSIC, "live music": MUSIC, stadium: SPORTS, arena: SPORTS, ballpark: SPORTS, "bike rental": ["bicycle_rental"], bike: ["bicycle_rental"], skating: RINKS, "ice skating": RINKS, "theme park": ["amusement_park"],
   view: ["viewpoint"], overlook: ["viewpoint"], lookout: ["viewpoint"], hike: ["nature_reserve"], hiking: ["nature_reserve"], statue: ["monument"], memorial: ["monument"], graveyard: ["cemetery"],
   church: ["worship"], temple: ["worship"], shrine: ["worship"] };
@@ -105,10 +105,11 @@ const BY = ["name", "kind", "area", "line"], MIDDLE = 7;
 // The name starts with it, a word in the name does, then its kind or what the
 // word means in kinds, its part of town, the line about it. Asked for a kind by
 // its own word ("park"), that kind leads, with whatever on the list has the word
-// in its name: Frick Park and PNC Park before Park House, a bar. Last come names
-// with it inside a word: Frauenkirche for "kirche", and Sacramento for "ramen",
-// as no rule tells the two apart in every language. Accents, case and plurals
-// are ignored.
+// in its name: Frick Park and PNC Park before Park House, a bar. On the list,
+// one of that kind called by the word goes first: the zoo before the aviary.
+// Last come names with it inside a word: Frauenkirche for "kirche", and
+// Sacramento for "ramen", as no rule tells the two apart in every language.
+// Accents, case and plurals are ignored.
 // Fewer than two letters match nothing, two only names.
 //   listed: Set of ids on the list, which go first among equals
 export function findPlaces(places, query, { limit = 8, listed = new Set() } = {}) {
@@ -130,9 +131,10 @@ export function findPlaces(places, query, { limit = 8, listed = new Set() } = {}
       if (depth > 1 && meant.includes(kind) && fits(word, place)) depth = 1;
       if (depth < 4) { score = 2 + depth; by = BY[depth]; }
     }
-    if (isKind && (label === word || meant.includes(kind) || (listed.has(place.id) && parts[0].some((w) => single(w) === word)))) score = -1;
+    const ofKind = isKind && (label === word || meant.includes(kind)), called = ofKind && names.some((name) => ` ${name}`.includes(` ${word}`));
+    if (ofKind || (isKind && listed.has(place.id) && parts[0].some((w) => single(w) === word))) score = -1;
     const named = score === 0 || score === 1;
-    if (score < 9) hits.push({ place, by, score, order: [listed.has(place.id) ? 0 : 1, !named && !place.mapPhoto ? 1 : 0, !named && !place.website ? 1 : 0, names[0].length] });
+    if (score < 9) hits.push({ place, by, score, order: [listed.has(place.id) ? 0 : 1, listed.has(place.id) && !called ? 1 : 0, !named && !place.mapPhoto ? 1 : 0, !named && !place.website ? 1 : 0, names[0].length] });
   }
   const order = (a, b) => a.score - b.score || a.order.reduce((d, n, i) => d || n - b.order[i], 0) || a.place.name.localeCompare(b.place.name);
   hits.sort(order);
