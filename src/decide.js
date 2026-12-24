@@ -33,7 +33,7 @@ const FOR_MORNING = /\b(breakfasts?|brunch|pancakes?|lunch)\b/i, FOR_DINNER = /\
 const CONCERT_HALL = /\b(symphony|philharmon\w*|orchestra|opera|ballet|concert hall|auditorium|arena|conservatory)\b/i, NIGHT_MARKET = /\bnight markets?\b/i;
 // Something longer than this (an exhibition, a festival) is never "on now",
 // and from RUNS_SHUT it is over for the day.
-const LONG_EVENT_MS = 18 * HOUR, RUNS_SHUT = 21 * 60;
+const LONG_EVENT_MS = 18 * HOUR, RUNS_SHUT = 21 * 60, WEEK = 7 * 24 * HOUR;
 // Narrow enough that two of a kind really are alike; two restaurants are not.
 const ALIKE = new Set(['brewery','winery','biergarten','nightclub','bakery','ice_cream','books','comedy_club',...VENUE_GROUPS.play.filter(kind=>kind!=='bicycle_rental')]);
 const EATS = new Set(['food','drinks','coffee']);
@@ -375,8 +375,11 @@ export function decideTonight({saves=[], places=[], events=[], outings=[], conte
   if(km!==null){score-=Math.min(km,15)*perKm;reasons.push(kmText(km));}
   else if(location)score-=UNKNOWN_EVENT_KM*perKm;
   if(event.venueName)reasons.push(`At ${event.venueName}`);
+  // On for weeks is nothing special tonight, and mostly in a museum shut by
+  // then: it waits with those.
+  const waits=selectedFamily==='all'&&minutes>=EVENING&&end-start>WEEK&&timeReason!=='On today';if(waits)score-=90;
   const settled=plansTonight.some(({plan, id})=>isPlanFor(plan, event, !!venue&&id===idOf(venue)));if(settled){score+=120;if(venue)going.add(idOf(venue));}
-  candidates.push({key:`event:${event.id}`, raw:event.id, kind:'event', event, place:place||undefined, venue, score, reasons, group:'event', readable:true, settled});
+  candidates.push({key:`event:${event.id}`, raw:event.id, kind:'event', event, place:place||undefined, venue, score, reasons, group:'event', readable:true, waits, settled});
  }
 
  // 3. Places: open discovery, never the closed or the ones you disliked. The

@@ -672,3 +672,13 @@ test("tonight's plan leads; one from a day gone by says nothing", () => {
   assert.equal(planned('2026-11-13')[0].place.id, HEINZ.id);
   assert.ok(!planned('2026-11-12').some(p => p.reasons.includes('Already in your plans')));
 });
+
+test('in the evening a show that is on for weeks waits behind restaurants and what is only tonight, unless you ask for events', () => {
+  const show = event(HEINZ, '2026-05-02T08:00:00-04:00', {end: '2027-01-03T17:00:00-05:00'}), gig = event(BENEDUM, '2026-11-13T20:00:00-05:00');
+  const food = [1, 2, 3].map(i => ({id: `eat-${i}`, name: `Eat ${i}`, category: 'restaurant', lat: 40.44 + i / 100, lng: -79.99}));
+  const at = (now, family) => decideTonight({events: [show, gig], places: food, context: ctx({now}), family, seed: 1}).picks.map(p => p.event?.id || 'food');
+  assert.ok(at('2026-11-13T12:00:00-05:00').includes(show.id));
+  assert.equal(at('2026-11-13T18:30:00-05:00')[0], gig.id);
+  assert.ok(!at('2026-11-13T18:30:00-05:00').includes(show.id));
+  assert.ok(at('2026-11-13T18:30:00-05:00', 'event').includes(show.id));
+});
