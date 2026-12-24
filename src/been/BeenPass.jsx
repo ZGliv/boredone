@@ -54,7 +54,7 @@ export default function BeenPass({ from, onClose, onSave }) {
   const foot = <>
     {error && <p className="error-line" role="alert">{error}</p>}
     {rating
-      ? <div className="actions"><Button disabled={busy} onClick={save}>{busy ? "Saving" : "Save"}</Button><Button kind="text" disabled={busy} onClick={save}>Skip</Button></div>
+      ? <Button className="wide" disabled={busy} onClick={save}>{busy ? "Saving" : ticked.some((p) => ticks[p.id]) ? "Save" : "Skip"}</Button>
       : <Button className="wide" disabled={!ticked.length} onClick={() => { tops.current.list = screen.current.querySelector(".panel-scroll").scrollTop; step(true); }}>{ticked.length ? `Done, ${many}` : "Done"}</Button>}
   </>;
   return (
