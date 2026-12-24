@@ -55,6 +55,8 @@ export default function SettingsPage() {
       forgetAlbums();
       forgetNight();
       toast("Deleted");
+      // The button goes with what it deleted.
+      requestAnimationFrame(() => document.querySelector(".page-settings .page-title")?.focus({ preventScroll: true }));
     } catch (e) {
       journal.setStorageError(e.message);
     } finally {

@@ -294,7 +294,7 @@ export default function MapPage() {
       </div>}
 
       {page === "map" && !tonightOpen && <div className="home-tools">
-        <IconButton icon="locate" label="Find me" disabled={hereStatus === "denied"} onClick={() => { setSelected(null); locate(); setAsked(true); setFollow((n) => n + 1); }} />
+        <IconButton icon="locate" label="Find me" onClick={() => { setSelected(null); locate(); setAsked(true); setFollow((n) => n + 1); }} />
         <IconButton icon="plus" label="Add a place" disabled={!canEdit} onClick={() => pile.open({ type: "add" })} />
       </div>}
       {(wide || page === "map") && <MapCredit className="home-credit" />}
