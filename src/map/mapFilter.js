@@ -70,9 +70,14 @@ export function showing(shown, filter = NO_FILTER) {
   return filter.state === "all" ? what : `${what}, ${STATE_FILTERS.find((s) => s.id === filter.state).label.toLowerCase()}`;
 }
 
-// What a word means in kinds, where no name, kind or line says it.
-const WORDS = { pub: ["pub", "bar", "biergarten"], coffee: ["cafe", "coffee_shop"], view: ["viewpoint"], beer: ["pub", "brewery", "biergarten"], wine: ["winery"], market: ["market"],
-  theatre: ["theatre"], theater: ["theatre"], church: ["worship"], temple: ["worship"], shrine: ["worship"] };
+// What people type for a kind the app has another word for.
+const CAFES = ["cafe", "coffee_shop"], FILMS = ["cinema"], BOOKS = ["books"], SPORTS = ["sports_venue"], MUSIC = ["music_venue"], RINKS = ["ice_rink"];
+const WORDS = { pub: ["pub", "bar", "biergarten"], drink: ["bar", "pub"], cocktail: ["bar"], beer: ["pub", "brewery", "biergarten"], taproom: ["brewery"], wine: ["winery"], club: ["nightclub"], "night club": ["nightclub"],
+  coffee: CAFES, cafe: CAFES, "coffee shop": CAFES, "coffee house": CAFES, dessert: ["ice_cream", "bakery"], market: ["market"], "farmers market": ["market"],
+  theatre: ["theatre"], theater: ["theatre"], movie: FILMS, "movie theater": FILMS, film: FILMS, bookstore: BOOKS, "book store": BOOKS, art: ["gallery", "art_gallery", "arts_centre"], "art gallery": ["gallery", "art_gallery"], "arts center": ["arts_centre"],
+  concert: MUSIC, "live music": MUSIC, stadium: SPORTS, arena: SPORTS, ballpark: SPORTS, "bike rental": ["bicycle_rental"], bike: ["bicycle_rental"], skating: RINKS, "ice skating": RINKS, "theme park": ["amusement_park"],
+  view: ["viewpoint"], overlook: ["viewpoint"], lookout: ["viewpoint"], hike: ["nature_reserve"], hiking: ["nature_reserve"], statue: ["monument"], memorial: ["monument"], graveyard: ["cemetery"],
+  church: ["worship"], temple: ["worship"], shrine: ["worship"] };
 // The map says only "place of worship": in Asia that is a temple, elsewhere a church.
 const ASIA = 60, fits = (word, place) => (word === "church" ? !(place.lng > ASIA) : word === "temple" || word === "shrine" ? place.lng > ASIA : true);
 // One of a thing: "bars", "churches", "bakeries".
@@ -87,7 +92,7 @@ const known = new WeakMap();
 function textOf(place) {
   if (!known.has(place)) {
     const kind = normalizeKind(place.category), group = kindGroup(place.category);
-    known.set(place, { kind, names: [place.name, place.alias].filter(Boolean).flatMap(opened).map(normalizeName), parts: [
+    known.set(place, { kind, label: single(normalizeName(kindLabel(place.category))), names: [place.name, place.alias].filter(Boolean).flatMap(opened).map(normalizeName), parts: [
       wordsOf(opened(`${place.name} ${place.alias || ""}`).join(" ")), wordsOf(`${kindLabel(place.category)} ${KIND_FILTERS.find((k) => k.id === group)?.label || ""}`),
       wordsOf(`${place.neighborhood === ELSEWHERE ? "" : place.neighborhood || ""} ${place.district || ""}`), wordsOf(opened(place.line || "").join(" "))] });
   }
@@ -97,10 +102,13 @@ const BY = ["name", "kind", "area", "line"], MIDDLE = 7;
 
 // Places that match a query, best first: [{place, by}], by being what gave it
 // away ("name", "kind", "area", "line", or "middle" for the middle of a name).
-// The name starts with it, a word in the name does, then its kind, its part of
-// town, the line about it, what the word means. Last come names with it inside
-// a word: Frauenkirche for "kirche", and Sacramento for "ramen", as no rule
-// tells the two apart in every language. Accents, case and plurals are ignored.
+// The name starts with it, a word in the name does, then its kind or what the
+// word means in kinds, its part of town, the line about it. Asked for a kind by
+// its own word ("park"), that kind leads, with whatever on the list has the word
+// in its name: Frick Park and PNC Park before Park House, a bar. Last come names
+// with it inside a word: Frauenkirche for "kirche", and Sacramento for "ramen",
+// as no rule tells the two apart in every language. Accents, case and plurals
+// are ignored.
 // Fewer than two letters match nothing, two only names.
 //   listed: Set of ids on the list, which go first among equals
 export function findPlaces(places, query, { limit = 8, listed = new Set() } = {}) {
@@ -109,19 +117,22 @@ export function findPlaces(places, query, { limit = 8, listed = new Set() } = {}
   const starts = (word, typed) => word.startsWith(typed) || single(word) === single(typed);
   // In a sentence a short word has to be the whole word: "bar", not "baroque".
   const says = (word, typed) => (typed.length > 3 ? starts(word, typed) : single(word) === single(typed));
-  const word = single(q), meant = Object.hasOwn(WORDS, word) ? WORDS[word] : [];
-  const hits = [];
+  // "movies" is one of "movie", not of "movy".
+  const word = single(q), meant = WORDS[[word, q.replace(/s$/, "")].find((w) => Object.hasOwn(WORDS, w))] || [];
+  const isKind = places.some((place) => textOf(place).label === word), hits = [];
   for (const place of places) {
-    const { kind, names, parts } = textOf(place);
+    const { kind, label, names, parts } = textOf(place);
     const at = names.map((name) => (name.startsWith(q) ? 0 : name.includes(` ${q}`) ? 1 : name.includes(q) ? MIDDLE : 9));
     let score = Math.min(...at), by = "name";
     if (score > 1 && q.length > 2) {
       // Every word typed has to be found, the last of them furthest down.
-      const depth = Math.max(...words.map((word) => { const n = parts.findIndex((part, i) => part.some((w) => (i === 3 ? says : starts)(w, word))); return n < 0 ? 9 : n; }));
+      let depth = Math.max(...words.map((word) => { const n = parts.findIndex((part, i) => part.some((w) => (i === 3 ? says : starts)(w, word))); return n < 0 ? 9 : n; }));
+      if (depth > 1 && meant.includes(kind) && fits(word, place)) depth = 1;
       if (depth < 4) { score = 2 + depth; by = BY[depth]; }
-      else if (meant.includes(kind) && fits(word, place)) { score = 6; by = "kind"; }
     }
-    if (score < 9) hits.push({ place, by, score, order: [listed.has(place.id) ? 0 : 1, score > 1 && !place.mapPhoto ? 1 : 0, score > 1 && !place.website ? 1 : 0, names[0].length] });
+    if (isKind && (label === word || (listed.has(place.id) && parts[0].some((w) => single(w) === word)))) score = -1;
+    const named = score === 0 || score === 1;
+    if (score < 9) hits.push({ place, by, score, order: [listed.has(place.id) ? 0 : 1, !named && !place.mapPhoto ? 1 : 0, !named && !place.website ? 1 : 0, names[0].length] });
   }
   const order = (a, b) => a.score - b.score || a.order.reduce((d, n, i) => d || n - b.order[i], 0) || a.place.name.localeCompare(b.place.name);
   hits.sort(order);
