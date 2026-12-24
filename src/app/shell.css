@@ -29,6 +29,9 @@
 /* The top of a page stays while the rest scrolls under it. */
 .page-head { position: sticky; z-index: 2; top: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; margin: 0 calc(var(--gutter) * -1); padding: 24px var(--gutter) 12px; background: var(--sheet); }
 .page-back { justify-self: start; min-height: 36px; margin-left: -4px; padding: 4px; font-size: 14px; }
+/* 36px to see, 44px to press. */
+.btn.page-back { position: relative; }
+.btn.page-back::after { content: ""; position: absolute; inset: -5px 0; }
 .page-close { grid-column: 2; grid-row: 1; }
 .page-back ~ .page-name { grid-column: 1 / -1; grid-row: 2; }
 .page-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 27px; outline: none; }

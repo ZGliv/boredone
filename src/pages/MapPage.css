@@ -9,7 +9,10 @@
 .home-city > span, .home-part > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-chip small { flex: none; color: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .home-switch { display: flex; padding: 3px; border: 1px solid var(--edge); border-radius: var(--r-control); background: var(--sheet); box-shadow: var(--shadow); color: var(--green); }
-.home-switch button { display: grid; place-items: center; width: 40px; height: 36px; border: 0; border-radius: 9px; background: none; cursor: pointer; }
+.home-switch button { position: relative; display: grid; place-items: center; width: 40px; height: 36px; border: 0; border-radius: 9px; background: none; cursor: pointer; }
+/* The frame around them answers too: 44px each. */
+.home-switch button::after { content: ""; position: absolute; inset: -4px 0 -4px -4px; }
+.home-switch button:last-child::after { inset: -4px -4px -4px 0; }
 .home-switch button[aria-pressed="true"] { background: var(--green); color: var(--on-green); }
 
 /* What the map has to say about its places, under the controls. */

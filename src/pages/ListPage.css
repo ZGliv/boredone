@@ -22,10 +22,10 @@
 /* A part of town: the whole line is the button, a finished one's to open it. It
    stands where a plain heading does, however many lines its name takes; what a
    finger needs beyond that reaches over the space around it. */
-.page-list .group-title > button { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
-.page-list .group-title > button::after { content: ""; position: absolute; top: 50%; left: 0; right: 0; height: max(100%, 44px); transform: translateY(-50%); }
-.page-list .group-title > button > span { flex: 1; min-width: 0; }
-.page-list .group-title > button svg { color: var(--green); }
+.page-list .group-title > button:not(.btn) { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.page-list .group-title > button:not(.btn)::after { content: ""; position: absolute; top: 50%; left: 0; right: 0; height: max(100%, 44px); transform: translateY(-50%); }
+.page-list .group-title > button:not(.btn) > span { flex: 1; min-width: 0; }
+.page-list .group-title > button:not(.btn) svg { color: var(--green); }
 .page-list .group-title .is-all { color: var(--green); font-weight: 700; }
 /* Everything: the search and the kinds, then the places. */
 .every { margin-top: 14px; }
@@ -33,7 +33,8 @@
 .every-kinds::-webkit-scrollbar { display: none; }
 .every-kinds .chip { flex: none; }
 @media (hover: hover) and (pointer: fine) { .every-kinds { flex-wrap: wrap; } }
-.every .group-title .btn { flex: none; min-height: 36px; padding: 4px; font-size: 14px; }
+.every .group-title .btn { position: relative; flex: none; min-height: 36px; padding: 4px; font-size: 14px; }
+.every .group-title .btn::after { content: ""; position: absolute; inset: -7px 0 -3px; }
 .every .group-title { align-items: center; }
 .every .spot { padding: 10px 0; gap: 14px; }
 .every .spot-name { font-size: 16px; font-weight: 700; }

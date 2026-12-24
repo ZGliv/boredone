@@ -6,7 +6,7 @@ import { worldStyle, MAP_COLORS, MAP_FONT, MAP_FONT_BOLD } from "../worldStyle.j
 import { loadRemotePhoto } from "./remotePhotos.js";
 import { drawBadge, drawPhotoPin } from "./badges.js";
 import { distanceKm, flightMs, flightTiles, tilesBetween } from "./flight.js";
-import { DISTRICT_BANDS, districtFeatures, placeFeatures } from "./markers.js";
+import { DISTRICT_BANDS, districtFeatures, placeFeatures, withReadyPhotos } from "./markers.js";
 import "./worldMap.css";
 setWorkerUrl(workerUrl);
 
@@ -43,10 +43,10 @@ const hasAtlasPhoto = [">=", ["get", "photo"], 0];
 const hasRemotePhoto = ["!=", ["get", "remote"], ""];
 const withPhoto = ["any",hasAtlasPhoto,hasRemotePhoto];
 const badgeImage = (kind) => ["concat", `${kind}:`, ["get", "icon"], ":", ["get", "tone"]];
-// A place's photo once it is there, its kind's icon until then. kinds: the
+// A place's photo once it is there (layPins), its kind's icon until then. kinds: the
 // image name's first word for [an icon, an atlas photo, its own photo].
 const pinImage = (ready, [badge, photo, remote] = ["badge", "photo", "remote"]) => ["case", hasRemotePhoto,
-  ["coalesce", ["image", ["concat", `${remote}:`, ["get", "remote"], ":", ["get", "tone"]]], ["image", badgeImage(badge)]],
+  ["concat", `${remote}:`, ["get", "remote"], ":", ["get", "tone"]],
   ready ? ["case", hasAtlasPhoto, ["concat", `${photo}:`, ["to-string", ["get", "photo"]], ":", ["get", "tone"]], badgeImage(badge)] : badgeImage(badge)];
 const PICKED = ["pick", "pickphoto", "pickremote"];
 // Up to this many places every pin shows; past it they make room for each other.
@@ -59,9 +59,9 @@ const nameText = (size, offset, font = MAP_FONT) => ({ "text-font": font, "text-
 const namePaint = { "text-color": "#17382b", "text-halo-color": MAP_COLORS.land, "text-halo-width": 1.8 };
 
 // Where a selected place's name may stand, first choice first: below its pin,
-// to the right of it, to the left, above. cut: a side it may not take.
+// to the right of it, to the left, above. cut: sides it may not take.
 const NAME_AT = { top: [0, 2.2], left: [2.2, 0], right: [-2.2, 0], bottom: [0, -2.2] };
-const nameSides = (cut) => Object.entries(NAME_AT).filter(([side]) => side !== cut).flat();
+const nameSides = (...cut) => Object.entries(NAME_AT).filter(([side]) => !cut.includes(side)).flat();
 
 // An opacity that drops to 0 for a feature marked as cut off by the screen edge.
 const unlessEdge = (opacity) => ["case", ["boolean", ["feature-state", "edge"], false], 0, opacity];
@@ -115,6 +115,8 @@ export default function WorldMap({ places, states, front = null, loading = false
   const flight = useRef(null), cameraCity = useRef(cityId), warmed = useRef(new Set());
   const warmQueue = useRef([]), warmWorkers = useRef(0);
   const allShown = useRef(true);
+  // The view of several at once: its edges (px), and where a longitude stands.
+  const across = useRef(null);
   // The view to go back to: undefined when there is none to keep, null once
   // the map has been moved by hand.
   const before = useRef(undefined);
@@ -133,7 +135,7 @@ export default function WorldMap({ places, states, front = null, loading = false
     const features = placeFeatures(now, marks, ahead);
     if (leaving) features.features.unshift(...placeFeatures(leaving.places, leaving.states, leaving.front).features);
     drawnPlaces.current = features;
-    source.setData(features);
+    layPins();
     askPhotos();
     instance.setLayerZoomRange("places-badges", ahead ? REST_ZOOM : MIN_ZOOM, 24);
     const every = !ahead && features.features.length <= ALL_SHOWN;
@@ -145,6 +147,24 @@ export default function WorldMap({ places, states, front = null, loading = false
     instance.getSource("districts")?.setData(districtFeatures(now));
     const sheet = all.find((place) => place.mapPhoto?.atlas)?.mapPhoto;
     if (sheet) showAtlas(sheet);
+  }
+
+  // A place's own photo is on its pin once it is here, its kind's icon until then.
+  function layPins() {
+    const instance = map.current;
+    instance.getSource("places")?.setData(withReadyPhotos(drawnPlaces.current, (key) => instance.hasImage(`remote:${key}:none`)));
+  }
+
+  // Of several, a name may go beside its pin only where the view has room for
+  // it, or the edge would cut it.
+  function nameSeveral() {
+    const instance = map.current, view = across.current, several = picked.current.map((id) => byId.current.get(id)).filter(Boolean);
+    if (!instance?.getLayer("places-pick-names")) return;
+    const row = (place) => {
+      const x = view.at(place.lng), wide = 30 + Math.min(120, place.name.length * 8);
+      return [["==", ["get", "id"], place.id], ["literal", nameSides(x - wide < view.left && "right", x + wide > view.right && "left")]];
+    };
+    instance.setLayoutProperty("places-pick-names", "text-variable-anchor-offset", view && several.length > 1 ? ["case", ...several.flatMap(row), ["literal", nameSides()]] : nameSides());
   }
 
   // Photos for the pins in view. A dot needs none: over a list the rest wait
@@ -216,10 +236,10 @@ export default function WorldMap({ places, states, front = null, loading = false
     // Marker images are drawn the first time a layer asks for one.
     const add = (name, drawn) => { if (drawn && !instance.hasImage(name)) instance.addImage(name, drawn.image, { pixelRatio: drawn.pixelRatio }); };
     // A place's own photo (not in the atlas): fetched once, then its pins are
-    // drawn. Until then the icon stands in, and the map does not look for the
-    // photo again by itself, so the pins are laid out anew as photos arrive.
+    // drawn. The map does not look for the photo by itself, so the pins are
+    // laid out anew as photos arrive.
     let relay = 0;
-    const redraw = () => { relay ||= setTimeout(() => { relay = 0; if (map.current === instance && drawnPlaces.current) instance.getSource("places")?.setData(drawnPlaces.current); }, 250); };
+    const redraw = () => { relay ||= setTimeout(() => { relay = 0; if (map.current === instance && drawnPlaces.current) layPins(); }, 250); };
     wantPhoto.current = (key) => {
       const photo = remotePhotos.current.get(key);
       if (!photo || pendingPhotos.current.has(key) || instance.hasImage(`remote:${key}:none`)) return;
@@ -237,7 +257,7 @@ export default function WorldMap({ places, states, front = null, loading = false
     instance.setMissingStyleImageResolver((id) => {
       if (instance.hasImage(id)) return;
       const ratio = PIXEL_RATIO();
-      if (!id.includes("remote:")) add(id, drawBadge(id, ratio) || drawPhotoPin(id, ratio, atlas.current));
+      add(id, drawBadge(id, ratio) || drawPhotoPin(id, ratio, atlas.current));
     });
     const reportViewport=()=>{
       const center=instance.getCenter(),b=instance.getBounds();
@@ -394,11 +414,7 @@ export default function WorldMap({ places, states, front = null, loading = false
       if (!instance.getLayer("places-pick")) return;
       const large = ["in", ["get", "id"], ["literal", selectedIds]];
       for (const id of ["places-pick-names", "places-pick"]) instance.setFilter(id, large);
-      // Of several, the outermost two stand at the edges of the view: their
-      // names go inward, or the edge would cut them.
-      const across = selectedIds.map((id) => byId.current.get(id)).filter(Boolean).sort((a, b) => a.lng - b.lng);
-      const inward = (place, cut) => [["==", ["get", "id"], place.id], ["literal", nameSides(cut)]];
-      instance.setLayoutProperty("places-pick-names", "text-variable-anchor-offset", across.length > 1 ? ["case", ...inward(across[0], "right"), ...inward(across.at(-1), "left"), ["literal", nameSides()]] : nameSides());
+      nameSeveral();
       for (const [id, filter] of PIN_LAYERS) instance.setFilter(id, alone ? ["==", ["get", "id"], ""] : selectedIds.length ? ["all", filter, ["!", large]] : filter);
     };
     if (instance.getLayer("places-pick")) apply(); else instance.once("boredone:places", apply);
@@ -418,12 +434,16 @@ export default function WorldMap({ places, states, front = null, loading = false
       if (!focus && was) instance.easeTo({ ...was, duration: reducedMotion() ? 0 : 450 });
     }
     if (!focus) return;
-    const box = instance.getContainer().getBoundingClientRect(), padding = { top: padTop, bottom: padBottom, left: padLeft, right: 0 }, duration = reducedMotion() ? 0 : 450;
-    // The names of several hang below them: room for that too.
-    if (focus.points) { padding.bottom += 30; instance.easeTo({ ...viewOf(focus.points, box, padding), padding, duration }); return; }
+    const box = instance.getContainer().getBoundingClientRect(), foot = padBottom + NAME_ROOM, padding = { top: padTop, bottom: foot, left: padLeft, right: 0 }, duration = reducedMotion() ? 0 : 450;
+    if (focus.points) {
+      const view = viewOf(focus.points, box, padding), middle = (padLeft + box.width) / 2;
+      across.current = { left: padLeft, right: box.width, at: (lng) => middle + ((lng - view.center[0]) / 360) * 512 * 2 ** view.zoom };
+      nameSeveral();
+      instance.easeTo({ ...view, padding, duration });
+      return;
+    }
     const p = instance.project([focus.lng, focus.lat]);
-    const bottom = box.height - padBottom - 64;
-    if (p.x > padLeft + 24 && p.x < box.width - 60 && p.y > padTop && p.y < bottom) return;
+    if (p.x > padLeft + 24 && p.x < box.width - 60 && p.y > padTop && p.y < box.height - foot) return;
     instance.easeTo({ center: [focus.lng, focus.lat], padding, duration });
   }, [focus?.key]);
 
@@ -441,11 +461,13 @@ export default function WorldMap({ places, states, front = null, loading = false
 }
 // The map remembers the room it last kept clear; a new city starts without.
 const NO_PAD = { top: 0, bottom: 0, left: 0, right: 0 };
+// Under a selected pin (px): its name hangs there, on up to three lines.
+const NAME_ROOM = 76;
 // The view that has all of these points in the part of the map left free.
 function viewOf(points, box, padding) {
   const lngs = points.map((p) => p.lng), ups = points.map((p) => Math.log(Math.tan(Math.PI / 4 + (p.lat * Math.PI) / 360)) / (2 * Math.PI));
   const spread = (list) => Math.max(...list) - Math.min(...list), middle = (list) => (Math.max(...list) + Math.min(...list)) / 2;
-  const fits = (room, span) => Math.log2(Math.max(80, room - 130) / 512 / Math.max(span, 1e-7));
+  const fits = (room, span) => Math.log2(Math.max(24, room - 130, Math.min(80, room - 8)) / 512 / Math.max(span, 1e-7));
   const zoom = Math.max(MIN_ZOOM, Math.min(14, fits(box.width - padding.left - padding.right, spread(lngs) / 360), fits(box.height - padding.top - padding.bottom, spread(ups))));
   return { center: [middle(lngs), middle(points.map((p) => p.lat))], zoom };
 }

@@ -58,6 +58,12 @@ export function placeFeatures(places, states = new Map(), front = null) {
   };
 }
 
+// The same features without the photos that are not there yet (ready: photo key
+// -> is it), so those pins ask for their kind's icon. Asking for a photo with the
+// icon as second choice does not work: the map then looks for the photo alone,
+// and a place whose photo is slow or lost has no pin.
+export const withReadyPhotos = (data, ready) => ({ ...data, features: data.features.map((f) => (f.properties.remote && !ready(f.properties.remote) ? { ...f, properties: { ...f.properties, remote: "" } } : f)) });
+
 // The image names the symbol layers ask for; badges.js draws them on demand.
 //   badge:<icon>:<tone>  pick:<icon>:<tone>    kind badges, plain and selected
 //   photo:<cell>:<tone>  pickphoto:<cell>:<tone> photo pins from the atlas
