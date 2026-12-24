@@ -6,6 +6,7 @@
 //   node scripts/albums/sites.mjs read [city id ...]   the sites, kept in a cache
 //   python3 scripts/albums/site_photos.py              which pictures are photos
 //   node scripts/albums/sites.mjs write [city id ...]  -> public/albums/<id>.json
+//   node scripts/albums/sites.mjs clean [city id ...]  only takes off the pictures not-photos.mjs refuses
 // read carries on where a stopped run left off, and asks again where a site
 // did not answer.
 import { lookup } from "node:dns/promises";
@@ -13,6 +14,7 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { extractWebsitePreview, fetchPublicPage, robotsAllows } from "../../server/site-previews.js";
 import { cityFiles } from "./cities.mjs";
 import { wait } from "./commons.mjs";
+import { refused } from "./not-photos.mjs";
 
 const DIR = new URL("../../public/albums/", import.meta.url), CACHE = new URL("../../node_modules/.cache/", import.meta.url);
 const PAGES = new URL("site-pages.jsonl", CACHE), PHOTOS = new URL("site-photos.jsonl", CACHE);
@@ -21,17 +23,6 @@ const [mode, ...named] = process.argv.slice(2);
 const rows = JSON.parse(readFileSync(new URL("index.json", DIR))).filter((r) => !named.length || named.includes(r[0]));
 const files = await cityFiles(), readAlbum = (id) => JSON.parse(files.read(`${id}.json`));
 const lines = (file) => (existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : []);
-
-// Banners and backgrounds that passed for photos, found by eye: a part of each address.
-const ADVERTS = [
-  "hofbrauhausnewport.com/wp-content/uploads/hbh-holiday-website-hero",
-  "hofbrauhauspittsburgh.com/wp-content/uploads/hbh-holiday-website-hero",
-  "cathedralofhope.org/wp-content/uploads/2020/08/bkg-purple",
-  "Year-EndAppealBanner",
-  "vintage-paper-background-harolds",
-  "csm_dh_topbanner_gavekort",
-  "maybebar.cz/images/banner",
-];
 
 // Pages that belong to somebody else: social networks, maps, booking and reviews.
 const NOT_OWN = /(^|\.)(facebook|instagram|twitter|x|tiktok|youtube|linkedin|tripadvisor|yelp|foursquare|booking|airbnb|expedia|agoda|opentable|google|goo|naver|kakao|wikipedia|wikivoyage|wikimedia|linktr|t|bit|archive)\.(com|org|ee|me|ly|gl|net|co\.\w\w|\w\w)$/i;
@@ -100,7 +91,7 @@ async function read() {
 }
 
 function write() {
-  const photos = new Map(lines(PHOTOS).filter((row) => row.photo && !ADVERTS.some((part) => row.photo[0].includes(part))).map((row) => [row.u, row.bytes > HEAVY ? [row.photo[0], row.photo[1] || 0, 1] : row.photo])), used = new Map();
+  const photos = new Map(lines(PHOTOS).filter((row) => row.photo && !refused(row.photo[0])).map((row) => [row.u, row.bytes > HEAVY ? [row.photo[0], row.photo[1] || 0, 1] : row.photo])), used = new Map();
   // One picture for places of different names says nothing about any of them.
   for (const row of lines(PHOTOS)) if (row.photo) used.set(row.look, (used.get(row.look) || new Set()).add(row.n));
   for (const row of lines(PHOTOS)) if (row.photo && used.get(row.look).size > 1) photos.delete(row.u);
@@ -116,4 +107,13 @@ function write() {
   }
   console.log(`${given} places got their own site's photo, ${dropped} lost a link to a site that is no longer theirs; ${cities} city files changed`);
 }
-await ({ read, write }[mode] || (() => { throw new Error("Say read or write."); }))();
+function clean() {
+  let off = 0;
+  for (const [id] of rows) {
+    const album = readAlbum(id);
+    for (const p of [...album.places, ...album.spares]) if (p.v && refused(p.v[0])) { delete p.v; off++; }
+    files.keep(`${id}.json`, JSON.stringify(album));
+  }
+  console.log(`${off} pictures taken off`);
+}
+await ({ read, write, clean }[mode] || (() => { throw new Error("Say read, write or clean."); }))();
